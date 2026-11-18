@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { crearApp } from "../src/app.ts";
+import { cargarConfig } from "../src/config.ts";
+import type { EventoPedix } from "../src/modules/pedix/types.ts";
+import { crearVerificadorPubSub, sinVerificacion, type VerificadorJwt } from "../src/modules/pedix/verifyPubSubJwt.ts";
+import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
+
+const AUDIENCE = "https://gestor.example/webhooks/pedix";
+const CUENTA = "pedix-push@proyecto.iam.gserviceaccount.com";
+
+/** Verificador real con un cliente de Google simulado: "bueno" devuelve los claims dados, el resto falla. */
+function verificadorCon(claims: Record<string, unknown> = { email: CUENTA, email_verified: true }) {
+  return crearVerificadorPubSub({
+    audience: AUDIENCE,
+    serviceAccountEmail: CUENTA,
+    cliente: {
+      verifyIdToken: async ({ idToken, audience }: { idToken: string; audience?: unknown }) => {
+        if (idToken !== "bueno" || audience !== AUDIENCE) throw new Error("firma inválida");
+        return { getPayload: () => claims };
+      },
+    } as never,
+  });
+}
+
+async function montar(verificar: VerificadorJwt = verificadorCon()) {
+  const recibidos: EventoPedix[] = [];
+  const app = await crearApp({ verificar, destino: { recibir: async (e) => void recibidos.push(e) } });
+  const enviar = (payload: unknown, authorization?: string) =>
+    app.inject({
+      method: "POST",
+      url: "/webhooks/pedix",
+      payload: payload as object,
+      headers: authorization ? { authorization } : {},
+    });
+  return { app, recibidos, enviar };
+}
+
+describe("POST /webhooks/pedix: autenticación", () => {
+  it("rechaza sin encabezado Authorization y no entrega nada", async () => {
+    const { enviar, recibidos } = await montar();
+    expect((await enviar(armarPush())).statusCode).toBe(401);
+    expect(recibidos).toHaveLength(0);
+  });
+
+  it("rechaza un token inválido", async () => {
+    const { enviar, recibidos } = await montar();
+    expect((await enviar(armarPush(), "Bearer malo")).statusCode).toBe(401);
+    expect(recibidos).toHaveLength(0);
+  });
+
+  it("rechaza un esquema que no es Bearer", async () => {
+    const { enviar } = await montar();
+    expect((await enviar(armarPush(), "Basic bueno")).statusCode).toBe(401);
+  });
+
+  it("rechaza un token válido de otra service account", async () => {
+    const { enviar, recibidos } = await montar(verificadorCon({ email: "otra@proyecto.iam.gserviceaccount.com", email_verified: true }));
+    expect((await enviar(armarPush(), "Bearer bueno")).statusCode).toBe(401);
+    expect(recibidos).toHaveLength(0);
+  });
+
+  it("rechaza si el email no está verificado", async () => {
+    const { enviar, recibidos } = await montar(verificadorCon({ email: CUENTA, email_verified: false }));
+    expect((await enviar(armarPush(), "Bearer bueno")).statusCode).toBe(401);
+    expect(recibidos).toHaveLength(0);
+  });
+});
+
+describe("POST /webhooks/pedix: contenido", () => {
+  it("acepta un pedido válido y lo entrega con sus identificadores", async () => {
+    const { enviar, recibidos } = await montar();
+    const push = armarPush({ messageId: "m-1" });
+    expect((await enviar(push, "Bearer bueno")).statusCode).toBe(204);
+
+    expect(recibidos).toHaveLength(1);
+    const evento = recibidos[0]!;
+    expect(evento.messageId).toBe("m-1");
+    expect(evento.documentId).toBe(String(pedidoDeEjemplo.id));
+    expect(evento.establishmentId).toBe(pedidoDeEjemplo.establishmentId);
+    expect(evento.pedido?.id).toBe(pedidoDeEjemplo.id);
+    expect(evento.pedido?.cartItems).toHaveLength(2);
+    expect(evento.errorDeLectura).toBeNull();
+    expect(evento.crudo).toEqual(push);
+  });
+
+  it("conserva los campos que el esquema no conoce", async () => {
+    const { enviar, recibidos } = await montar();
+    await enviar(armarPush({ afterData: { ...pedidoDeEjemplo, campoNuevo: "x" } }), "Bearer bueno");
+    expect((recibidos[0]!.pedido as Record<string, unknown>).campoNuevo).toBe("x");
+  });
+
+  it("responde 400 si el cuerpo no es un push de Pub/Sub", async () => {
+    const { enviar, recibidos } = await montar();
+    expect((await enviar({ cualquier: "cosa" }, "Bearer bueno")).statusCode).toBe(400);
+    expect(recibidos).toHaveLength(0);
+  });
+
+  it("si data no es JSON, entrega igual el crudo con el motivo", async () => {
+    const { enviar, recibidos } = await montar();
+    const push = armarPush();
+    push.message.data = Buffer.from("esto no es json").toString("base64");
+    expect((await enviar(push, "Bearer bueno")).statusCode).toBe(204);
+    expect(recibidos[0]!.pedido).toBeNull();
+    expect(recibidos[0]!.errorDeLectura).toMatch(/JSON/);
+    expect(recibidos[0]!.crudo).toEqual(push);
+  });
+
+  it("si el pedido no tiene la forma esperada, entrega el crudo sin filtrar valores en el motivo", async () => {
+    const { enviar, recibidos } = await montar();
+    const push = armarPush({ afterData: { personalInformation: { name: "Dato Personal" } } });
+    expect((await enviar(push, "Bearer bueno")).statusCode).toBe(204);
+    const evento = recibidos[0]!;
+    expect(evento.pedido).toBeNull();
+    expect(evento.errorDeLectura).toContain("afterData.id");
+    expect(evento.errorDeLectura).not.toContain("Dato Personal");
+    expect(evento.datos).not.toBeNull();
+  });
+
+  it("responde 500 si el destino falla, para que Pub/Sub reintente", async () => {
+    const app = await crearApp({
+      verificar: sinVerificacion,
+      destino: { recibir: async () => Promise.reject(new Error("base caída")) },
+    });
+    const r = await app.inject({ method: "POST", url: "/webhooks/pedix", payload: armarPush() });
+    expect(r.statusCode).toBe(500);
+  });
+});
+
+describe("GET /health", () => {
+  it("responde 200", async () => {
+    const { app } = await montar();
+    expect((await app.inject({ method: "GET", url: "/health" })).statusCode).toBe(200);
+  });
+});
+
+describe("configuración", () => {
+  const base = { PUBSUB_AUDIENCE: AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL: CUENTA };
+
+  it("no arranca con SKIP_JWT_VERIFY en producción", () => {
+    expect(() => cargarConfig({ ...base, NODE_ENV: "production", SKIP_JWT_VERIFY: "true" })).toThrow(/SKIP_JWT_VERIFY/);
+  });
+
+  it("exige audience y service account cuando se valida el JWT", () => {
+    expect(() => cargarConfig({ NODE_ENV: "production" })).toThrow(/PUBSUB_AUDIENCE/);
+    expect(() => cargarConfig({ NODE_ENV: "production", PUBSUB_AUDIENCE: "", PUBSUB_SERVICE_ACCOUNT_EMAIL: "" })).toThrow(
+      /PUBSUB_SERVICE_ACCOUNT_EMAIL/,
+    );
+  });
+
+  it("permite omitirlas en desarrollo con SKIP_JWT_VERIFY", () => {
+    expect(cargarConfig({ NODE_ENV: "development", SKIP_JWT_VERIFY: "true" }).SKIP_JWT_VERIFY).toBe(true);
+  });
+
+  it("acepta la configuración completa de producción", () => {
+    expect(cargarConfig({ ...base, NODE_ENV: "production" }).SKIP_JWT_VERIFY).toBe(false);
+  });
+});

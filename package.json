@@ -1,0 +1,11 @@
+{
+  "name": "gestor-ventas",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "pnpm --filter @gestor/api dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

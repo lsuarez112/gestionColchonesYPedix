@@ -1,0 +1,42 @@
+import { OAuth2Client } from "google-auth-library";
+
+export type ResultadoJwt = { ok: true } | { ok: false; motivo: string };
+
+/** Valida el encabezado Authorization de un push. Se inyecta para poder probar la ruta sin Google. */
+export type VerificadorJwt = (authorization: string | undefined) => Promise<ResultadoJwt>;
+
+type Opciones = {
+  audience: string;
+  serviceAccountEmail: string;
+  /** Solo para tests. */
+  cliente?: Pick<OAuth2Client, "verifyIdToken">;
+};
+
+/**
+ * Pub/Sub firma cada push con un JWT de Google. Se acepta solo si la firma y el audience son
+ * válidos, el email está verificado y es el de la service account de Pedix.
+ */
+export function crearVerificadorPubSub({ audience, serviceAccountEmail, cliente }: Opciones): VerificadorJwt {
+  const oauth = cliente ?? new OAuth2Client();
+
+  return async (authorization) => {
+    const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+    if (!token) return { ok: false, motivo: "falta el token Bearer" };
+
+    let claims;
+    try {
+      const ticket = await oauth.verifyIdToken({ idToken: token, audience });
+      claims = ticket.getPayload();
+    } catch {
+      return { ok: false, motivo: "token inválido, vencido o con otro audience" };
+    }
+
+    if (!claims) return { ok: false, motivo: "token sin claims" };
+    if (claims.email_verified !== true) return { ok: false, motivo: "email no verificado" };
+    if (claims.email !== serviceAccountEmail) return { ok: false, motivo: "service account no autorizada" };
+    return { ok: true };
+  };
+}
+
+/** Solo para desarrollo local (SKIP_JWT_VERIFY). La configuración impide usarlo en producción. */
+export const sinVerificacion: VerificadorJwt = async () => ({ ok: true });
