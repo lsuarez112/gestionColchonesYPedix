@@ -1,0 +1,80 @@
+# Deploy al KVM en cada push a main (o a mano desde la pestaña Actions).
+# Corre los tests, sube el código por rsync, escribe el .env del servidor con los
+# secrets del repo y reconstruye los contenedores.
+#
+# Secrets del repo (Settings → Secrets and variables → Actions → Secrets):
+#   Conexión (los mismos que en las demos): KVM_HOST, KVM_USER, KVM_SSH_KEY, KVM_KNOWN_HOSTS
+#   App: POSTGRES_PASSWORD (obligatorio)
+#        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales hasta que Pedix los confirme)
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      KVM_HOST: ${{ secrets.KVM_HOST }}
+      KVM_USER: ${{ secrets.KVM_USER }}
+      # La carpeta /srv/apps tiene que existir y ser del usuario deploy (ver README).
+      APP_DIR: /srv/apps/gestor-pedidos
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configurar SSH
+        env:
+          KVM_SSH_KEY: ${{ secrets.KVM_SSH_KEY }}
+          KVM_KNOWN_HOSTS: ${{ secrets.KVM_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KVM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KVM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir código
+        run: |
+          ssh "$KVM_USER@$KVM_HOST" "mkdir -p $APP_DIR"
+          rsync -az --delete \
+            --exclude '.git' --exclude '.github' --exclude '.env' \
+            --exclude 'mockup' --exclude '.claude' --exclude 'demo-template' \
+            ./ "$KVM_USER@$KVM_HOST:$APP_DIR/"
+
+      - name: Escribir .env
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          PUBSUB_AUDIENCE: ${{ secrets.PUBSUB_AUDIENCE }}
+          PUBSUB_SERVICE_ACCOUNT_EMAIL: ${{ secrets.PUBSUB_SERVICE_ACCOUNT_EMAIL }}
+        run: |
+          [ -n "$POSTGRES_PASSWORD" ] || { echo "Falta el secret POSTGRES_PASSWORD"; exit 1; }
+          case "$POSTGRES_PASSWORD" in *[!A-Za-z0-9]*) echo "POSTGRES_PASSWORD solo puede tener letras y números"; exit 1;; esac
+          # Viaja por la entrada estándar de ssh: no queda en argumentos ni en logs.
+          printf '%s\n' \
+            "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" \
+            "PUBSUB_AUDIENCE=$PUBSUB_AUDIENCE" \
+            "PUBSUB_SERVICE_ACCOUNT_EMAIL=$PUBSUB_SERVICE_ACCOUNT_EMAIL" \
+            | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
+
+      - name: Build y up
+        run: |
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --build --remove-orphans && docker image prune -f && docker compose ps"

@@ -1,0 +1,64 @@
+# Gestor de pedidos en el KVM: https://pedidos.lsuarez-tools.com
+# No es una demo: va en subdominio propio, sin basic auth de Traefik ni prefijo /demos.
+# El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://gestor:${POSTGRES_PASSWORD}@db:5432/gestor
+      PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-}
+      PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-}
+    networks: [proxy, interna]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.gestor-pedidos.rule=Host(`pedidos.lsuarez-tools.com`)
+      - traefik.http.routers.gestor-pedidos.entrypoints=websecure
+      - traefik.http.routers.gestor-pedidos.tls.certresolver=le
+      # Sin demo-ratelimit: Pub/Sub manda ráfagas y reintentos, y un 429 demoraría pedidos.
+      # El webhook se protege con el JWT de Google.
+      - traefik.http.services.gestor-pedidos.loadbalancer.server.port=3000
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gestor
+      POSTGRES_DB: gestor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Solo en la red interna: la base no es alcanzable desde Traefik ni desde otras apps.
+    networks: [interna]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestor -d gestor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  pgdata:
+
+networks:
+  proxy:
+    external: true
+  interna:

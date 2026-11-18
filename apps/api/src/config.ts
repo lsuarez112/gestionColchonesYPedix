@@ -25,17 +25,8 @@ const esquema = z
         message: "SKIP_JWT_VERIFY no puede estar activo con NODE_ENV=production",
       });
     }
-    if (!env.SKIP_JWT_VERIFY) {
-      for (const clave of ["PUBSUB_AUDIENCE", "PUBSUB_SERVICE_ACCOUNT_EMAIL"] as const) {
-        if (!env[clave]) {
-          ctx.addIssue({
-            code: "custom",
-            path: [clave],
-            message: `${clave} es obligatoria cuando se valida el JWT`,
-          });
-        }
-      }
-    }
+    // PUBSUB_AUDIENCE y PUBSUB_SERVICE_ACCOUNT_EMAIL pueden faltar mientras Pedix no los confirme:
+    // la app arranca igual y el webhook rechaza todo (ver server.ts).
   });
 
 export type Config = z.infer<typeof esquema>;

@@ -1,2 +1,6 @@
 packages:
   - apps/*
+
+# esbuild llega por drizzle-kit (solo desarrollo) y funciona sin su script de instalación.
+allowBuilds:
+  esbuild: false

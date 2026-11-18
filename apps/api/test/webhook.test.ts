@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.ts";
 import { cargarConfig } from "../src/config.ts";
 import type { EventoPedix } from "../src/modules/pedix/types.ts";
-import { crearVerificadorPubSub, sinVerificacion, type VerificadorJwt } from "../src/modules/pedix/verifyPubSubJwt.ts";
+import { crearVerificadorPubSub, sinConfigurar, sinVerificacion, type VerificadorJwt } from "../src/modules/pedix/verifyPubSubJwt.ts";
 import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
 
 const AUDIENCE = "https://gestor.example/webhooks/pedix";
@@ -61,6 +61,14 @@ describe("POST /webhooks/pedix: autenticación", () => {
 
   it("rechaza si el email no está verificado", async () => {
     const { enviar, recibidos } = await montar(verificadorCon({ email: CUENTA, email_verified: false }));
+    expect((await enviar(armarPush(), "Bearer bueno")).statusCode).toBe(401);
+    expect(recibidos).toHaveLength(0);
+  });
+});
+
+describe("POST /webhooks/pedix: sin configurar", () => {
+  it("rechaza todo, incluso con token, y no entrega nada", async () => {
+    const { enviar, recibidos } = await montar(sinConfigurar);
     expect((await enviar(armarPush(), "Bearer bueno")).statusCode).toBe(401);
     expect(recibidos).toHaveLength(0);
   });
@@ -141,11 +149,14 @@ describe("configuración", () => {
     expect(() => cargarConfig({ ...base, NODE_ENV: "production", SKIP_JWT_VERIFY: "true" })).toThrow(/SKIP_JWT_VERIFY/);
   });
 
-  it("exige audience y service account cuando se valida el JWT", () => {
-    expect(() => cargarConfig({ ...DB, NODE_ENV: "production" })).toThrow(/PUBSUB_AUDIENCE/);
-    expect(() => cargarConfig({ ...DB, NODE_ENV: "production", PUBSUB_AUDIENCE: "", PUBSUB_SERVICE_ACCOUNT_EMAIL: "" })).toThrow(
-      /PUBSUB_SERVICE_ACCOUNT_EMAIL/,
-    );
+  it("arranca sin audience ni service account (el webhook rechaza todo hasta tenerlos)", () => {
+    const c = cargarConfig({ ...DB, NODE_ENV: "production", PUBSUB_AUDIENCE: "", PUBSUB_SERVICE_ACCOUNT_EMAIL: "" });
+    expect(c.PUBSUB_AUDIENCE).toBeUndefined();
+    expect(c.PUBSUB_SERVICE_ACCOUNT_EMAIL).toBeUndefined();
+  });
+
+  it("exige DATABASE_URL", () => {
+    expect(() => cargarConfig({ NODE_ENV: "production" })).toThrow(/DATABASE_URL/);
   });
 
   it("permite omitirlas en desarrollo con SKIP_JWT_VERIFY", () => {

@@ -1,0 +1,13 @@
+**/node_modules
+**/.env
+**/.env.*
+.git
+.github
+.claude
+.agents
+mockup
+demo-template
+docs
+*.md
+apps/api/test
+apps/api/scripts

@@ -2,10 +2,13 @@
   "name": "gestor-ventas",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "pnpm --filter @gestor/api dev",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
-  }
+  },
+  "packageManager": "pnpm@12.16.1"
 }

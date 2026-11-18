@@ -38,5 +38,14 @@ export function crearVerificadorPubSub({ audience, serviceAccountEmail, cliente 
   };
 }
 
+/**
+ * Mientras falten el audience o la service account de Pedix no hay forma de validar un push:
+ * se rechazan todos. Pub/Sub los reintenta, así que no se pierden si la espera es corta.
+ */
+export const sinConfigurar: VerificadorJwt = async () => ({
+  ok: false,
+  motivo: "integración sin configurar: faltan PUBSUB_AUDIENCE o PUBSUB_SERVICE_ACCOUNT_EMAIL",
+});
+
 /** Solo para desarrollo local (SKIP_JWT_VERIFY). La configuración impide usarlo en producción. */
 export const sinVerificacion: VerificadorJwt = async () => ({ ok: true });
