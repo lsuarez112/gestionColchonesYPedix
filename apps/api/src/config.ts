@@ -15,6 +15,7 @@ const esquema = z
     PUBSUB_AUDIENCE: z.preprocess(vacioComoAusente, z.string().optional()),
     PUBSUB_SERVICE_ACCOUNT_EMAIL: z.preprocess(vacioComoAusente, z.email().optional()),
     SKIP_JWT_VERIFY: flag,
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   })
   .superRefine((env, ctx) => {
     if (env.SKIP_JWT_VERIFY && env.NODE_ENV === "production") {

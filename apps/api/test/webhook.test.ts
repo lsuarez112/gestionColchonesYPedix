@@ -134,21 +134,22 @@ describe("GET /health", () => {
 });
 
 describe("configuración", () => {
-  const base = { PUBSUB_AUDIENCE: AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL: CUENTA };
+  const DB = { DATABASE_URL: "postgres://u:p@127.0.0.1:5432/db" };
+  const base = { ...DB, PUBSUB_AUDIENCE: AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL: CUENTA };
 
   it("no arranca con SKIP_JWT_VERIFY en producción", () => {
     expect(() => cargarConfig({ ...base, NODE_ENV: "production", SKIP_JWT_VERIFY: "true" })).toThrow(/SKIP_JWT_VERIFY/);
   });
 
   it("exige audience y service account cuando se valida el JWT", () => {
-    expect(() => cargarConfig({ NODE_ENV: "production" })).toThrow(/PUBSUB_AUDIENCE/);
-    expect(() => cargarConfig({ NODE_ENV: "production", PUBSUB_AUDIENCE: "", PUBSUB_SERVICE_ACCOUNT_EMAIL: "" })).toThrow(
+    expect(() => cargarConfig({ ...DB, NODE_ENV: "production" })).toThrow(/PUBSUB_AUDIENCE/);
+    expect(() => cargarConfig({ ...DB, NODE_ENV: "production", PUBSUB_AUDIENCE: "", PUBSUB_SERVICE_ACCOUNT_EMAIL: "" })).toThrow(
       /PUBSUB_SERVICE_ACCOUNT_EMAIL/,
     );
   });
 
   it("permite omitirlas en desarrollo con SKIP_JWT_VERIFY", () => {
-    expect(cargarConfig({ NODE_ENV: "development", SKIP_JWT_VERIFY: "true" }).SKIP_JWT_VERIFY).toBe(true);
+    expect(cargarConfig({ ...DB, NODE_ENV: "development", SKIP_JWT_VERIFY: "true" }).SKIP_JWT_VERIFY).toBe(true);
   });
 
   it("acepta la configuración completa de producción", () => {

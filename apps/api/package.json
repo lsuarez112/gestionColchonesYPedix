@@ -10,15 +10,20 @@
     "start": "node src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc",
-    "send-test-order": "node --env-file-if-exists=.env scripts/send-test-order.ts"
+    "send-test-order": "node --env-file-if-exists=.env scripts/send-test-order.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "google-auth-library": "^11.3.4",
+    "postgres": "^4.1.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "@types/node": "^26.6.6",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   }
