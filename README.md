@@ -78,8 +78,8 @@ Cada push a `main` corre los tests y despliega (`.github/workflows/deploy.yml`).
 dos contenedores en el subdominio y pide el certificado:
 
 - `app` (API): `/health` y `/webhooks/*`, sin clave (Pub/Sub tiene que poder entrar).
-- `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás, con la clave de las demos (`demo-auth@file`)
-  mientras los datos sean de maqueta. Para sacarla, borrar `demo-auth@file` de las labels de `web`.
+- `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás. Sin basic auth: el ingreso lo pide la app
+  (hoy de maqueta, acepta cualquier contraseña).
 
 Una sola vez:
 
@@ -94,10 +94,9 @@ Verificar:
 ```bash
 curl -i https://pedidos.lsuarez-tools.com/health                       # 200
 curl -i -X POST https://pedidos.lsuarez-tools.com/webhooks/pedix       # 401
-curl -i https://pedidos.lsuarez-tools.com/                             # 401 sin la clave de las demos
+curl -i https://pedidos.lsuarez-tools.com/                             # 200 (el front)
 ```
 
-Y en el celular: abrir `https://pedidos.lsuarez-tools.com`, poner la clave de las demos y entrar con
-cualquier contraseña.
+Y en el celular: abrir `https://pedidos.lsuarez-tools.com` y entrar con cualquier contraseña.
 
 Diagnóstico en el servidor: `cd /srv/apps/gestor-pedidos && docker compose ps && docker compose logs --tail=50 app`

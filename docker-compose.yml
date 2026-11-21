@@ -1,7 +1,7 @@
 # Gestor de pedidos en el KVM: https://pedidos.lsuarez-tools.com
 # Va en subdominio propio, sin prefijo /demos. Un dominio, dos contenedores:
 #   app  → la API: solo /health y /webhooks/* (Pedix). Sin basic auth: Pub/Sub no la sabría pasar.
-#   web  → el front (todo lo demás), con la clave de las demos mientras los datos sean de maqueta.
+#   web  → el front (todo lo demás); el ingreso lo pide la propia app.
 # El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
 services:
   app:
@@ -64,9 +64,8 @@ services:
       - traefik.http.routers.gestor-web.priority=10
       - traefik.http.routers.gestor-web.entrypoints=websecure
       - traefik.http.routers.gestor-web.tls.certresolver=le
-      # Clave de las demos (basic auth de Traefik) y límite de pedidos, como cualquier demo.
-      # Sacar demo-auth cuando el gestor tenga login real contra la API.
-      - traefik.http.routers.gestor-web.middlewares=demo-auth@file,demo-ratelimit@file
+      # Sin basic auth: el ingreso lo pide el front. Solo el límite de pedidos de las demos.
+      - traefik.http.routers.gestor-web.middlewares=demo-ratelimit@file
       - traefik.http.services.gestor-web.loadbalancer.server.port=8080
 
   db:
