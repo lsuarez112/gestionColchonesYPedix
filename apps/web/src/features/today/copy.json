@@ -1,0 +1,107 @@
+{
+  "title": "Hoy",
+  "nothingUrgent": "No hay nada urgente.",
+  "summary": {
+    "overdue": [
+      "pedido espera",
+      "pedidos esperan",
+      "hace más de {hours} h"
+    ],
+    "offline": [
+      "tienda sin conexión",
+      "tiendas sin conexión"
+    ],
+    "misaligned": [
+      "producto",
+      "productos",
+      "con precio o stock distinto"
+    ]
+  },
+  "offline": {
+    "title": "{name} sin conexión desde {when}",
+    "body": "{reason}. Los números de hoy no la incluyen: lo que haya vendido después no figura acá.",
+    "test": "Probar conexión",
+    "testResult": "{name} sigue sin conexión. {reason}.",
+    "newKey": "Pedir clave nueva",
+    "newKeyMessage": "Hola, {contact}. Desde {when} no podemos leer tu tienda de Pedix. ¿Podés pasarnos una clave de lectura nueva?",
+    "profile": "Ver ficha"
+  },
+  "kpis": {
+    "sales": "Ventas",
+    "orders": "Pedidos",
+    "vsYesterday": "frente a ayer a esta hora",
+    "seeToday": "Ver ventas de hoy",
+    "pending": "Por confirmar",
+    "overdue": "{count} pasaron las {hours} h",
+    "noneOverdue": "ninguno pasó las {hours} h",
+    "seePending": "Ver los por confirmar",
+    "alerts": "Alertas",
+    "alertsNote": "{critical} de precio o stock · {sellers} vendedores",
+    "seeAlerts": "Ver todas las alertas"
+  },
+  "salesTrend": {
+    "title": "Ventas por tienda",
+    "description": "Por día, últimos 14 días. Hoy va hasta esta hora.",
+    "link": "Ver pedidos",
+    "total": "Total del día"
+  },
+  "byStore": {
+    "title": "Ventas de hoy por tienda",
+    "description": "Qué parte de lo vendido hoy hizo cada tienda. Tocá una para ver sus pedidos.",
+    "link": "Ver vendedores",
+    "center": "de lo vendido hoy",
+    "rowLabel": "{name}: {amount}, {share} del total de hoy",
+    "empty": "Todavía no hay ventas hoy",
+    "emptyDescription": "Apenas entre el primer pedido aparece acá, repartido por tienda.",
+    "noData": "Sin datos desde {when}",
+    "tooltip": "{orders} · {pending} por confirmar · última lectura {read}",
+    "orders": [
+      "pedido",
+      "pedidos"
+    ]
+  },
+  "waiting": {
+    "title": "Por confirmar, según la espera",
+    "description": "Cuántos pedidos llevan cada tiempo esperando confirmación.",
+    "link": "Ver en Pedidos",
+    "within": "Dentro del límite",
+    "late": "Pasó el límite de {hours} h",
+    "buckets": [
+      "< 1 h",
+      "1–2 h",
+      "2–4 h",
+      "4–8 h",
+      "8–24 h",
+      "> 1 día"
+    ],
+    "orders": ["pedido", "pedidos"]
+  },
+  "oldest": {
+    "title": "Los que más esperan",
+    "link": "Ver los {count}",
+    "claimedByOther": "lo tomó {name}",
+    "claimedByMe": "lo tomaste vos",
+    "staleData": "dato de {when}",
+    "empty": "Nada esperando confirmación.",
+    "linkNone": "Ver pedidos"
+  },
+  "alertsBySeller": {
+    "title": "Alertas abiertas por vendedor",
+    "description": "Productos que no coinciden con la master, por gravedad.",
+    "link": "Ver alertas",
+    "products": [
+      "producto",
+      "productos"
+    ],
+    "offline": "Sin conexión: pueden estar desactualizadas.",
+    "empty": "Todos los catálogos coinciden con la master."
+  },
+  "prices": {
+    "title": "Precio y stock desalineados",
+    "description": "Lo que le cuesta plata al cliente: va primero.",
+    "link": "Ver las {count} alertas",
+    "sellers": "{count} vendedores",
+    "allOk": "Precios y stock coinciden con la master.",
+    "linkNone": "Ver alertas"
+  }
+}

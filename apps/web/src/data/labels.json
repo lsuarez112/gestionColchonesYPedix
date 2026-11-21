@@ -1,0 +1,34 @@
+{
+  "orderStatus": {
+    "pending": "Por confirmar",
+    "confirmed": "Confirmado",
+    "delivered": "Entregado",
+    "cancelled": "Cancelado"
+  },
+  "deliveryMethod": {
+    "delivery": "Envío a domicilio",
+    "pickup": "Retiro en local"
+  },
+  "paymentMethod": {
+    "bank_transfer": "Transferencia",
+    "mercado_pago": "Mercado Pago",
+    "credit_card": "Tarjeta de crédito",
+    "cash_on_delivery": "Efectivo al recibir"
+  },
+  "connection": {
+    "ok": "Conectada",
+    "error": "Sin conexión"
+  },
+  "offlineReason": "Pedix rechazó la clave de lectura",
+  "noData": "Un guion significa que el dato no se pudo leer; no es un cero.",
+  "period": {
+    "today": "Hoy",
+    "d7": "7 días",
+    "d30": "30 días"
+  },
+  "previousPeriod": {
+    "today": "ayer",
+    "d7": "los 7 días previos",
+    "d30": "los 30 días previos"
+  }
+}

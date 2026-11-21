@@ -1,0 +1,84 @@
+{
+  "brand": { "initials": "JS", "name": "Gestor de vendedores", "subtitle": "Cuenta master" },
+  "groups": [
+    {
+      "title": "Trabajo del día",
+      "items": [
+        { "path": "/hoy", "title": "Hoy", "icon": "today", "bottomNav": true },
+        { "path": "/alertas", "title": "Alertas", "icon": "alerts", "count": "alerts", "bottomNav": true },
+        { "path": "/pedidos", "title": "Pedidos", "icon": "orders", "count": "orders", "bottomNav": true },
+        { "path": "/vendedores", "title": "Vendedores", "icon": "sellers", "bottomNav": true }
+      ]
+    },
+    {
+      "title": "Análisis y ajustes",
+      "items": [
+        { "path": "/reportes", "title": "Reportes", "icon": "reports" },
+        { "path": "/configuracion", "title": "Configuración", "icon": "settings" }
+      ]
+    },
+    {
+      "title": "Solo en la maqueta",
+      "items": [{ "path": "/componentes", "title": "Componentes", "icon": "components" }]
+    }
+  ],
+  "more": "Más",
+  "mainPagesLabel": "Páginas principales",
+  "freshness": {
+    "lastRead": "Última lectura",
+    "offline": "sin conexión",
+    "reread": "Leer las tiendas ahora",
+    "readDone": "Lectura hecha: los datos están al día.",
+    "reading": "Leyendo…",
+    "title": "Datos de las tiendas",
+    "open": "Ver cuándo se actualizan",
+    "auto": "Actualizar solo",
+    "off": "Apagado",
+    "daily": "Hora fija",
+    "dailyLabel": "Hora de la lectura diaria",
+    "hours": "Hora",
+    "minutes": "Minutos",
+    "next": "Próxima lectura:",
+    "today": "hoy a las",
+    "tomorrow": "mañana a las",
+    "manualOnly": "Solo se lee cuando lo pedís."
+  },
+  "theme": {
+    "title": "Tema",
+    "options": [
+      { "value": "system", "title": "Según el sistema" },
+      { "value": "light", "title": "Claro" },
+      { "value": "dark", "title": "Oscuro" }
+    ]
+  },
+  "signOut": "Cerrar sesión",
+  "account": {
+    "menuLabel": "Cuenta",
+    "open": "Abrir el menú de la cuenta",
+    "users": "Usuarios y accesos",
+    "activity": "Actividad de la cuenta",
+    "settings": "Configuración",
+    "signOutHint": "Mantené",
+    "signOutRetry": "Seguí apretando",
+    "signOutSr": "mantené apretado para confirmar"
+  },
+  "tools": {
+    "title": "Herramientas rápidas",
+    "copyLink": "Copiar el enlace de esta vista",
+    "copied": "Enlace copiado",
+    "copiedDescription": "Quien lo abra ve esta pantalla con los mismos filtros.",
+    "copyFailed": "No se pudo copiar el enlace",
+    "export": "Exportar un reporte",
+    "testConnections": "Probar la conexión de las tiendas",
+    "allConnected": "Todas las tiendas responden",
+    "someOffline": ["tienda sin conexión", "tiendas sin conexión"],
+    "someOfflineDescription": "Revisá la clave en Configuración, sección Vendedores.",
+    "themeShortcut": "Tecla D"
+  },
+  "pending": {
+    "title": "Pantalla en migración",
+    "description": "Todavía no se pasó a React. Mientras tanto, la referencia está en mockup/.",
+    "action": "Ver componentes"
+  },
+  "appName": "Gestor de vendedores"
+}

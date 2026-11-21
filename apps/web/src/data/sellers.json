@@ -1,0 +1,50 @@
+[
+ {
+  "id": "cordoba",
+  "name": "Colchones y Hogar Córdoba",
+  "zone": "Córdoba Capital",
+  "connection": "ok",
+  "minutesSinceRead": 4,
+  "contactName": "Andrea Bustos",
+  "phone": "5493515550142",
+  "series": 1,
+  "storeUrl": "https://pedix.app/colchones-y-hogar-cordoba",
+  "adminUrl": "https://admin.pedix.app"
+ },
+ {
+  "id": "carlos-paz",
+  "name": "Descanso Carlos Paz",
+  "zone": "Villa Carlos Paz",
+  "connection": "ok",
+  "minutesSinceRead": 4,
+  "contactName": "Raúl Ferreyra",
+  "phone": "5493541555087",
+  "series": 2,
+  "storeUrl": "https://pedix.app/colchones-y-hogar-cordoba",
+  "adminUrl": "https://admin.pedix.app"
+ },
+ {
+  "id": "rio-cuarto",
+  "name": "Sueños del Sur",
+  "zone": "Río Cuarto",
+  "connection": "ok",
+  "minutesSinceRead": 6,
+  "contactName": "Paula Giménez",
+  "phone": "5493585550311",
+  "series": 3,
+  "storeUrl": "https://pedix.app/colchones-y-hogar-cordoba",
+  "adminUrl": "https://admin.pedix.app"
+ },
+ {
+  "id": "villa-maria",
+  "name": "Casa Villa María",
+  "zone": "Villa María",
+  "connection": "error",
+  "minutesSinceRead": 1168,
+  "contactName": "Hugo Maldonado",
+  "phone": "5493535550976",
+  "series": 4,
+  "storeUrl": "https://pedix.app/colchones-y-hogar-cordoba",
+  "adminUrl": "https://admin.pedix.app"
+ }
+]

@@ -1,0 +1,301 @@
+{
+  "title": "Reportes",
+  "description": "Ventas y pedidos de todos los vendedores.",
+  "export": "Exportar",
+  "tabsLabel": "Vista del reporte",
+  "tabs": {
+    "summary": "Resumen",
+    "calendar": "Calendario"
+  },
+  "periodLabel": "Período",
+  "salesNote": "Las ventas no cuentan los pedidos cancelados. La variación compara con el período anterior de igual duración. En cancelados, bajar es bueno: por eso una baja va en verde.",
+  "incomplete": "Incompleto",
+  "incompleteNote": "{name}: sin conexión desde {when}. Lo vendido después no figura acá.",
+  "kpis": {
+    "sales": "Total de ventas",
+    "orders": "Pedidos",
+    "ticket": "Ticket promedio",
+    "cancelled": "Cancelados",
+    "of": "de",
+    "vs": "frente a",
+    "wentFrom": "pasó de {from} a {to}",
+    "seeOrders": "Ver los pedidos",
+    "seeCancelled": "Ver los cancelados"
+  },
+  "bySeller": {
+    "title": "{measure} por vendedor",
+    "description": "Cada barra lleva el color de su vendedor.",
+    "measureLabel": "Qué se mide",
+    "sales": "Ventas",
+    "orders": "Pedidos",
+    "link": "Ver pedidos",
+    "tooltip": "{sales} en {orders} · {share} de las ventas",
+    "noSales": "sin ventas en el período"
+  },
+  "heatmap": {
+    "title": "Ventas por día de un vistazo",
+    "description": "Cuanto más oscuro el cuadrado, más se vendió ese día. Pasá el cursor para ver el importe.",
+    "link": "Ver pedidos",
+    "less": "Menos",
+    "more": "Más",
+    "tooltip": "{sales} · {orders}",
+    "noSales": "Sin ventas",
+    "noData": "Sin datos"
+  },
+  "perDay": {
+    "title": "Pedidos por día",
+    "description": "Últimos {days} días, apilados por vendedor.",
+    "link": "Ver pedidos",
+    "noData": "sin datos",
+    "tooltipOrders": [
+      "pedido",
+      "pedidos"
+    ],
+    "total": "Total"
+  },
+  "table": {
+    "title": "Indicadores por vendedor",
+    "label": "Indicadores por vendedor",
+    "seller": "Vendedor",
+    "sales": "Ventas",
+    "change": "Variación",
+    "share": "Parte del total",
+    "orders": "Pedidos",
+    "ticket": "Ticket promedio",
+    "cancelled": "Cancelados",
+    "pending": "Por confirmar",
+    "noData": "Sin datos desde {when}",
+    "openSeller": "Ver ficha"
+  },
+  "calendar": {
+    "viewLabel": "Vista del calendario",
+    "moveLabel": "Moverse en el calendario",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "today": "Hoy",
+    "views": {
+      "month": "Mes",
+      "week": "Semana",
+      "day": "Día"
+    },
+    "summary": "{orders} · {sales} en ventas",
+    "weekTitle": "Semana del {from} al {to}",
+    "monthCard": "Pedidos por día",
+    "monthHelp": "Cada día muestra sus pedidos, las ventas y una barra con la parte de cada vendedor. Tocá un día para ver el detalle.",
+    "weekHelp": "Cada tarjeta muestra los pedidos de un vendedor día por día. Tocá un día para ver el detalle.",
+    "dataNote": "Hay pedidos de los últimos {days} días.",
+    "weekdays": [
+      "Lun",
+      "Mar",
+      "Mié",
+      "Jue",
+      "Vie",
+      "Sáb",
+      "Dom"
+    ],
+    "allSellers": "Todos los vendedores",
+    "noDataDay": "sin datos",
+    "seeDay": "Ver el día",
+    "orders": [
+      "pedido",
+      "pedidos"
+    ],
+    "link": "Ver pedidos",
+    "dayTable": "Resumen del día por vendedor",
+    "dayOrders": "Pedidos del día",
+    "dayOrdersLabel": "Pedidos del día",
+    "openOrder": "Ver el pedido",
+    "empty": {
+      "title": "Sin pedidos para mostrar",
+      "description": "Hay pedidos de los últimos {days} días. Probá con otra fecha."
+    },
+    "day": {
+      "seller": "Vendedor",
+      "orders": "Pedidos",
+      "sales": "Ventas",
+      "ticket": "Ticket promedio",
+      "pending": "Por confirmar"
+    },
+    "noOrdersOn": "sin pedidos"
+  },
+  "dialog": {
+    "title": "Exportar un reporte",
+    "description": "Se descarga un CSV con punto y coma, listo para abrir en Excel.",
+    "type": "Qué reporte",
+    "period": "Período",
+    "seller": "Vendedor",
+    "allSellers": "Todos los vendedores",
+    "group": "Agrupar por",
+    "from": "Desde",
+    "to": "Hasta",
+    "cancel": "Cancelar",
+    "download": "Descargar",
+    "empty": "No hay datos para ese período y vendedor.",
+    "summary": "{rows} · {orders} · {range}",
+    "rows": [
+      "renglón",
+      "renglones"
+    ],
+    "orders": [
+      "pedido",
+      "pedidos"
+    ],
+    "range": "del {from} al {to}",
+    "downloaded": "Reporte descargado",
+    "types": {
+      "sellers": {
+        "name": "Ventas por vendedor",
+        "help": "Una fila por vendedor: ventas, pedidos, ticket promedio, cancelados, parte del total y variación."
+      },
+      "time": {
+        "name": "Ventas en el tiempo",
+        "help": "Ventas y pedidos de cada vendedor por día, semana o mes, para ver la evolución."
+      },
+      "products": {
+        "name": "Ventas por producto",
+        "help": "Unidades y ventas de cada producto, del más al menos vendido."
+      },
+      "mix": {
+        "name": "Productos por vendedor",
+        "help": "Qué vende cada vendedor: unidades y ventas de cada producto en su tienda."
+      },
+      "detail": {
+        "name": "Detalle de pedidos",
+        "help": "Un renglón por producto de cada pedido. Sirve de base para armar tablas dinámicas propias."
+      },
+      "pending": {
+        "name": "Pedidos por confirmar",
+        "help": "Los pedidos que siguen sin confirmar y cuántas horas llevan esperando."
+      }
+    },
+    "periods": {
+      "today": "Hoy",
+      "d7": "Últimos 7 días",
+      "d30": "Últimos 30 días",
+      "week": "Esta semana",
+      "month": "Este mes",
+      "lastMonth": "El mes pasado",
+      "dates": "Entre dos fechas"
+    },
+    "groups": {
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes"
+    }
+  },
+  "csv": {
+    "yes": "Sí",
+    "no": "No: sin conexión desde {when}",
+    "weekOf": "Semana del {date}",
+    "files": {
+      "sellers": "ventas-por-vendedor",
+      "time": "ventas-por-{group}",
+      "products": "ventas-por-producto",
+      "mix": "productos-por-vendedor",
+      "detail": "detalle-de-pedidos",
+      "pending": "pedidos-por-confirmar"
+    },
+    "groupFile": {
+      "day": "dia",
+      "week": "semana",
+      "month": "mes"
+    },
+    "headers": {
+      "sellers": [
+        "Vendedor",
+        "Zona",
+        "Ventas",
+        "Parte del total %",
+        "Pedidos",
+        "Ticket promedio",
+        "Pedidos cancelados",
+        "Cancelados %",
+        "Por confirmar",
+        "Ventas período anterior",
+        "Variación %",
+        "Datos completos"
+      ],
+      "time": [
+        "Período",
+        "Vendedor",
+        "Pedidos",
+        "Ventas",
+        "Ticket promedio",
+        "Pedidos cancelados"
+      ],
+      "products": [
+        "SKU",
+        "Producto",
+        "Unidades",
+        "Ventas",
+        "Pedidos",
+        "Precio promedio",
+        "Parte de las ventas %",
+        "Vendedores que lo vendieron"
+      ],
+      "mix": [
+        "Vendedor",
+        "SKU",
+        "Producto",
+        "Unidades",
+        "Ventas",
+        "Pedidos",
+        "Parte de las ventas del vendedor %"
+      ],
+      "detail": [
+        "Pedido",
+        "Fecha",
+        "Hora",
+        "Vendedor",
+        "Zona",
+        "Cliente",
+        "Teléfono",
+        "Entrega",
+        "Dirección",
+        "Pago",
+        "Estado",
+        "SKU",
+        "Producto",
+        "Cantidad",
+        "Precio unitario",
+        "Subtotal",
+        "Total del pedido"
+      ],
+      "pending": [
+        "Pedido",
+        "Fecha",
+        "Hora",
+        "Horas esperando",
+        "Pasó el límite",
+        "Vendedor",
+        "Cliente",
+        "Teléfono",
+        "Entrega",
+        "Total"
+      ]
+    }
+  },
+  "empty": {
+    "noSales": {
+      "title": "Sin ventas en este período",
+      "description": "Probá con un período más largo.",
+      "action": "Ver los últimos 30 días"
+    },
+    "noOrdersDay": {
+      "title": "Sin pedidos este día",
+      "description": "Ningún vendedor registró pedidos."
+    },
+    "noOrdersWeek": {
+      "title": "Sin pedidos esta semana",
+      "description": "Ningún vendedor registró pedidos."
+    },
+    "noOrdersMonth": {
+      "title": "Sin pedidos este mes",
+      "description": "Ningún vendedor registró pedidos."
+    },
+    "export": {
+      "title": "No hay datos para exportar",
+      "description": "Probá con otro período o vendedor."
+    }
+  }
+}

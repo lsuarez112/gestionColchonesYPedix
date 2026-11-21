@@ -1,0 +1,450 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/* =====================================================================
+   Tokens. Todos los colores en OKLCH; los neutros llevan un tinte mínimo (H 260).
+   La app usa el mismo criterio que la maqueta: el color solo significa algo
+   (estado o acción). La identidad de cada vendedor vive en --series-1..5.
+   ===================================================================== */
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  /* Tarjeta flotante translúcida: deja pasar las líneas del fondo */
+  --color-panel: var(--panel);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Action colors: buttons are picked by intent, never by color */
+  --color-accept: var(--accept);
+  --color-accept-hover: var(--accept-hover);
+  --color-accept-foreground: var(--accept-foreground);
+  --color-accept-soft: var(--accept-soft);
+  --color-accept-ink: var(--accept-ink);
+  --color-reject: var(--reject);
+  --color-reject-hover: var(--reject-hover);
+  --color-reject-foreground: var(--reject-foreground);
+  --color-reject-soft: var(--reject-soft);
+  --color-reject-ink: var(--reject-ink);
+  --color-delete: var(--delete);
+  --color-delete-hover: var(--delete-hover);
+  --color-delete-foreground: var(--delete-foreground);
+  --color-delete-soft: var(--delete-soft);
+  --color-delete-ink: var(--delete-ink);
+  --color-edit: var(--edit);
+  --color-edit-hover: var(--edit-hover);
+  --color-edit-foreground: var(--edit-foreground);
+  --color-edit-soft: var(--edit-soft);
+  --color-edit-ink: var(--edit-ink);
+  --color-warning: var(--warning);
+  --color-warning-hover: var(--warning-hover);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-neutral: var(--neutral);
+  --color-neutral-hover: var(--neutral-hover);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-ink: var(--neutral-ink);
+
+  /* Seller identity (colorblind-safe palette, same as the mockup) */
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+
+  /* Stepped surfaces: in dark mode elevation raises lightness */
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --color-background-lines: var(--background-lines);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-raised: var(--raised-shadow);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  /* Página activa del menú: distinta del hover (hover = tinte tenue; activa = pastilla elevada) */
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* BKlit UI */
+  /* Totales de todas las tiendas: tinta neutra, porque los colores de serie son de cada vendedor */
+  --color-chart-total: var(--chart-total);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-positive: var(--chart-positive);
+  --color-chart-negative: var(--chart-negative);
+  --color-chart-background: var(--chart-background);
+  --color-chart-foreground: var(--chart-foreground);
+  --color-chart-foreground-muted: var(--chart-foreground-muted);
+  --color-chart-line-primary: var(--chart-line-primary);
+  --color-chart-line-secondary: var(--chart-line-secondary);
+  --color-chart-crosshair: var(--chart-crosshair);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-brush-border: var(--chart-brush-border);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-marker-background: var(--chart-marker-background);
+  --color-chart-marker-border: var(--chart-marker-border);
+  --color-chart-marker-foreground: var(--chart-marker-foreground);
+  --color-chart-label: var(--chart-label);
+  --color-chart-scale-mix: var(--chart-scale-mix);
+  --color-chart-scale-01: var(--chart-scale-01);
+  --color-chart-scale-02: var(--chart-scale-02);
+  --color-chart-scale-03: var(--chart-scale-03);
+  --color-chart-scale-04: var(--chart-scale-04);
+  --color-chart-scale-05: var(--chart-scale-05);
+  --color-chart-scale-pattern-color: var(--chart-scale-pattern-color);
+  --color-chart-indicator-color: var(--chart-indicator-color);
+  --color-chart-indicator-secondary-color: var(--chart-indicator-secondary-color);
+  --color-chart-marker-badge-background: var(--chart-marker-badge-background);
+  --color-chart-marker-badge-foreground: var(--chart-marker-badge-foreground);
+  --color-chart-segment-background: var(--chart-segment-background);
+  --color-chart-segment-line: var(--chart-segment-line);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* ---------------------------- Claro ---------------------------- */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  --background: oklch(0.985 0.002 260);
+  --foreground: oklch(0.17 0.006 260);
+  --surface-1: oklch(1 0 0);
+  --surface-2: oklch(1 0 0);
+  --surface-3: oklch(1 0 0);
+  --card: var(--surface-1);
+  --card-foreground: var(--foreground);
+  /* Tarjetas, menú lateral y barra superior: la tarjeta al 40 %, como el aviso de Hoy.
+     Se resuelve en <html>, así que toma el --card de .dark cuando corresponde. */
+  --panel: color-mix(in oklab, var(--card) 72%, transparent);
+  --popover: var(--surface-3);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.21 0.008 260);
+  --primary-foreground: oklch(0.985 0.002 260);
+  --secondary: oklch(0.955 0.004 260);
+  --secondary-foreground: oklch(0.21 0.008 260);
+  --muted: oklch(0.955 0.004 260);
+  --muted-foreground: oklch(0.5 0.012 260);
+  --accent: oklch(0.955 0.004 260);
+  --accent-foreground: oklch(0.21 0.008 260);
+  --destructive: var(--delete);
+  --border: oklch(0.2 0.01 260 / 0.1);
+  --input: oklch(0.2 0.01 260 / 0.16);
+  --ring: oklch(0.6 0.02 260);
+
+  --accept: oklch(0.53 0.13 155);
+  --accept-hover: oklch(0.48 0.13 155);
+  --accept-foreground: oklch(0.99 0.01 155);
+  --accept-soft: oklch(0.95 0.04 155);
+  --accept-ink: oklch(0.42 0.11 155);
+  --reject: oklch(0.6 0.16 45);
+  --reject-hover: oklch(0.55 0.16 45);
+  --reject-foreground: oklch(0.99 0.01 45);
+  --reject-soft: oklch(0.955 0.035 45);
+  --reject-ink: oklch(0.47 0.14 45);
+  --delete: oklch(0.55 0.2 27);
+  --delete-hover: oklch(0.5 0.2 27);
+  --delete-foreground: oklch(0.99 0.01 27);
+  --delete-soft: oklch(0.955 0.03 25);
+  --delete-ink: oklch(0.48 0.19 27);
+  --edit: oklch(0.53 0.15 255);
+  --edit-hover: oklch(0.48 0.15 255);
+  --edit-foreground: oklch(0.99 0.01 255);
+  --edit-soft: oklch(0.955 0.03 255);
+  --edit-ink: oklch(0.45 0.14 255);
+  --warning: oklch(0.75 0.15 75);
+  --warning-hover: oklch(0.7 0.15 75);
+  --warning-foreground: oklch(0.25 0.06 70);
+  --warning-soft: oklch(0.965 0.05 88);
+  --warning-ink: oklch(0.46 0.1 65);
+  --neutral: oklch(0.955 0.004 260);
+  --neutral-hover: oklch(0.92 0.006 260);
+  --neutral-foreground: oklch(0.21 0.008 260);
+  --neutral-soft: oklch(0.965 0.003 260);
+  --neutral-ink: oklch(0.45 0.012 260);
+
+  --series-1: oklch(0.575 0.163 256);
+  --series-2: oklch(0.671 0.175 41);
+  --series-3: oklch(0.669 0.141 162);
+  --series-4: oklch(0.764 0.161 75);
+  --series-5: oklch(0.67 0.145 287);
+
+  /* Elevación en claro: capas de sombra (contacto, cuerpo, ambiente) */
+  --card-shadow: 0 1px 1px oklch(0.2 0.01 260 / 0.04), 0 2px 4px -1px oklch(0.2 0.01 260 / 0.05), 0 8px 16px -6px oklch(0.2 0.01 260 / 0.06);
+  --raised-shadow: 0 1px 1px oklch(0.2 0.01 260 / 0.05), 0 4px 8px -2px oklch(0.2 0.01 260 / 0.07), 0 16px 28px -8px oklch(0.2 0.01 260 / 0.1);
+
+  /* Líneas del fondo (KokonutUI): muy tenues, solo textura */
+  --background-lines: oklch(0.45 0.02 260 / 0.55);
+
+  --sidebar: var(--panel);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.2 0.01 260 / 0.045);
+  --sidebar-active: oklch(1 0 0);
+  --sidebar-active-foreground: var(--foreground);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
+  --chart-5: var(--series-5);
+  --chart-positive: var(--accept);
+  --chart-negative: var(--delete);
+  --chart-background: var(--card);
+  --chart-foreground: var(--foreground);
+  --chart-foreground-muted: var(--muted-foreground);
+  --chart-total: oklch(0.38 0.02 260);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: oklch(0.45 0.02 260);
+  --chart-grid: oklch(0.2 0.01 260 / 0.1);
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: var(--popover);
+  --chart-tooltip-foreground: var(--popover-foreground);
+  --chart-tooltip-muted: var(--muted-foreground);
+  --chart-marker-background: oklch(0.97 0.005 260);
+  --chart-marker-border: oklch(0.85 0.01 260);
+  --chart-marker-foreground: oklch(0.3 0.01 260);
+  --chart-label: oklch(0.45 0.01 260);
+  --chart-scale-mix: oklch(1 0 0);
+  --chart-scale-01: oklch(0.93 0.004 260);
+  /* Escala secuencial (heatmap): un solo tono, el neutro de los totales. No el de un vendedor:
+     --chart-1 es Córdoba. Mezcla en oklab para que no se corra el tono. */
+  --chart-scale-02: color-mix(in oklab, var(--chart-total) 30%, var(--chart-scale-mix));
+  --chart-scale-03: color-mix(in oklab, var(--chart-total) 52%, var(--chart-scale-mix));
+  --chart-scale-04: color-mix(in oklab, var(--chart-total) 76%, var(--chart-scale-mix));
+  --chart-scale-05: var(--chart-total);
+  --chart-scale-pattern-color: oklch(1 0 0);
+  --chart-indicator-color: var(--primary);
+  --chart-indicator-secondary-color: oklch(0.913 0 0);
+  --chart-marker-badge-background: var(--primary);
+  --chart-marker-badge-foreground: var(--primary-foreground);
+  --chart-segment-background: oklch(0.756 0 0 / 0.06);
+  --chart-segment-line: oklch(0.5 0 0 / 0.25);
+}
+
+/* ---------------------------- Oscuro ---------------------------- */
+/* Sin sombras para la profundidad: cada nivel sube un poco la luminosidad, con borde alpha */
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.16 0.008 260);
+  --foreground: oklch(0.96 0.004 260);
+  --surface-1: oklch(0.2 0.009 260);
+  --surface-2: oklch(0.235 0.01 260);
+  --surface-3: oklch(0.27 0.011 260);
+  --card: var(--surface-1);
+  --popover: var(--surface-3);
+  --primary: oklch(0.93 0.004 260);
+  --primary-foreground: oklch(0.2 0.008 260);
+  --secondary: oklch(0.27 0.01 260);
+  --secondary-foreground: oklch(0.96 0.004 260);
+  --muted: oklch(0.25 0.01 260);
+  --muted-foreground: oklch(0.72 0.012 260);
+  --accent: oklch(0.27 0.01 260);
+  --accent-foreground: oklch(0.96 0.004 260);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.15);
+  --ring: oklch(0.6 0.02 260);
+
+  --accept: oklch(0.68 0.15 155);
+  --accept-hover: oklch(0.73 0.15 155);
+  --accept-foreground: oklch(0.18 0.04 155);
+  --accept-soft: oklch(0.36 0.07 155 / 0.4);
+  --accept-ink: oklch(0.82 0.13 155);
+  --reject: oklch(0.7 0.15 45);
+  --reject-hover: oklch(0.75 0.15 45);
+  --reject-foreground: oklch(0.2 0.05 45);
+  --reject-soft: oklch(0.36 0.07 45 / 0.45);
+  --reject-ink: oklch(0.82 0.12 45);
+  --delete: oklch(0.68 0.18 22);
+  --delete-hover: oklch(0.73 0.18 22);
+  --delete-foreground: oklch(0.18 0.05 22);
+  --delete-soft: oklch(0.32 0.08 25 / 0.5);
+  --delete-ink: oklch(0.8 0.13 22);
+  --edit: oklch(0.68 0.14 255);
+  --edit-hover: oklch(0.73 0.14 255);
+  --edit-foreground: oklch(0.18 0.04 255);
+  --edit-soft: oklch(0.36 0.08 255 / 0.45);
+  --edit-ink: oklch(0.82 0.1 255);
+  --warning: oklch(0.8 0.14 85);
+  --warning-hover: oklch(0.85 0.14 85);
+  --warning-foreground: oklch(0.22 0.05 75);
+  --warning-soft: oklch(0.36 0.06 80 / 0.45);
+  --warning-ink: oklch(0.87 0.12 88);
+  --neutral: oklch(0.27 0.01 260);
+  --neutral-hover: oklch(0.31 0.011 260);
+  --neutral-foreground: oklch(0.96 0.004 260);
+  --neutral-soft: oklch(1 0 0 / 0.06);
+  --neutral-ink: oklch(0.78 0.012 260);
+
+  --series-1: oklch(0.622 0.161 255);
+  --series-2: oklch(0.65 0.173 40);
+  --series-3: oklch(0.65 0.128 163);
+  --series-4: oklch(0.72 0.143 73);
+  --series-5: oklch(0.7 0.145 287);
+
+  --card-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
+  --raised-shadow: inset 0 1px 0 oklch(1 0 0 / 0.06);
+
+  --background-lines: oklch(0.8 0.02 260 / 0.4);
+
+  --sidebar-accent: oklch(1 0 0 / 0.045);
+  --sidebar-active: oklch(1 0 0 / 0.11);
+  --sidebar-active-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+
+  --chart-total: oklch(0.86 0.012 260);
+  --chart-crosshair: oklch(0.6 0.02 260);
+  --chart-grid: oklch(1 0 0 / 0.08);
+  --chart-marker-background: oklch(0.25 0.01 260);
+  --chart-marker-border: oklch(0.4 0.01 260);
+  --chart-marker-foreground: oklch(0.9 0 0);
+  --chart-label: oklch(0.72 0.012 260);
+  --chart-scale-mix: oklch(0.25 0.01 260);
+  --chart-scale-01: oklch(0.3 0.01 260);
+  --chart-scale-pattern-color: var(--background);
+  --chart-indicator-secondary-color: var(--background);
+  --chart-segment-background: oklch(0.41 0.0127 248.14 / 0.25);
+  --chart-segment-line: oklch(1 0 0 / 0.25);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Un solo grosor para todos los iconos (Lucide), alineado con bordes y texto */
+  :root {
+    --icon-stroke: 1.75;
+  }
+  .lucide {
+    stroke-width: var(--icon-stroke);
+  }
+}
+
+/* Scroll de las tarjetas: el contenido se desvanece en el borde por donde sigue, así se nota
+   que hay más sin mostrar una línea dura. Las variables las pone el ScrollArea de Base UI. */
+[data-slot="scroll-area-viewport"] {
+  --fade-start: min(1.25rem, var(--scroll-area-overflow-y-start, 0px));
+  --fade-end: min(1.25rem, var(--scroll-area-overflow-y-end, 0px));
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+}
+
+/* Barra inferior del teléfono: respeta la barra de gestos */
+@utility pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Morph popover (components/kokonutui/morph-popover.tsx): el panel arranca recortado al rectángulo del botón,
+   en la esquina donde está, y se estira hasta su tamaño; al cerrar vuelve. El contenido aparece apenas después. */
+.morph-popup {
+  --morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  clip-path: inset(0 0 0 0 round 0.875rem);
+  transition: clip-path 380ms var(--morph-ease), opacity 160ms ease-out;
+}
+.morph-popup[data-starting-style],
+.morph-popup[data-ending-style] {
+  --morph-v: calc(100% - var(--anchor-height));
+  --morph-h: calc(100% - var(--anchor-width));
+  clip-path: inset(0 var(--morph-h) var(--morph-v) 0 round 0.625rem);
+}
+.morph-popup[data-side="bottom"][data-align="end"]:is([data-starting-style], [data-ending-style]) {
+  clip-path: inset(0 0 var(--morph-v) var(--morph-h) round 0.625rem);
+}
+.morph-popup[data-side="top"][data-align="start"]:is([data-starting-style], [data-ending-style]) {
+  clip-path: inset(var(--morph-v) var(--morph-h) 0 0 round 0.625rem);
+}
+.morph-popup[data-side="top"][data-align="end"]:is([data-starting-style], [data-ending-style]) {
+  clip-path: inset(var(--morph-v) 0 0 var(--morph-h) round 0.625rem);
+}
+.morph-popup[data-ending-style] {
+  transition-duration: 260ms, 200ms;
+  opacity: 0;
+}
+.morph-popup-body {
+  transition: opacity 200ms ease-out 80ms, filter 200ms ease-out 80ms;
+}
+.morph-popup:is([data-starting-style], [data-ending-style]) .morph-popup-body {
+  opacity: 0;
+  filter: blur(3px);
+  transition-delay: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .morph-popup,
+  .morph-popup-body {
+    transition: opacity 120ms ease-out;
+  }
+  .morph-popup:is([data-starting-style], [data-ending-style]) {
+    clip-path: inset(0 0 0 0 round 0.875rem);
+  }
+}
+
+/* Impresión del remito (features/orders/remito.tsx): solo el documento, en papel A4. */
+#remito-print { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: white !important; }
+  body > *:not(#remito-print) { display: none !important; }
+  #remito-print { display: block; }
+  #remito-print .remito-doc { max-width: none; box-shadow: none; padding: 0; border-radius: 0; --tw-ring-shadow: 0 0 #0000; }
+}

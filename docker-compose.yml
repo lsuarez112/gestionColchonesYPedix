@@ -1,5 +1,7 @@
 # Gestor de pedidos en el KVM: https://pedidos.lsuarez-tools.com
-# No es una demo: va en subdominio propio, sin basic auth de Traefik ni prefijo /demos.
+# Va en subdominio propio, sin prefijo /demos. Un dominio, dos contenedores:
+#   app  → la API: solo /health y /webhooks/* (Pedix). Sin basic auth: Pub/Sub no la sabría pasar.
+#   web  → el front (todo lo demás), con la clave de las demos mientras los datos sean de maqueta.
 # El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
 services:
   app:
@@ -28,12 +30,44 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
-      - traefik.http.routers.gestor-pedidos.rule=Host(`pedidos.lsuarez-tools.com`)
+      - traefik.http.routers.gestor-pedidos.rule=Host(`pedidos.lsuarez-tools.com`) && (Path(`/health`) || PathPrefix(`/webhooks`))
+      # Le gana al front, que toma todo el dominio con prioridad 10.
+      - traefik.http.routers.gestor-pedidos.priority=100
       - traefik.http.routers.gestor-pedidos.entrypoints=websecure
       - traefik.http.routers.gestor-pedidos.tls.certresolver=le
       # Sin demo-ratelimit: Pub/Sub manda ráfagas y reintentos, y un 429 demoraría pedidos.
       # El webhook se protege con el JWT de Google.
       - traefik.http.services.gestor-pedidos.loadbalancer.server.port=3000
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    networks: [proxy]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.gestor-web.rule=Host(`pedidos.lsuarez-tools.com`)
+      - traefik.http.routers.gestor-web.priority=10
+      - traefik.http.routers.gestor-web.entrypoints=websecure
+      - traefik.http.routers.gestor-web.tls.certresolver=le
+      # Clave de las demos (basic auth de Traefik) y límite de pedidos, como cualquier demo.
+      # Sacar demo-auth cuando el gestor tenga login real contra la API.
+      - traefik.http.routers.gestor-web.middlewares=demo-auth@file,demo-ratelimit@file
+      - traefik.http.services.gestor-web.loadbalancer.server.port=8080
 
   db:
     image: postgres:17-alpine

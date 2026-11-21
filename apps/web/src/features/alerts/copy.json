@@ -1,0 +1,152 @@
+{
+  "title": "Alertas",
+  "summary": {
+    "products": [
+      "producto desincronizado",
+      "productos desincronizados"
+    ],
+    "inSellers": [
+      "vendedor",
+      "vendedores"
+    ],
+    "allGood": "Todos los catálogos coinciden con la master"
+  },
+  "view": {
+    "label": "Agrupar",
+    "seller": "Por vendedor",
+    "product": "Por producto"
+  },
+  "filters": {
+    "seller": "Vendedor",
+    "allSellers": "Todos los vendedores",
+    "type": "Tipo de diferencia",
+    "allTypes": "Todos los campos",
+    "product": "Producto",
+    "allProducts": "Todos los productos",
+    "status": "Estado",
+    "open": "Sin resolver",
+    "silenced": "Ignoradas y pospuestas",
+    "title": "Filtros",
+    "button": "Filtros",
+    "clear": "Limpiar",
+    "apply": "Ver alertas"
+  },
+  "group": {
+    "products": [
+      "producto",
+      "productos"
+    ],
+    "differentIn": [
+      "Distinto en 1 vendedor",
+      "Distinto en {n} vendedores"
+    ],
+    "sellersBadge": "{n} vendedores",
+    "expand": "Ver detalle",
+    "collapse": "Ocultar",
+    "profile": "Ver ficha",
+    "openAdmin": "Abrir su admin",
+    "notifyOne": "Avisar al vendedor",
+    "notifyMany": "Avisar por {n}",
+    "notifyTwo": "Avisar por las dos",
+    "notifyAll": "Avisar a los {n}",
+    "offlineTitle": "Sin conexión desde {when}",
+    "offlineBody": "Estas alertas pueden estar desactualizadas: quizá ya las corrigió y todavía no lo sabemos.",
+    "testConnection": "Probar conexión",
+    "testFail": "{name} sigue sin responder. Hace falta una clave nueva.",
+    "commonTitle": "Probablemente es un solo problema",
+    "commonBody": "{fields} en los {n} vendedores. Si cambió en la master y no se propagó, alcanza con avisarles juntos.",
+    "commonVerb": [
+      "difiere",
+      "difieren"
+    ]
+  },
+  "card": {
+    "detected": "Detectada {when}",
+    "offlineData": "sin conexión: dato de {when}",
+    "reopened": "Reabierta",
+    "reopenedTip": "Ya se había corregido y volvió a aparecer",
+    "notified": "Avisado {when} · {who}",
+    "claimedByYou": "La tomaste vos",
+    "claimedBy": "La tomó {who}",
+    "fix": "Corregir en Pedix",
+    "fixShort": "Corregir",
+    "notify": "Avisar",
+    "notifyAgain": "Volver a avisar",
+    "claim": "Lo tomo",
+    "release": "Soltar",
+    "takeOver": "Tomarla yo",
+    "claimToast": "La tomaste: los demás ven que la estás resolviendo",
+    "releaseToast": "La soltaste",
+    "undo": "Deshacer"
+  },
+  "fields": {
+    "field": "Campo",
+    "master": "En la master",
+    "seller": "En el vendedor",
+    "ignore": "Ignorar…",
+    "ignoreUntilChange": "Ignorar hasta que cambie",
+    "ignoreUntilChangeHint": "Vuelve a alertar si la master o el vendedor cambian este valor.",
+    "snooze": "Posponer {days} días",
+    "snoozeHint": "Vuelve a alertar el {date} si sigue distinto.",
+    "ignoredLabel": "Ignorado hasta que cambie",
+    "snoozedLabel": "Pospuesto hasta el {date}",
+    "alertAgain": "Volver a alertar",
+    "ignoredToast": "{field}: ignorado hasta que cambie el valor",
+    "snoozedToast": "{field}: pospuesto hasta el {date}",
+    "alertAgainToast": "{field}: vuelve a alertarse"
+  },
+  "empty": {
+    "allGoodTitle": "Todos los catálogos coinciden con la master",
+    "allGoodDescription": "No hay diferencias para resolver.",
+    "filteredTitle": "Ninguna alerta con estos filtros",
+    "filteredDescription": "Probá con otro vendedor, producto o tipo de diferencia.",
+    "allSilencedTitle": "Todo lo pendiente está ignorado o pospuesto",
+    "allSilencedDescription": "No queda nada sin resolver, pero hay diferencias que dejaste de lado.",
+    "seeSilenced": "Ver ignoradas y pospuestas",
+    "silencedTitle": "No hay diferencias ignoradas ni pospuestas",
+    "silencedDescription": "Cuando ignores o pospongas una, queda acá para poder volver a alertarla.",
+    "clear": "Limpiar filtros"
+  },
+  "types": "Tipos de diferencia",
+  "readOnlyNote": "Pedix solo permite leer los catálogos: las diferencias se detectan acá y se corrigen desde el admin de cada vendedor. Una alerta avisada se cierra sola cuando la siguiente lectura la encuentra corregida, y se reabre si vuelve a aparecer.",
+  "notice": {
+    "title": "Avisar al vendedor",
+    "to": "Para {contact}, de {seller} · {phone}",
+    "counter": "mensaje {i} de {n}",
+    "messageLabel": "Mensaje",
+    "whatsapp": "Enviar por WhatsApp",
+    "copy": "Copiar mensaje",
+    "cancel": "Cancelar",
+    "sentToast": "Quedó marcado como avisado",
+    "copiedToast": "Mensaje copiado y marcado como avisado",
+    "copyFailed": "No se pudo copiar: seleccioná el texto y copialo a mano.",
+    "line": "• {product} ({sku})",
+    "diffLine": "   – {field}: debería ser \"{master}\" y figura \"{seller}\""
+  },
+  "inbox": {
+    "products": [
+      "producto",
+      "productos"
+    ],
+    "inSellers": [
+      "Distinto en 1 vendedor",
+      "Distinto en {n} vendedores"
+    ],
+    "notifyOne": "Avisar",
+    "notifyMany": "Avisar por {n}",
+    "notifyAll": "Avisar a los {n}",
+    "offline": "Sin conexión desde {when}: puede que ya lo hayan corregido.",
+    "testConnection": "Probar conexión",
+    "common": "{fields} difiere en los {n}: probablemente cambió en la master. Alcanza con avisarles juntos.",
+    "reopened": "Reabierta",
+    "notified": "Avisado",
+    "claimed": "Alguien la tomó",
+    "openAdmin": "Abrir su admin",
+    "pickTitle": "Elegí una alerta",
+    "pickBody": "A la izquierda están los productos con diferencias; acá se ve qué cambia campo por campo.",
+    "allTypes": "Todas",
+    "typesLabel": "Tipo de diferencia",
+    "detailTitle": "Detalle de la alerta",
+    "close": "Cerrar"
+  }
+}

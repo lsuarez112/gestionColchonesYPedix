@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @gestor/api dev",
+    "dev:web": "pnpm --filter @gestor/web dev",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },

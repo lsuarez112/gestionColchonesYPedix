@@ -1,0 +1,192 @@
+[
+ {
+  "sellerId": "carlos-paz",
+  "sku": "COL-140",
+  "productName": "Colchón Resortes Premium 140×190",
+  "detectedHoursAgo": 0.6,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "price",
+    "master": "$ 489.900",
+    "seller": "$ 459.900",
+    "pricePct": -6.1
+   },
+   {
+    "field": "salePrice",
+    "master": "$ 439.900",
+    "seller": "Sin oferta"
+   }
+  ]
+ },
+ {
+  "sellerId": "carlos-paz",
+  "sku": "ALM-VIS",
+  "productName": "Almohada Viscoelástica",
+  "detectedHoursAgo": 5,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "description",
+    "master": "Espuma viscoelástica de 50 kg/m³, funda lavable con cierre. Garantía 2 años.",
+    "seller": "Espuma viscoelástica, funda lavable. Garantía 1 año."
+   }
+  ]
+ },
+ {
+  "sellerId": "carlos-paz",
+  "sku": "SAB-QUE",
+  "productName": "Juego de sábanas Queen 400 hilos",
+  "detectedHoursAgo": 21,
+  "notified": {
+   "minutesAgo": 1200,
+   "by": "marina"
+  },
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "availability",
+    "master": "Disponible",
+    "seller": "Sin stock"
+   }
+  ]
+ },
+ {
+  "sellerId": "rio-cuarto",
+  "sku": "SOM-140",
+  "productName": "Sommier Clásico 140×190",
+  "detectedHoursAgo": 72,
+  "notified": null,
+  "claimedBy": "marina",
+  "reopened": false,
+  "fields": [
+   {
+    "field": "mainImage",
+    "master": "sommier-140-v2.jpg",
+    "seller": "sommier-140.jpg"
+   }
+  ]
+ },
+ {
+  "sellerId": "rio-cuarto",
+  "sku": "SAB-QUE",
+  "productName": "Juego de sábanas Queen 400 hilos",
+  "detectedHoursAgo": 7,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "price",
+    "master": "$ 96.000",
+    "seller": "$ 94.900",
+    "pricePct": -1.1
+   }
+  ]
+ },
+ {
+  "sellerId": "villa-maria",
+  "sku": "COL-140",
+  "productName": "Colchón Resortes Premium 140×190",
+  "detectedHoursAgo": 50,
+  "notified": {
+   "minutesAgo": 2900,
+   "by": "julio"
+  },
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "price",
+    "master": "$ 489.900",
+    "seller": "$ 429.900",
+    "pricePct": -12.2
+   }
+  ]
+ },
+ {
+  "sellerId": "villa-maria",
+  "sku": "COL-160",
+  "productName": "Colchón Espuma Alta Densidad 160×200",
+  "detectedHoursAgo": 120,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "name",
+    "master": "Colchón Espuma Alta Densidad 160×200",
+    "seller": "Colchon espuma 160x200"
+   },
+   {
+    "field": "category",
+    "master": "Colchones › Espuma",
+    "seller": "Ofertas"
+   }
+  ]
+ },
+ {
+  "sellerId": "villa-maria",
+  "sku": "ALM-VIS",
+  "productName": "Almohada Viscoelástica",
+  "detectedHoursAgo": 52,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": true,
+  "fields": [
+   {
+    "field": "price",
+    "master": "$ 38.500",
+    "seller": "$ 35.000",
+    "pricePct": -9.1
+   },
+   {
+    "field": "variants",
+    "master": "Estándar, Cervical",
+    "seller": "Estándar"
+   }
+  ]
+ },
+ {
+  "sellerId": "villa-maria",
+  "sku": "PRO-IMP",
+  "productName": "Protector impermeable 140×190",
+  "detectedHoursAgo": 74,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "missingProduct",
+    "master": "Publicado",
+    "seller": "No está en su catálogo"
+   }
+  ]
+ },
+ {
+  "sellerId": "villa-maria",
+  "sku": "SOM-140",
+  "productName": "Sommier Clásico 140×190",
+  "detectedHoursAgo": 144,
+  "notified": null,
+  "claimedBy": null,
+  "reopened": false,
+  "fields": [
+   {
+    "field": "availability",
+    "master": "Disponible",
+    "seller": "Sin stock"
+   },
+   {
+    "field": "mainImage",
+    "master": "sommier-140-v2.jpg",
+    "seller": "sommier-140.jpg"
+   }
+  ]
+ }
+]

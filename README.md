@@ -8,6 +8,7 @@ Producción: `https://pedidos.lsuarez-tools.com`
 | Carpeta | Qué es |
 |---|---|
 | `apps/api` | API (Node 24 + Fastify + Drizzle). Todo el contacto con Pedix está en `src/modules/pedix/`. |
+| `apps/web` | Front en React (Vite + shadcn/Base UI + BKlit UI). Migración en curso: ver `MIGRATION.md`. Datos: `docs/api-contract.md`. |
 | `mockup/` | Maqueta estática del front, referencia para la versión en React. |
 | `PEDIX_WEBHOOK_INSTRUCTIVO.md` | Cómo funciona la integración y qué falta confirmar con Pedix. |
 
@@ -26,6 +27,12 @@ Requiere Node 24, pnpm y PostgreSQL con una base y un usuario para la app.
 pnpm install
 cp apps/api/.env.example apps/api/.env   # completar DATABASE_URL; para probar sin Pedix, SKIP_JWT_VERIFY=true
 pnpm dev                                  # aplica las migraciones y escucha en http://127.0.0.1:3000
+```
+
+El front (por ahora con los datos de muestra de `apps/web/src/data/`, sin la API):
+
+```bash
+pnpm dev:web                              # http://localhost:5173
 ```
 
 Mandar un pedido de prueba (con la API corriendo y `SKIP_JWT_VERIFY=true`):
@@ -67,8 +74,12 @@ Las migraciones se aplican solas al arrancar la API.
 
 ## Desplegar en el KVM
 
-Cada push a `main` corre los tests y despliega (`.github/workflows/deploy.yml`). Traefik publica el
-contenedor en el subdominio y pide el certificado.
+Cada push a `main` corre los tests y despliega (`.github/workflows/deploy.yml`). Traefik publica los
+dos contenedores en el subdominio y pide el certificado:
+
+- `app` (API): `/health` y `/webhooks/*`, sin clave (Pub/Sub tiene que poder entrar).
+- `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás, con la clave de las demos (`demo-auth@file`)
+  mientras los datos sean de maqueta. Para sacarla, borrar `demo-auth@file` de las labels de `web`.
 
 Una sola vez:
 
@@ -83,6 +94,10 @@ Verificar:
 ```bash
 curl -i https://pedidos.lsuarez-tools.com/health                       # 200
 curl -i -X POST https://pedidos.lsuarez-tools.com/webhooks/pedix       # 401
+curl -i https://pedidos.lsuarez-tools.com/                             # 401 sin la clave de las demos
 ```
+
+Y en el celular: abrir `https://pedidos.lsuarez-tools.com`, poner la clave de las demos y entrar con
+cualquier contraseña.
 
 Diagnóstico en el servidor: `cd /srv/apps/gestor-pedidos && docker compose ps && docker compose logs --tail=50 app`

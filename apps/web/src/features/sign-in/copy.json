@@ -1,0 +1,16 @@
+{
+  "title": "Ingresar",
+  "description": "Entrá con tu correo y tu contraseña.",
+  "email": "Correo",
+  "demoEmail": "julio@colchonesyhogar.com.ar",
+  "password": "Contraseña",
+  "showPassword": "Mostrar la contraseña",
+  "hidePassword": "Ocultar la contraseña",
+  "forgot": "¿La olvidaste?",
+  "forgotMessage": "En la versión real te llega un enlace al correo para elegir una contraseña nueva.",
+  "remember": "Mantener la sesión en este equipo",
+  "submit": "Ingresar",
+  "signedOut": "Cerraste la sesión.",
+  "returnTo": "Ingresá para seguir donde estabas.",
+  "demoNote": "Maqueta: cualquier contraseña funciona."
+}

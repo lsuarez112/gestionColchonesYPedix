@@ -1,0 +1,173 @@
+{
+  "header": {
+    "title": "Componentes",
+    "description": "Las piezas con las que se arman las páginas del gestor. Solo existe en la maqueta: sirve para validar la dirección visual en claro y oscuro."
+  },
+  "color": {
+    "title": "Color",
+    "description": "Neutros fríos. El color solo significa algo: una acción, un estado o la identidad de un vendedor.",
+    "actions": "Colores de acción",
+    "actionsHint": "Sólido para el botón, suave para fondos, tinta para texto sobre fondo suave.",
+    "solid": "sólido",
+    "soft": "suave",
+    "ink": "tinta",
+    "intents": {
+      "primary": "Principal",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "delete": "Borrar",
+      "edit": "Editar",
+      "warning": "Advertir",
+      "neutral": "Neutral"
+    },
+    "series": "Vendedores",
+    "seriesHint": "Identidad de cada vendedor en gráficos, avatares y puntos. Siempre con sus iniciales.",
+    "surfaces": "Superficies",
+    "surfacesHint": "En claro llevan sombra suave; en oscuro la elevación sube la luminosidad."
+  },
+  "typography": {
+    "title": "Tipografía",
+    "description": "Geist para toda la interfaz. Geist Mono solo para códigos y números que se comparan.",
+    "rows": {
+      "pageTitle": { "name": "Título de página · 20 / 600", "sample": "Alertas de catálogo" },
+      "sectionTitle": { "name": "Título de sección · 16 / 600", "sample": "Pedidos por confirmar" },
+      "body": { "name": "Cuerpo · 14 / 400", "sample": "El precio del vendedor no coincide con el de la cuenta master." },
+      "secondary": { "name": "Secundario · 13 / 400", "sample": "Descanso Carlos Paz · detectado hoy, 15:32" },
+      "label": { "name": "Etiqueta · 12 / 500", "sample": "En la master" },
+      "numeric": { "name": "Dato numérico · tabular", "sample": "$ 1.284.900  ·  −6,1 %" },
+      "mono": { "name": "Mono · SKU y número de pedido", "sample": "COL-140  ·  #0384" }
+    }
+  },
+  "buttons": {
+    "title": "Botones por intención",
+    "description": "Se elige por lo que hace, nunca por el color. Una acción principal por bloque.",
+    "intent": "Sólidos",
+    "soft": "Suaves, dentro de una tarjeta",
+    "neutralStyles": "Base y de texto",
+    "sizes": "Tamaños",
+    "states": "Con icono y deshabilitado",
+    "labels": {
+      "primary": "Guardar cambios",
+      "accept": "Enviar por WhatsApp",
+      "reject": "Posponer 7 días",
+      "delete": "Dar de baja",
+      "edit": "Lo tomo",
+      "warning": "Avisar al vendedor",
+      "neutral": "Cancelar",
+      "outline": "Copiar mensaje",
+      "secondary": "Volver a comprobar",
+      "ghost": "Ver ficha",
+      "link": "Abrir en Pedix",
+      "acceptSoft": "Enviar",
+      "rejectSoft": "Posponer",
+      "deleteSoft": "Ignorar…",
+      "editSoft": "Lo tomo",
+      "warningSoft": "Avisar",
+      "iconLabel": "Abrir en Pedix",
+      "disabled": "Enviar por WhatsApp"
+    },
+    "sizeNames": { "xs": "xs", "sm": "sm", "default": "default", "lg": "lg" }
+  },
+  "badges": {
+    "title": "Badges y estados",
+    "description": "Etiquetas de estado de una conexión, un catálogo o un pedido.",
+    "variants": "Variantes",
+    "variantLabels": {
+      "default": "Principal",
+      "secondary": "Secundario",
+      "outline": "Outline",
+      "success": "Al día",
+      "warning": "Desincronizado",
+      "error": "Sin conexión",
+      "info": "Vendedor avisado",
+      "neutral": "Cancelado"
+    },
+    "connection": "Conexión",
+    "catalog": "Catálogo",
+    "orderStatus": "Estado del pedido",
+    "wait": "Espera",
+    "waitNormal": "Normal",
+    "waitOverdue": "Demorado",
+    "missing": "Dato no leído",
+    "missingHint": "Tienda sin conexión: el dato es un guion, nunca un cero.",
+    "sellers": "Vendedores"
+  },
+  "controls": {
+    "title": "Controles",
+    "description": "Campos, selectores e interruptores de filtros y configuración.",
+    "searchLabel": "Buscar producto",
+    "searchPlaceholder": "Nombre o código",
+    "searchHint": "Busca en el catálogo de la cuenta master.",
+    "messageLabel": "Nota para el vendedor",
+    "messagePlaceholder": "Escribí una nota…",
+    "sellerLabel": "Vendedor",
+    "allSellers": "Todos los vendedores",
+    "switchLabel": "Alertar por precio",
+    "switchHint": "Avisa cuando el precio del vendedor no coincide con la master.",
+    "checkboxLabel": "Incluir pedidos cancelados",
+    "periodLabel": "Período",
+    "periods": { "today": "Hoy", "d7": "7 días", "d30": "30 días" },
+    "tabsLabel": "Secciones de ejemplo",
+    "tabs": { "summary": "Resumen", "orders": "Pedidos", "catalog": "Catálogo" },
+    "tabsContent": {
+      "summary": "Ventas y pedidos del vendedor en el período.",
+      "orders": "Listado de pedidos con su estado.",
+      "catalog": "Productos y diferencias con la master."
+    }
+  },
+  "notices": {
+    "title": "Avisos",
+    "description": "Para lo que el usuario tiene que saber antes de decidir.",
+    "offlineTitle": "Descanso Carlos Paz sin conexión",
+    "offlineBody": "Pedix rechazó la clave de lectura. Los datos de esta tienda no se actualizan.",
+    "offlineAction": "Probar conexión",
+    "warningTitle": "Los totales no incluyen todo",
+    "warningBody": "Una tienda sin conexión no suma a los totales hasta que vuelva.",
+    "emptyTitle": "Nada esperando",
+    "emptyBody": "No hay pedidos por confirmar ni alertas abiertas. Volvé a mirar más tarde.",
+    "emptyAction": "Ver pedidos"
+  },
+  "overlays": {
+    "title": "Diálogos y paneles",
+    "description": "Ventana modal, panel lateral, ayuda contextual y avisos temporales.",
+    "dialogOpen": "Avisar al vendedor",
+    "dialogTitle": "Avisar al vendedor",
+    "dialogDescription": "Revisá el mensaje antes de enviarlo.",
+    "dialogDifferences": "precio y stock",
+    "cancel": "Cancelar",
+    "copy": "Copiar mensaje",
+    "copied": "Mensaje copiado",
+    "send": "Enviar por WhatsApp",
+    "sheetOpen": "Ver detalle del pedido",
+    "sheetTitle": "Pedido",
+    "sheetDescription": "Detalle de ejemplo",
+    "customer": "Cliente",
+    "items": "Productos",
+    "total": "Total",
+    "tooltipOpen": "Pasá el mouse acá",
+    "tooltipText": "Esto es una ayuda contextual.",
+    "toastPlain": "Mostrar aviso",
+    "toastPlainText": "Cambios guardados",
+    "toastUndo": "Aviso con Deshacer",
+    "toastUndoText": "Alerta ignorada",
+    "undo": "Deshacer",
+    "undone": "Se deshizo"
+  },
+  "indicators": {
+    "title": "Indicadores",
+    "description": "Últimos 7 días frente a los 7 previos, con la tendencia diaria.",
+    "sales": "Ventas",
+    "orders": "Pedidos",
+    "ticket": "Ticket promedio",
+    "cancelled": "Cancelados",
+    "footnote": "frente a los 7 días previos"
+  },
+  "charts": {
+    "title": "Gráficos BKlit",
+    "description": "Cada vendedor conserva su color de serie en todos los gráficos.",
+    "perDay": "Pedidos por día, por vendedor",
+    "perDayHint": "Últimos 7 días",
+    "sales": "Ventas por día · 30 días",
+    "salesLabel": "Ventas"
+  }
+}

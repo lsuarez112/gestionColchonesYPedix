@@ -1,0 +1,56 @@
+import { Suspense } from "react"
+import { Link, useLocation } from "react-router"
+import { Ellipsis } from "lucide-react"
+import { useSidebar } from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
+import { NAV, NAV_ICONS, NAV_ITEMS, navItemForPath } from "./navigation"
+import { useNavCounts } from "./use-nav-counts"
+
+/** Teléfono: las cuatro páginas de trabajo al pulgar; el resto, en "Más" (abre el menú). */
+export function BottomNav() {
+  const { pathname } = useLocation()
+  const { setOpenMobile } = useSidebar()
+  const active = navItemForPath(pathname)
+  const inMore = !!active && !active.bottomNav
+  const base = "relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.6875rem] font-medium text-muted-foreground"
+
+  return (
+    <nav aria-label={NAV.mainPagesLabel} className="pb-safe fixed inset-x-0 bottom-0 z-20 flex gap-1 border-t bg-background/85 px-2 pt-1 backdrop-blur-md md:hidden">
+      {NAV_ITEMS.filter(i => i.bottomNav).map(item => {
+        const Icon = NAV_ICONS[item.icon]
+        const current = active?.path === item.path
+        return (
+          <Link key={item.path} to={item.path} aria-current={current ? "page" : undefined} className={cn(base, current && "text-foreground")}>
+            <Icon className="size-5" />
+            {item.title}
+            {item.count && (
+              <Suspense fallback={null}>
+                <CountBadge count={item.count} />
+              </Suspense>
+            )}
+          </Link>
+        )
+      })}
+      <button type="button" onClick={() => setOpenMobile(true)} aria-current={inMore ? "page" : undefined} className={cn(base, inMore && "text-foreground")}>
+        <Ellipsis className="size-5" />
+        {NAV.more}
+      </button>
+    </nav>
+  )
+}
+
+/** Contador sobre el icono; mientras llegan los datos no se muestra (no ocupa lugar). */
+function CountBadge({ count }: { count: string }) {
+  const n = useNavCounts().counts[count] ?? 0
+  if (!n) return null
+  return (
+    <span
+      className={cn(
+        "absolute top-1 left-1/2 ml-1.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 tabular-nums",
+        count === "alerts" ? "bg-warning text-warning-foreground" : "bg-primary text-primary-foreground",
+      )}
+    >
+      {n}
+    </span>
+  )
+}
