@@ -1,5 +1,8 @@
 # Migración del mockup a React (`apps/web`)
 
+> La migración terminó y la app usa datos reales. Este documento queda como guía de diseño y convenciones; la
+> arquitectura está en `docs/arquitectura.md`.
+
 El mockup (`mockup/`) es referencia de **qué** tiene cada pantalla (funciones, bloques, datos, flujo), no de cómo se ve.
 Lo visual sigue la dirección de abajo. Si se quita o cambia una función del mockup, se anota en la tabla.
 Las críticas ya decididas están en `mockup/critica.md`: aplicarlas, no repetir los problemas del mockup.
@@ -12,7 +15,6 @@ pnpm --filter @gestor/web build                       # build de producción
 pnpm --filter @gestor/web screenshot hoy salida.png --mobile --dark --full   # captura (ruta sin "/")
 WEB_URL=http://localhost:5180 pnpm --filter @gestor/web screenshot hoy salida.png   # contra otro servidor
 # las capturas entran con sesión; --sin-sesion para capturar Ingresar
-pnpm --filter @gestor/web data:mockup                 # regenera src/data/*.json desde mockup/datos.js
 ```
 
 ## Stack
@@ -104,7 +106,7 @@ transform/opacity/filter, y sin clases `transition-*` en un elemento que anima M
 | Pestañas: `SmoothTab` (indicador deslizante, arrastre táctil entre paneles, alto que sigue al panel). Reemplaza a `ui/tabs` en todas las pantallas | `src/components/kokonutui/smooth-tab.tsx` |
 | Menú que crece desde su botón: `ProfileDropdown` + piezas (ítem, separador, elección, mantener para confirmar). Cuenta en el lateral (abre hacia arriba) y herramientas rápidas (tema, copiar enlace, exportar, probar conexiones) | `src/components/kokonutui/profile-dropdown.tsx` |
 | Router (rutas con carga diferida; cada una con su esqueleto de carga) | `src/app/router.tsx`, `src/components/domain/skeletons.tsx` |
-| Datos y tipos | `src/api/`: se lee con `useData(getX)` (versionado: "leer ahora" y la lectura automática no vuelven a los esqueletos); pedidos con `useOrders()` (`src/lib/order-edits.ts`, observaciones y cancelación encima de lo leído). Latencia simulada en `src/api/resource.ts` |
+| Datos y tipos | `src/api/`: se lee con `useData(getX)` y se guarda con `mutate` (refresca solo); acciones en `src/lib/orders.ts` y `src/lib/stock.ts` | `docs/api-contract.md` |
 | Popover que crece desde su botón: `MorphPopover` (Base UI Popover + recorte en CSS `.morph-popup`). Observación de pedidos y frescura de datos | `src/components/kokonutui/morph-popover.tsx` |
 | Acción crítica con cuenta para deshacer: `UndoButton` (cancelar pedido) | `src/components/kokonutui/undo-button.tsx` |
 | Rueda de valores: `WheelPicker` (hora fija de la lectura automática) | `src/components/kokonutui/wheel-picker.tsx` |
@@ -155,7 +157,7 @@ Estado: pendiente · en curso · migrado · verificado
 | Configuración | `/configuracion` | `features/settings` | migrado | agente | fundación | Tabs `?seccion=usuarios\|tiendas\|vendedores\|cuenta`. Usuarios solo para administradores; tiendas y vendedores, los demás solo los ven. Alertas, avisos y actividad vuelven con Pedix (están en el historial de git) |
 | Exportar | (diálogo) | `features/reports` | migrado | agente | Reportes | 6 reportes, CSV `;` + BOM, decimales con coma, escape de fórmulas. Verificado descargando el archivo |
 | Ingreso | `/ingresar` | `features/sign-in` | migrado | principal | fundación | Fuera del shell. Ingreso y registro (queda pendiente hasta que un administrador lo aprueba). Sin sesión, el router manda a `/ingresar?volver=<ruta>` y vuelve ahí al ingresar |
-| PWA | — | config | pendiente | principal | todo | `vite-plugin-pwa` instalado; faltan íconos 192/512 y manifest |
+| PWA | — | config | migrado | principal | todo | Manifest y service worker en `vite.config.ts`; avisa cuando hay versión nueva |
 
 ### Reglas para los agentes de módulo
 
@@ -183,7 +185,6 @@ Estado: pendiente · en curso · migrado · verificado
 | `DataTable`: orden controlado (`sorting` / `onSortingChange`) y volver a la página 1 desde afuera | Pedidos | pendiente (hoy lee `table.state.sorting` dentro de `filters`) |
 | Período compartido entre módulos (Reportes, Vendedores, Pedidos) en la URL | Pedidos / critica.md | hecho (convención): cada pantalla lee `?periodo=today\|d7\|d30` (por defecto `d7`, Pedidos `today`) y los enlaces entre pantallas lo pasan. Sin estado global |
 | Barrel `src/components/domain/index.ts` | Hoy | descartado: importar de cada archivo mantiene el code splitting claro |
-| `FilterSelect` compartido (hoy duplicado en `orders` y `alerts`) | Alertas | pendiente: mover a `components/domain` al cerrar la tanda |
 | `ContentCard` plegable (el título pliega el cuerpo) | Alertas | pendiente |
 | `ToggleGroup` de un valor que no se pueda desmarcar | Alertas | pendiente |
 | Selector de fecha / rango (hoy `<input type="date">`) y `RadioGroup` (hoy radios nativos) | Reportes | pendiente: consultar componentes |

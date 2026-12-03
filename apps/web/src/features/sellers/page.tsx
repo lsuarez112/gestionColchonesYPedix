@@ -49,7 +49,7 @@ export default function Page() {
         description={copy.description}
         actions={
           <ToggleGroup variant="outline" spacing={0} value={[period]} onValueChange={v => { if (v[0]) setPeriod(v[0] as Period) }} aria-label={copy.periodLabel}>
-            {PERIODS.map(p => <ToggleGroupItem key={p} value={p}>{labels.period[p]}</ToggleGroupItem>)}
+            {PERIODS.map(p => <ToggleGroupItem key={p} value={p} className="max-md:h-11">{labels.period[p]}</ToggleGroupItem>)}
           </ToggleGroup>
         }
       />

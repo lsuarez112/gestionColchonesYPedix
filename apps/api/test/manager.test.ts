@@ -259,7 +259,47 @@ describe("usuarios", () => {
     for (let i = 0; i < 10; i++) expect((await attempt("incorrecta", "203.0.113.9")).statusCode).toBe(401);
     expect((await attempt(ADMIN.password, "203.0.113.9")).statusCode).toBe(429);
     expect((await attempt(ADMIN.password, "198.51.100.7")).statusCode).toBe(200);
+    // Agregar IPs inventadas adelante no da más intentos: cuenta la que puso Traefik.
+    expect((await attempt(ADMIN.password, "192.0.2.1, 203.0.113.9")).statusCode).toBe(429);
   }, 30_000);
+
+  it("acota los ingresos simultáneos de muchas conexiones y el tamaño de lo que se lee sin sesión", async () => {
+    const attempts = await Promise.all(
+      Array.from({ length: 30 }, (_, i) =>
+        app.inject({
+          method: "POST",
+          url: "/api/auth/login",
+          payload: { email: "nadie@example.com", password: "x" },
+          headers: { "x-forwarded-for": `198.51.100.${100 + i}` },
+        }),
+      ),
+    );
+    const total = (code: number) => attempts.filter((r) => r.statusCode === code).length;
+    expect(total(429)).toBeGreaterThan(0);
+    expect(total(401) + total(429)).toBe(30);
+    expect((await login("nadie@example.com", "x".repeat(70_000))).body.message).toMatch(/No se pudo leer/);
+  }, 30_000);
+
+  it("rechaza cambios pedidos desde otro sitio u otro subdominio", async () => {
+    const { id } = await order(await product(), 1);
+    const remito = (site: string) =>
+      app.inject({ method: "POST", url: `/api/orders/${id}/remito`, headers: { cookie: admin, "sec-fetch-site": site } });
+    expect((await remito("same-site")).statusCode).toBe(403);
+    expect((await remito("same-origin")).statusCode).toBe(200);
+  });
+
+  it("la clave que pone el administrador gana sobre un cambio en curso", async () => {
+    const user = { name: "Beto", email: "beto@example.com", password: "clave-comprometida" };
+    await call("POST", "/auth/register", user, "");
+    const { id } = (await call("GET", "/users")).body.find((u: { name: string }) => u.name === "Beto");
+    await call("PATCH", `/users/${id}`, { status: "active" });
+    const { cookie } = await login(user.email, user.password);
+    await Promise.all([
+      call("POST", "/auth/password", { current: user.password, next: "clave-del-intruso" }, cookie),
+      call("PATCH", `/users/${id}`, { password: "clave-del-admin" }),
+    ]);
+    expect((await login(user.email, "clave-del-admin")).status).toBe(200);
+  });
 });
 
 it("datos de muestra: 45 pedidos en el pasado, con un faltante que otra tienda cubre", async () => {

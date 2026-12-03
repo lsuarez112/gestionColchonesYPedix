@@ -27,10 +27,23 @@ const SCRYPT: ScryptOptions = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024
 /** Para que un mail que no existe cueste lo mismo que uno que sí. */
 const NO_USER_HASH = `${"0".repeat(32)}:${"0".repeat(64)}`;
 
-const derive = (password: string, salt: string) =>
-  new Promise<Buffer>((resolve, reject) =>
-    scrypt(password.normalize("NFKC"), Buffer.from(salt, "hex"), 32, SCRYPT, (e, key) => (e ? reject(e) : resolve(key))),
-  );
+/** Tope de claves en cálculo o en espera, sin importar la IP: cada una ocupa la CPU unas décimas de segundo. */
+const MAX_DERIVING = 20;
+let deriving = 0;
+
+async function derive(password: string, salt: string) {
+  if (deriving >= MAX_DERIVING) {
+    throw new ApiError(429, "too_many_attempts", "Hay muchos ingresos a la vez. Probá de nuevo en unos segundos.");
+  }
+  deriving++;
+  try {
+    return await new Promise<Buffer>((resolve, reject) =>
+      scrypt(password.normalize("NFKC"), Buffer.from(salt, "hex"), 32, SCRYPT, (e, key) => (e ? reject(e) : resolve(key))),
+    );
+  } finally {
+    deriving--;
+  }
+}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
@@ -80,6 +93,10 @@ const unauthorized = () => new ApiError(401, "unauthenticated", "Ingresá para c
 /** Pide sesión en todas las rutas registradas en `app`, salvo las marcadas `public`. */
 export function requireSession(app: FastifyInstance, db: Db) {
   app.addHook("onRequest", async (req) => {
+    // SameSite=Lax deja pasar la cookie desde otros subdominios (las demos): los cambios solo salen de esta app.
+    if (req.method !== "GET" && ["same-site", "cross-site"].includes(String(req.headers["sec-fetch-site"]))) {
+      throw new ApiError(403, "forbidden", "Esa acción solo se puede hacer desde la app.");
+    }
     if (req.routeOptions.config.public) return;
     const token = /(?:^|;\s*)session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
     if (!token) throw unauthorized();
@@ -192,13 +209,19 @@ export function authRoutes(app: FastifyInstance, db: Db, secureCookies: boolean)
     const key = `password ${req.user.id}`;
     limiter.take(key, 10);
     const [user] = await db.select().from(users).where(eq(users.id, req.user.id));
-    if (!(await verifyPassword(current, user?.passwordHash))) {
+    if (!(await verifyPassword(current, user?.passwordHash)) || !user) {
       throw new ApiError(400, "invalid_password", "La contraseña actual no es correcta.");
     }
     limiter.clear(key);
     const passwordHash = await hashPassword(next);
     await db.transaction(async (tx) => {
-      await tx.update(users).set({ passwordHash }).where(eq(users.id, req.user.id));
+      // Si un administrador la cambió mientras se verificaba, vale la del administrador.
+      const updated = await tx
+        .update(users)
+        .set({ passwordHash })
+        .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+        .returning({ id: users.id });
+      if (updated.length === 0) throw unauthorized();
       await tx.delete(sessions).where(and(eq(sessions.userId, req.user.id), ne(sessions.tokenHash, req.tokenHash)));
     });
     return reply.code(204).send();

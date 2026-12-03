@@ -8,14 +8,14 @@ import { sellerColor } from "@/components/domain/seller-avatar"
 import { StatCard, StatGrid } from "@/components/domain/stat-card"
 import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/status-badges"
 import { Button } from "@/components/ui/button"
-import { formatCurrency, formatLongDate, plural } from "@/lib/format"
+import { fill, formatCurrency, formatLongDate, plural } from "@/lib/format"
 import { offlineSellers, pendingOrders, percentChange, waitMinutes } from "@/lib/metrics"
 import { shortages } from "@/lib/stock"
 import { SalesBySellerCard, WaitingCard } from "./charts"
 import copy from "./copy.json"
 import { OldestOrdersCard, orderTitle, SetupCard, StoreShareCard, TaskCard } from "./lists"
 import { OfflineBanner } from "./offline-banner"
-import { dueOrders, fill, lowProducts, salesBySellerTrend, salesTrend, todayVsYesterday, waitBuckets } from "./today-data"
+import { dueOrders, lowProducts, salesBySellerTrend, salesTrend, todayVsYesterday, waitBuckets } from "./today-data"
 
 /** Hay 5 colores de vendedor: con más, las áreas superpuestas no se distinguen y se dibuja el total. */
 const MAX_SERIES = 5

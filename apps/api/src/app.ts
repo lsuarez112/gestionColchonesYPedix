@@ -21,9 +21,10 @@ type Dependencias = {
 export async function crearApp({ verificar, destino, logger = false, db, secureCookies = false }: Dependencias) {
   const app = Fastify({
     logger,
-    bodyLimit: 5 * 1024 * 1024,
-    // Detrás de Traefik: la IP real del cliente viene en X-Forwarded-For.
-    trustProxy: true,
+    // Alcanza para un pedido de 200 renglones. Parte de las rutas lee el cuerpo sin sesión: no subirlo acá.
+    bodyLimit: 64 * 1024,
+    // Solo se le cree a Traefik: vale la última IP de X-Forwarded-For, las anteriores las escribe el cliente.
+    trustProxy: (_address, hop) => hop === 0,
   });
 
   // Sin dependencias externas: lo usa el healthcheck del contenedor.

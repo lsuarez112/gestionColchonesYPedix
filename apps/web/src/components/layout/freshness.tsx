@@ -60,7 +60,7 @@ export function Freshness() {
       title={f.title}
       icon={<RefreshCw className={cn(spin)} />}
       triggerLabel={`${status}. ${f.open}`}
-      triggerClassName={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto gap-2 rounded-full font-normal")}
+      triggerClassName={cn(buttonVariants({ variant: "outline", size: "sm" }), "relative ml-auto gap-2 rounded-full font-normal after:absolute after:inset-x-0 after:-inset-y-2 md:after:hidden")}
       trigger={
         <>
           <span className={cn("size-1.5 rounded-full", offline ? "bg-delete" : "bg-accept")} />

@@ -5,59 +5,27 @@ import { Minus, PackagePlus, Plus, Trash2, UserPlus } from "lucide-react"
 import { getProducts, getSellers, getStores, newRequestId, useData } from "@/api"
 import type { DeliveryMethod, Order, OrderItem, PaymentMethod, Product } from "@/api/types"
 import { EmptyState } from "@/components/domain/empty-state"
+import { Choice, FormField } from "@/components/domain/form-fields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
-import { formatCurrency } from "@/lib/format"
+import { fill, formatCurrency } from "@/lib/format"
+import { FormError } from "@/features/stock/panel-dialog"
 import { createOrder, updateOrder, type OrderPatch } from "@/lib/orders"
 import { stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { coveringStore, isOpen, normalizePhone } from "./order-rules"
-import { fill, TOUCH, useSave } from "./order-utils"
+import { TOUCH, useSave } from "./order-utils"
 import { ProductPicker } from "./product-picker"
 
 const t = copy.form
 const NO_SLOT = t.slots[0]
 const AUTO = "auto"
 const options = <K extends string>(map: Record<K, string>) => (Object.entries(map) as [K, string][]).map(([value, label]) => ({ value, label }))
-
-function Choice<T extends string>({ id, value, onChange, items, placeholder, invalid }: {
-  id: string
-  value: T | null
-  onChange: (v: T) => void
-  items: { value: T; label: string }[]
-  placeholder?: string
-  invalid?: boolean
-}) {
-  return (
-    <Select value={value} onValueChange={v => v != null && onChange(v as T)} items={items}>
-      <SelectTrigger id={id} className="h-9 w-full min-w-0" aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
-        {items.map(o => <SelectItem key={o.value} value={o.value} className="max-md:min-h-11">{o.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  )
-}
-
-const FieldError = ({ id, text }: { id: string; text: string }) => <p id={`${id}-error`} className="mt-1 text-xs text-delete-ink">{text}</p>
-
-function Field({ label, id, error, hint, children, className }: { label: string; id: string; error?: string; hint?: string; children: ReactNode; className?: string }) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <Label htmlFor={id} className="mb-1.5 text-[0.8125rem]">{label}</Label>
-      {children}
-      {error ? <FieldError id={id} text={error} /> : hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  )
-}
 
 const Legend = ({ children }: { children: ReactNode }) => (
   <legend className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{children}</legend>
@@ -75,7 +43,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
   // Se compara contra lo que había al abrir: si otro cambia el pedido mientras tanto, no se pisa lo suyo.
   const [order] = useState(current)
   const [requestId] = useState(newRequestId)
-  const { saving, save } = useSave()
+  const { saving, error: failure, save } = useSave()
   const root = useRef<HTMLDivElement>(null)
 
   const [draft, setDraft] = useState({
@@ -179,7 +147,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
     onSaved(updated)
   }
 
-  const err = (key: keyof typeof t.errors) => (error(key) ? { "aria-invalid": true, "aria-describedby": `f-${key}-error` } : {})
+  const err = (key: keyof typeof t.errors) => (error(key) ? { "aria-invalid": true, "aria-describedby": `f-${key}-help` } : {})
 
   return (
     // Sin <form>: el lector trae el suyo, y el Enter de una pistola de códigos no tiene que guardar el pedido.
@@ -191,36 +159,36 @@ export function OrderForm({ order: current, onSaved, onBack }: {
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               {!order && (
-                <Field label={t.seller} id="f-seller" error={error("seller")}>
-                  <Choice
+                <FormField label={t.seller} id="f-seller" error={error("seller")}>
+                  <Choice className="h-9 w-full min-w-0"
                     id="f-seller"
-                    value={draft.sellerId || null}
+                    value={draft.sellerId}
                     onChange={id => setDraft(d => ({ ...d, sellerId: id, storeId: AUTO }))}
-                    items={sellers.map(s => ({ value: s.id, label: s.name }))}
+                    options={sellers.map(s => ({ value: s.id, label: s.name }))}
                     placeholder={t.sellerPlaceholder}
                     invalid={!!error("seller")}
                   />
-                </Field>
+                </FormField>
               )}
               {storeIds.length > 0 && (
-                <Field label={t.store} id="f-store">
-                  <Choice
+                <FormField label={t.store} id="f-store">
+                  <Choice className="h-9 w-full min-w-0"
                     id="f-store"
                     value={draft.storeId}
                     onChange={v => set("storeId", v)}
-                    items={[
+                    options={[
                       ...(order ? [] : [{ value: AUTO, label: items.length ? fill(t.autoChosen, { store: storeName(storeId) }) : t.auto }]),
                       ...storeIds.map(id => ({ value: id, label: storeName(id) })),
                     ]}
                   />
-                </Field>
+                </FormField>
               )}
             </div>
 
             <fieldset className="flex min-w-0 flex-col gap-3">
               <Legend>{t.products}</Legend>
               <ProductPicker products={products.filter(p => p.active)} available={sku => (storeId ? available(sku, storeId) : null)} onAdd={add} invalid={!!error("items")} />
-              {error("items") && <FieldError id="f-items" text={t.errors.items} />}
+              {error("items") && <p id="f-items-help" className="text-xs text-delete-ink">{t.errors.items}</p>}
               {items.length > 0 && (
                 <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
                   {items.map(item => {
@@ -280,12 +248,12 @@ export function OrderForm({ order: current, onSaved, onBack }: {
 
         <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
           <Legend>{t.customer}</Legend>
-          <Field label={t.name} id="f-name" error={error("name")}>
+          <FormField label={t.name} id="f-name" error={error("name")}>
             <Input id="f-name" className="h-9" maxLength={120} value={draft.customerName} onChange={e => set("customerName", e.target.value)} autoComplete="off" autoCapitalize="words" {...err("name")} />
-          </Field>
-          <Field label={t.phone} id="f-phone" error={error("phone")} hint={t.phoneHint}>
+          </FormField>
+          <FormField label={t.phone} id="f-phone" error={error("phone")} hint={t.phoneHint}>
             <Input id="f-phone" type="tel" className="h-9" maxLength={40} value={draft.customerPhone} onChange={e => set("customerPhone", e.target.value)} autoComplete="off" {...err("phone")} />
-          </Field>
+          </FormField>
         </fieldset>
 
         <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -301,22 +269,22 @@ export function OrderForm({ order: current, onSaved, onBack }: {
             {options(labels.deliveryMethod).map(o => <ToggleGroupItem key={o.value} value={o.value} className="h-9 flex-1">{o.label}</ToggleGroupItem>)}
           </ToggleGroup>
           {draft.deliveryMethod === "delivery" && (
-            <Field label={t.address} id="f-address" error={error("address")} className="sm:col-span-2">
+            <FormField label={t.address} id="f-address" error={error("address")} className="sm:col-span-2">
               <Input id="f-address" className="h-9" maxLength={300} value={draft.customerAddress} onChange={e => set("customerAddress", e.target.value)} autoComplete="off" {...err("address")} />
-            </Field>
+            </FormField>
           )}
-          <Field label={t.date} id="f-date">
+          <FormField label={t.date} id="f-date">
             <Input id="f-date" type="date" className="h-9" value={draft.deliveryDate} onChange={e => set("deliveryDate", e.target.value)} />
-          </Field>
-          <Field label={t.slot} id="f-slot">
-            <Choice id="f-slot" value={draft.deliverySlot} onChange={v => set("deliverySlot", v)} items={[...new Set([...t.slots, draft.deliverySlot])].map(s => ({ value: s, label: s }))} />
-          </Field>
-          <Field label={t.payment} id="f-payment" className="sm:col-span-2">
-            <Choice<PaymentMethod> id="f-payment" value={draft.paymentMethod} onChange={v => set("paymentMethod", v)} items={options(labels.paymentMethod)} />
-          </Field>
-          <Field label={t.notes} id="f-notes" className="sm:col-span-2">
+          </FormField>
+          <FormField label={t.slot} id="f-slot">
+            <Choice className="h-9 w-full min-w-0" id="f-slot" value={draft.deliverySlot} onChange={v => set("deliverySlot", v)} options={[...new Set([...t.slots, draft.deliverySlot])].map(s => ({ value: s, label: s }))} />
+          </FormField>
+          <FormField label={t.payment} id="f-payment" className="sm:col-span-2">
+            <Choice<PaymentMethod> className="h-9 w-full min-w-0" id="f-payment" value={draft.paymentMethod} onChange={v => set("paymentMethod", v)} options={options(labels.paymentMethod)} />
+          </FormField>
+          <FormField label={t.notes} id="f-notes" className="sm:col-span-2">
             <Textarea id="f-notes" maxLength={500} value={draft.notes} onChange={e => set("notes", e.target.value)} />
-          </Field>
+          </FormField>
         </fieldset>
       </div>
 
@@ -324,6 +292,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
         <p role="status" className="w-full text-[0.8125rem] font-medium text-warning-ink empty:hidden">
           {missing > 0 && fill(t.missing[missing === 1 ? 0 : 1], { count: missing, store: storeName(storeId) })}
         </p>
+        {failure && <div className="w-full"><FormError>{failure}</FormError></div>}
         <span className="mr-auto flex flex-col">
           <span className="text-xs text-muted-foreground">{t.total}</span>
           <b className="text-base font-semibold tabular-nums">{formatCurrency(total)}</b>

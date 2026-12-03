@@ -3,7 +3,6 @@ import { useState } from "react"
 import type { Order, OrderStatus } from "@/api/types"
 import { daysAgo } from "@/lib/format"
 import { PERIOD_DAYS, waitMinutes, type Period } from "@/lib/metrics"
-import { toast } from "@/lib/toast"
 import { isOpen, OPEN_STATUSES } from "./order-rules"
 
 /** open = por confirmar, confirmados y en camino; shortage = los que no se pueden cumplir con el stock de su tienda. */
@@ -58,26 +57,26 @@ export function sortOrders(orders: Order[], sort: OrderSort) {
   return list.sort(byDate)
 }
 
-export const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-
 /** Dedo: botones y campos de 44 px en el teléfono, para las pantallas de pedidos. */
 export const TOUCH =
   "max-md:[&_[data-slot=button]]:min-h-11 max-md:[&_[data-slot=button]]:min-w-11 max-md:[&_[data-slot=input]]:h-11 max-md:[&_[data-slot=select-trigger]]:h-11 max-md:[&_[data-slot=toggle-group-item]]:h-11"
 
-/** Guarda de a una cosa: `saving` deshabilita los botones. Si falla muestra el motivo y devuelve undefined. */
+/** Guarda de a una cosa: `saving` deshabilita los botones. Si falla devuelve undefined y deja el motivo en `error`,
+ *  para mostrarlo con `FormError`: los avisos flotantes quedan detrás de un diálogo. */
 export function useSave() {
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
   const save = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
     setSaving(true)
+    setError("")
     try {
       return await action()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
+    } catch (e) {
+      setError((e as Error).message)
     } finally {
       // El botón siguiente aparece en el mismo lugar: un doble toque no tiene que avanzar dos pasos.
       setTimeout(() => setSaving(false), 400)
     }
   }
-  return { saving, save }
+  return { saving, error, save }
 }

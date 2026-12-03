@@ -8,10 +8,11 @@ import { ContentCard } from "@/components/domain/content-card"
 import { PageHeader } from "@/components/domain/page-header"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { Choice, FormField } from "@/features/stock/form-fields"
+import { Choice, FormField } from "@/components/domain/form-fields"
 import { FormError } from "@/features/stock/panel-dialog"
 import { ItemEditor, type DraftItem, type ItemNote } from "@/features/stock/item-editor"
 import { findProduct } from "@/lib/codes"
+import { fill } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
 import { createDocument, shortages, stockOf } from "@/lib/stock"
 import { dismissToast, useToasts } from "@/lib/toast"
@@ -19,8 +20,6 @@ import copy from "./copy.json"
 import { bestOrigin, pendingNeeds, type Need } from "./transfer-plan"
 
 const t = copy.form
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (m, k: string) => String(values[k] ?? m))
-
 /** Datos con los que arranca el formulario, según la URL (?articulo, ?pedido, ?desde, ?hasta). */
 function useInitial(type: DocumentType, params: URLSearchParams) {
   const products = useData(getProducts)

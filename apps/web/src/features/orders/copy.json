@@ -86,7 +86,7 @@
     "onHand": "Hay stock",
     "missing": ["Falta {count}", "Faltan {count}"],
     "shortageTitle": "No alcanza el stock de {store}",
-    "askTransfer": "Pedir traslado",
+    "askTransfer": "Crear traslado",
     "moveTo": "Sacar de {store}",
     "changeStore": "Cambiar de tienda",
     "moved": "Ahora sale de {store}",
@@ -94,7 +94,7 @@
     "steps": {
       "confirmed": "Confirmar",
       "dispatched": "Despachar",
-      "delivered": "Marcar entregado"
+      "delivered": "Entregar"
     },
     "done": {
       "confirmed": "Pedido confirmado",
@@ -168,8 +168,8 @@
     "less": "Uno menos de {name}",
     "remove": "Quitar {name}",
     "price": "Precio unitario",
-    "available": "Hay {count}",
-    "short": "Hay {count}, falta stock",
+    "available": "Disponible {count}",
+    "short": "Disponible {count}, falta stock",
     "total": "Total",
     "missing": [
       "Falta {count} unidad en {store}. Se puede guardar igual.",

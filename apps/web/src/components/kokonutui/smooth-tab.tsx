@@ -394,7 +394,7 @@ export function SmoothTab({ items, value, defaultValue, onChange, label, aside, 
               "linear-gradient(to right, transparent, black var(--fade-l, 0px), black calc(100% - var(--fade-r, 0px)), transparent)",
           }}
         >
-          <div ref={tablistRef} role="tablist" aria-label={label} className="relative flex h-9 w-max rounded-lg bg-muted p-[3px] text-muted-foreground">
+          <div ref={tablistRef} role="tablist" aria-label={label} className="relative flex h-11 w-max md:h-9 rounded-lg bg-muted p-[3px] text-muted-foreground">
             {/* Indicador: el "activo" de las pestañas de shadcn, que se desliza en lugar de saltar. */}
             <span
               ref={indicatorRef}

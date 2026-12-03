@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router"
-import { ClipboardCheck, PackageMinus, PackagePlus, Plus, Search, SearchX, Store, Truck } from "lucide-react"
+import { PackagePlus, Plus, Search, SearchX, Store } from "lucide-react"
 import { getAccount, getDocuments, getProducts, getStores, useData, useDataRefresh, type DocumentType, type StockDocument } from "@/api"
 import { DataTable, type DataTableColumn } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import labels from "@/data/labels.json"
-import { Choice } from "@/features/stock/form-fields"
+import { Choice } from "@/components/domain/form-fields"
 import { PanelDialog, PanelHeader } from "@/features/stock/panel-dialog"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatShortDate } from "@/lib/format"
 import copy from "./copy.json"
 import { DocumentForm } from "./document-form"
@@ -20,8 +21,7 @@ import { DocumentPanel, Route, unitsOf } from "./document-panel"
 
 const ALL = "all"
 const PAGE = 15
-const ICONS = { entry: PackagePlus, exit: PackageMinus, count: ClipboardCheck, transfer: Truck }
-const TYPES = Object.keys(ICONS) as DocumentType[]
+const TYPES = Object.keys(DOCUMENT_ICONS) as DocumentType[]
 const isWaiting = (d: StockDocument) => d.status === "pending" || d.status === "in_transit"
 
 export default function Page() {
@@ -121,7 +121,7 @@ export default function Page() {
             <DropdownMenuTrigger render={<Button variant="primary" className="h-11 md:h-8" />}><Plus />{copy.new}</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
               {TYPES.map(x => {
-                const Icon = ICONS[x]
+                const Icon = DOCUMENT_ICONS[x]
                 return (
                   <DropdownMenuItem key={x} onClick={() => start(x)} className="min-h-12 gap-3">
                     <Icon />
@@ -171,7 +171,7 @@ function DocumentCards({ documents, onOpen }: ListProps) {
           <h2 className="mb-2 text-sm font-semibold">{group.title}</h2>
           <ul className="flex flex-col gap-2">
             {group.rows.map(d => {
-              const Icon = ICONS[d.type]
+              const Icon = DOCUMENT_ICONS[d.type]
               return (
                 <li key={d.id}>
                   <button

@@ -7,13 +7,13 @@ import { DataTable } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { daysAgo, formatCurrency, plural } from "@/lib/format"
+import { daysAgo, fill, formatCurrency, plural } from "@/lib/format"
 import { PERIOD_DAYS, summarize, type Period } from "@/lib/metrics"
 import { createOrderColumns, HIDDEN_ORDER_COLUMNS } from "../orders/columns"
 import { OrderCards } from "../orders/order-cards"
 import copy from "./copy.json"
 import { OfflineEmpty } from "./offline-empty"
-import { fill, orderLink, ordersLink } from "./sellers-data"
+import { orderLink, ordersLink } from "./sellers-data"
 
 const PAGE = 10
 

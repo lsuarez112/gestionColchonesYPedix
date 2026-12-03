@@ -1,32 +1,11 @@
 import { Search } from "lucide-react"
 import type { Seller } from "@/api/types"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import labels from "@/data/labels.json"
 import copy from "./copy.json"
 import { ALL, STATUS_FILTERS, type OrderSort } from "./order-utils"
 
 interface Option { value: string; label: string }
-
-/** Select con etiqueta visible para lectores de pantalla; `items` hace que el valor muestre su texto. */
-export function FilterSelect({ value, onChange, options, label, className }: {
-  value: string
-  onChange: (value: string) => void
-  options: Option[]
-  label: string
-  className?: string
-}) {
-  return (
-    <Select value={value} onValueChange={v => v != null && onChange(String(v))} items={options}>
-      <SelectTrigger aria-label={label} className={className}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
-        {options.map(o => <SelectItem key={o.value} value={o.value} className="max-md:min-h-11">{o.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  )
-}
 
 export const sellerOptions = (sellers: Seller[]): Option[] => [
   { value: ALL, label: copy.allSellers },

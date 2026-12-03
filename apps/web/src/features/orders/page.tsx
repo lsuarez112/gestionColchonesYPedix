@@ -5,6 +5,7 @@ import { getAccount, getOrders, getProducts, getSellers, useData } from "@/api"
 import type { Order } from "@/api/types"
 import { DataTable, type DataTableInstance } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
+import { Choice } from "@/components/domain/form-fields"
 import { PageHeader } from "@/components/domain/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,15 +13,15 @@ import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle }
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { formatCurrency, plural } from "@/lib/format"
+import { fill, formatCurrency, plural } from "@/lib/format"
 import { summarize, type Period } from "@/lib/metrics"
 import { shortages } from "@/lib/stock"
 import { createOrderColumns, HIDDEN_ORDER_COLUMNS } from "./columns"
 import copy from "./copy.json"
-import { FilterSelect, OrderSearch, sellerOptions, sortOptions, statusOptions } from "./filter-controls"
+import { OrderSearch, sellerOptions, sortOptions, statusOptions } from "./filter-controls"
 import { OrderCards } from "./order-cards"
 import { OrderDialog } from "./order-dialog"
-import { ALL, fill, filterOrders, sortOrders, STATUS_FILTERS, usesPeriod, type OrderSort, type StatusFilter } from "./order-utils"
+import { ALL, filterOrders, sortOrders, STATUS_FILTERS, usesPeriod, type OrderSort, type StatusFilter } from "./order-utils"
 
 const PERIODS = Object.keys(labels.period) as Period[]
 const PAGE = 10
@@ -137,9 +138,9 @@ export default function Page() {
 
   const filterSelects = (className?: string, sortValue: OrderSort | "" = sort, onSort: (v: OrderSort) => void = change(setSort)) => (
     <>
-      <FilterSelect label={copy.sellerLabel} value={sellerId} onChange={change(setSellerId)} options={sellerOptions(sellers)} className={className} />
-      <FilterSelect label={copy.statusLabel} value={status} onChange={v => change(setStatus)(v as StatusFilter)} options={statusOptions} className={className} />
-      <FilterSelect
+      <Choice label={copy.sellerLabel} value={sellerId} onChange={change(setSellerId)} options={sellerOptions(sellers)} className={className} />
+      <Choice label={copy.statusLabel} value={status} onChange={v => change(setStatus)(v as StatusFilter)} options={statusOptions} className={className} />
+      <Choice
         label={copy.orderLabel}
         value={sortValue}
         onChange={v => onSort(v as OrderSort)}

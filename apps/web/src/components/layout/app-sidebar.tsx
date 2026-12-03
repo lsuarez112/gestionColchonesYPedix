@@ -59,6 +59,7 @@ export function AppSidebar() {
                   return (
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton
+                        className="max-md:h-11"
                         isActive={active?.path === item.path}
                         tooltip={item.title}
                         render={<Link to={item.path} onClick={() => setOpenMobile(false)} />}
@@ -152,7 +153,7 @@ function NavBadge({ count }: { count: string }) {
   if (!n) return null
   return (
     <SidebarMenuBadge
-      className={cn("rounded-full tabular-nums", count === "shortages" ? "bg-warning-soft text-warning-ink" : "bg-muted text-muted-foreground")}
+      className={cn("rounded-full tabular-nums max-md:top-3!", count === "shortages" ? "bg-warning-soft text-warning-ink" : "bg-muted text-muted-foreground")}
     >
       {n}
     </SidebarMenuBadge>

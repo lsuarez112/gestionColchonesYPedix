@@ -23,10 +23,10 @@ import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import labels from "@/data/labels.json"
-import { formatCurrency, formatLastRead, formatPercent, plural } from "@/lib/format"
+import { fill, formatCurrency, formatLastRead, formatPercent, plural } from "@/lib/format"
 import { getStats, pendingOrders, percentChange, PERIOD_DAYS, type Period, type Summary } from "@/lib/metrics"
 import copy from "./copy.json"
-import { addDays, fill, heatmapColumns, isoDate, weekdayShort, type ReportData } from "./report-data"
+import { addDays, heatmapColumns, isoDate, weekdayShort, type ReportData } from "./report-data"
 
 export type Measure = "sales" | "orders"
 

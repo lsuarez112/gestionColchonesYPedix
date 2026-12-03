@@ -73,7 +73,7 @@ export default function Page() {
 
   const periodToggle = (
     <ToggleGroup variant="outline" spacing={0} value={[period]} onValueChange={v => { if (v[0]) update({ periodo: v[0] === "d7" ? null : v[0] }) }} aria-label={copy.periodLabel}>
-      {PERIODS.map(p => <ToggleGroupItem key={p} value={p}>{labels.period[p]}</ToggleGroupItem>)}
+      {PERIODS.map(p => <ToggleGroupItem key={p} value={p} className="max-md:h-11">{labels.period[p]}</ToggleGroupItem>)}
     </ToggleGroup>
   )
 
@@ -92,7 +92,7 @@ export default function Page() {
       <PageHeader
         title={copy.title}
         description={copy.description}
-        actions={<Button variant="outline" onClick={exportFromHeader}><Download data-icon="inline-start" />{copy.export}</Button>}
+        actions={<Button variant="outline" className="max-md:h-11" onClick={exportFromHeader}><Download data-icon="inline-start" />{copy.export}</Button>}
       />
 
       <SmoothTab

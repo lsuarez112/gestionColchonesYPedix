@@ -1,5 +1,6 @@
 // Reglas y ayudas de la pantalla Alertas. Solo cálculos, sin JSX.
 import type { Alert, AlertField, Catalog, FieldGroup, Seller, Settings } from "@/api/types"
+import { fill } from "@/lib/format"
 import { activeFields, isSilenced, unresolvedFields } from "@/lib/metrics"
 import copy from "./copy.json"
 
@@ -15,9 +16,6 @@ export const fieldKey = (a: Pick<Alert, "sellerId" | "sku">, f: Pick<AlertField,
 
 /** Lo que se decidió en pantalla sobre un campo (simulado hasta que exista el backend). */
 export interface FieldOverride { ignored?: boolean; snoozedDays?: number }
-
-export const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match))
 
 export const addDays = (days: number) => {
   const d = new Date()

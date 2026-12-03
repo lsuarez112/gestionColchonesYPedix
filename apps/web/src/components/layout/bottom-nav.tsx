@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils"
 import { NAV, NAV_ICONS, NAV_ITEMS, navItemForPath } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
+/** Contadores de lo que está en "Más": sin esto, un registro por aprobar o un traslado no se ven. */
+const MORE_COUNTS = NAV_ITEMS.flatMap(i => (!i.bottomNav && i.count ? [i.count] : []))
+
 /** Teléfono: las páginas de trabajo al pulgar, con Escanear al centro; el resto, en "Más" (abre el menú). */
 export function BottomNav() {
   const { pathname } = useLocation()
@@ -31,7 +34,7 @@ export function BottomNav() {
             {item.title}
             {item.count && (
               <Suspense fallback={null}>
-                <CountBadge count={item.count} />
+                <CountBadge counts={[item.count]} />
               </Suspense>
             )}
           </Link>
@@ -40,20 +43,24 @@ export function BottomNav() {
       <button type="button" onClick={() => setOpenMobile(true)} aria-current={inMore ? "page" : undefined} className={cn(base, inMore && "text-foreground")}>
         <Ellipsis className="size-5" />
         {NAV.more}
+        <Suspense fallback={null}>
+          <CountBadge counts={MORE_COUNTS} />
+        </Suspense>
       </button>
     </nav>
   )
 }
 
 /** Contador sobre el icono; mientras llegan los datos no se muestra (no ocupa lugar). */
-function CountBadge({ count }: { count: string }) {
-  const n = useNavCounts().counts[count] ?? 0
+function CountBadge({ counts }: { counts: string[] }) {
+  const all = useNavCounts().counts
+  const n = counts.reduce((sum, key) => sum + all[key], 0)
   if (!n) return null
   return (
     <span
       className={cn(
         "absolute top-1 left-1/2 ml-1.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 tabular-nums",
-        count === "shortages" ? "bg-warning text-warning-foreground" : "bg-primary text-primary-foreground",
+        counts.includes("shortages") ? "bg-warning text-warning-foreground" : "bg-primary text-primary-foreground",
       )}
     >
       {n}

@@ -10,19 +10,16 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { formatDayMonth, plural } from "@/lib/format"
+import { fill, formatDayMonth, plural } from "@/lib/format"
 import { isSilenced, openAlerts, severity, unresolvedFields } from "@/lib/metrics"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import type { GroupData, GroupItem } from "./alert-group"
 import { AlertCard } from "./alert-card"
 import { AlertDetailHeader, AlertList, NoSelection, selectionKey } from "./alert-inbox"
-import {
-  ALL, addDays, alertKey, buildNotice, fieldKey, fill, labelOfField, TYPE_GROUPS, visibleFields,
-  type FieldOverride, type NoticeItem, type Status, type View,
-} from "./alert-utils"
+import { ALL, addDays, alertKey, buildNotice, fieldKey, labelOfField, TYPE_GROUPS, visibleFields, type FieldOverride, type NoticeItem, type Status, type View } from "./alert-utils"
 import copy from "./copy.json"
-import { FilterSelect } from "./filter-select"
+import { Choice } from "@/components/domain/form-fields"
 import { NoticeDialog } from "./notice-dialog"
 
 const t = copy
@@ -171,9 +168,9 @@ export default function Page() {
 
   const filters = (className?: string) => (
     <>
-      <FilterSelect label={t.filters.seller} value={sellerId} onChange={v => setParam({ vendedor: v })} className={className}
+      <Choice label={t.filters.seller} value={sellerId} onChange={v => setParam({ vendedor: v })} className={className}
         options={[{ value: ALL, label: t.filters.allSellers }, ...sellers.map(s => ({ value: s.id, label: s.name }))]} />
-      <FilterSelect label={t.filters.product} value={sku} onChange={v => setParam({ sku: v })} className={className}
+      <Choice label={t.filters.product} value={sku} onChange={v => setParam({ sku: v })} className={className}
         options={[{ value: ALL, label: t.filters.allProducts }, ...catalog.products.map(p => ({ value: p.sku, label: p.name }))]} />
     </>
   )

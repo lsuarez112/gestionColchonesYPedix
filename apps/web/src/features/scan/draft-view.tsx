@@ -6,13 +6,13 @@ import { ContentCard } from "@/components/domain/content-card"
 import { EmptyState, type EmptyAction } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { plural } from "@/lib/format"
+import { fill, plural } from "@/lib/format"
 import { createDocument, stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import type { Line } from "./lines"
-import { ActionBar, fill, StoreSelect, type Say } from "./parts"
+import { ActionBar, StoreSelect, type Say } from "./parts"
 import type { Draft } from "./use-scan-session"
 
 const t = copy.draft
@@ -122,7 +122,7 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
 
       {lines.length > 0 && (
         <ActionBar>
-          <Button variant="accept" className="flex-1" disabled={saving || !!blocker} onClick={save}>
+          <Button variant="primary" className="flex-1" disabled={saving || !!blocker} onClick={save}>
             <span className="truncate">
               {saving ? t.saving
               : blocker ?? `${t.confirm[type]} · ${count ? (differences ? plural(differences, t.differences[0], t.differences[1]) : t.noDifferences) : plural(units, t.units[0], t.units[1])}`}

@@ -58,7 +58,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
 /** Lee un recurso de la API en la versión vigente (suspende hasta que llegue). */
 export function useData<T>(get: (version?: number) => Promise<T>): T {
-  const { version } = useContext(DataContext)
+  // `use` y no `useContext`: si suspende, React (en desarrollo) creería que cambió el orden de los hooks.
+  const { version } = use(DataContext)
   preload(version)
   return use(get(version))
 }

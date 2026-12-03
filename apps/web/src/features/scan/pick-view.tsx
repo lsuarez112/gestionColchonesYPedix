@@ -9,11 +9,12 @@ import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
+import { fill } from "@/lib/format"
 import { setOrderStatus } from "@/lib/orders"
 import { setDocumentStatus, shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { pending, type Line, type Picked } from "./lines"
-import { ActionBar, CloseButton, fill, PickList, type Say } from "./parts"
+import { ActionBar, CloseButton, PickList, type Say } from "./parts"
 
 /** Clave con que se guarda lo tildado, o null si no hay nada que tildar. */
 export const orderPickKey = (order: Order) => (order.stockOut || order.status === "cancelled" ? null : `order ${order.id}`)
@@ -45,8 +46,8 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
       onDone()
       return fill(copy.order[status], order)
     })
-  const deliver = <Button key="deliver" variant="accept" className="flex-1" disabled={saving} onClick={() => advance("delivered")}><PackageCheck />{copy.order.deliver}</Button>
-  const dispatch = <Button key="dispatch" variant="accept" className="flex-1" disabled={saving} onClick={() => advance("dispatched")}><Truck />{copy.order.dispatch}</Button>
+  const deliver = <Button key="deliver" variant="primary" className="flex-1" disabled={saving} onClick={() => advance("delivered")}><PackageCheck />{copy.order.deliver}</Button>
+  const dispatch = <Button key="dispatch" variant="primary" className="flex-1" disabled={saving} onClick={() => advance("dispatched")}><Truck />{copy.order.dispatch}</Button>
 
   return (
     <div className="flex flex-col gap-3">
@@ -130,7 +131,7 @@ export function DocumentView({ doc, storeId, picked, onPicked, onDone, onClose, 
       {picking && (
         <ActionBar>
           {left > 0 ? <Left n={left} /> : (
-            <Button variant="accept" className="flex-1" disabled={saving} onClick={advance}>
+            <Button variant="primary" className="flex-1" disabled={saving} onClick={advance}>
               {arriving ? <PackageCheck /> : <Truck />}{arriving ? copy.document.receive : copy.document.dispatch}
             </Button>
           )}

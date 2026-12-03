@@ -5,9 +5,8 @@ import type { Seller } from "@/api/types"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
-import { formatLastRead, whatsappUrl } from "@/lib/format"
+import { fill, formatLastRead, whatsappUrl } from "@/lib/format"
 import copy from "./copy.json"
-import { fill } from "./today-data"
 
 /** Tiendas sin conexión: arriba de todo, porque sus números no entran en el resto del dashboard. */
 export function OfflineBanner({ offline }: { offline: Seller[] }) {

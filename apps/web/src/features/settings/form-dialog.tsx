@@ -1,9 +1,9 @@
 import { type FormEvent, type ReactNode, useState } from "react"
-import { CircleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogClose } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
 import { Switch } from "@/components/ui/switch"
+import { PanelBody, PanelDialog, PanelFooter, PanelHeader } from "@/features/stock/panel-dialog"
 import copy from "./copy.json"
 
 interface FormDialogProps {
@@ -39,29 +39,21 @@ export function FormDialog({ title, description, submitLabel = copy.save, cancel
   }
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!saving) setOpen(next) }} onOpenChangeComplete={next => { if (!next) onClosed() }}>
-      {/* data-no-swipe: los gestos de acá adentro no cambian de pestaña (React los propaga a SmoothTab). */}
-      <DialogContent data-no-swipe className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-        <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
-          <DialogHeader className="pr-8">
-            <DialogTitle className="leading-snug">{title}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
-          </DialogHeader>
-          <FieldGroup className="gap-4">{children}</FieldGroup>
-          {/* En una fila también en el teléfono: con el teclado abierto queda más lugar para los campos. */}
-          <DialogFooter className="flex-row flex-wrap bg-popover">
-            {error && (
-              <p role="alert" className="flex basis-full gap-2 rounded-lg bg-delete-soft p-3 text-delete-ink">
-                <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                {error}
-              </p>
-            )}
-            <DialogClose render={<Button type="button" variant="neutral" className="h-11 flex-1" disabled={saving} />}>{cancelLabel}</DialogClose>
-            <Button type="submit" variant="accept" className="h-11 flex-1" disabled={saving}>{saving ? copy.saving : submitLabel}</Button>
-          </DialogFooter>
+    <PanelDialog onClose={() => { if (!saving) setOpen(false) }} onClosed={onClosed}>
+      {open && (
+        // data-no-swipe: los gestos de acá adentro no cambian de pestaña (React los propaga a SmoothTab).
+        <form data-no-swipe onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <PanelHeader title={title} description={description} />
+          <PanelBody>
+            <FieldGroup className="gap-4">{children}</FieldGroup>
+          </PanelBody>
+          <PanelFooter error={error}>
+            <DialogClose render={<Button type="button" variant="neutral" disabled={saving} />}>{cancelLabel}</DialogClose>
+            <Button type="submit" variant="primary" disabled={saving}>{saving ? copy.saving : submitLabel}</Button>
+          </PanelFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      )}
+    </PanelDialog>
   )
 }
 

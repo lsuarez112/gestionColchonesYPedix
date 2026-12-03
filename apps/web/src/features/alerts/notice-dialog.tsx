@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { formatPhone, whatsappUrl } from "@/lib/format"
+import { fill, formatPhone, whatsappUrl } from "@/lib/format"
 import { toast } from "@/lib/toast"
-import { fill, type NoticeItem } from "./alert-utils"
+import { type NoticeItem } from "./alert-utils"
 import copy from "./copy.json"
 
 const t = copy.notice

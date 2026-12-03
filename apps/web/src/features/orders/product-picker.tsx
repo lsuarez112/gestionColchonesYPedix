@@ -7,10 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { findProduct, parseCode } from "@/lib/codes"
 import { searchProducts } from "@/features/stock/stock-utils"
-import { formatCurrency } from "@/lib/format"
-import { toast } from "@/lib/toast"
+import { fill, formatCurrency } from "@/lib/format"
 import copy from "./copy.json"
-import { fill } from "./order-utils"
 
 const t = copy.form
 const RESULTS = 6
@@ -26,12 +24,12 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
-  const [last, setLast] = useState("")
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
   const results = searchProducts(products, query).slice(0, RESULTS)
 
   const add = (product: Product) => {
-    setLast(fill(t.scanned, { name: product.name, quantity: onAdd(product) }))
+    setResult({ ok: true, text: fill(t.scanned, { name: product.name, quantity: onAdd(product) }) })
     setQuery("")
     setOpen(false)
   }
@@ -39,13 +37,14 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
     const target = parseCode(text)
     const product = target.kind === "product" && findProduct(products, target.code)
     if (product) add(product)
-    else toast.error(t.unknown, { description: text.slice(0, 60) })
+    else setResult({ ok: false, text: t.unknown })
+    return !!product
   }
 
   return (
     <div className="flex flex-col gap-2" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
-      {scanning && <ScannerView onCode={onCode} />}
-      <p role="status" className={scanning && last ? "text-sm font-medium text-accept-ink" : "sr-only"}>{last}</p>
+      {scanning && <ScannerView onCode={onCode} result={result} />}
+      <p role="status" className="sr-only">{!scanning && result?.text}</p>
       {scanning && <Button variant="outline" className="h-10" onClick={() => setScanning(false)}><X />{t.stopScan}</Button>}
       {/* Con el lector abierto, escribir un código va en su propio campo. */}
       <div className="flex gap-2" hidden={scanning}>
@@ -56,7 +55,7 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
             value={query}
             aria-label={t.search}
             aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? "f-items-error" : undefined}
+            aria-describedby={invalid ? "f-items-help" : undefined}
             placeholder={t.search}
             autoComplete="off"
             enterKeyHint="done"

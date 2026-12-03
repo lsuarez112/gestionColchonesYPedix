@@ -2,10 +2,9 @@ import { WifiOff } from "lucide-react"
 import type { Seller } from "@/api/types"
 import { EmptyState } from "@/components/domain/empty-state"
 import labels from "@/data/labels.json"
-import { formatLastRead } from "@/lib/format"
+import { fill, formatLastRead } from "@/lib/format"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
-import { fill } from "./sellers-data"
 
 /** Estado vacío de una tarjeta o tabla cuyos datos no se pudieron leer porque la tienda no tiene conexión. */
 export function OfflineEmpty({ seller }: { seller: Seller }) {

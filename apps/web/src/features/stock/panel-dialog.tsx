@@ -5,13 +5,13 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import copy from "./copy.json"
 
 /** Detalle o formulario corto: modal centrado que en el teléfono sube desde abajo. `children` null = cerrado. */
-export function PanelDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function PanelDialog({ children, onClose, onClosed }: { children: ReactNode; onClose: () => void; /** Terminó la animación de cierre. */ onClosed?: () => void }) {
   // Se conserva lo último que se mostró para que no desaparezca durante la animación de cierre.
   const [last, setLast] = useState(children)
   if (children && last !== children) setLast(children)
 
   return (
-    <Dialog open={!!children} onOpenChange={open => { if (!open) onClose() }}>
+    <Dialog open={!!children} onOpenChange={open => { if (!open) onClose() }} onOpenChangeComplete={open => { if (!open) onClosed?.() }}>
       <DialogContent
         showCloseButton={false}
         className="flex max-h-[min(92dvh,48rem)] flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-xl"
@@ -22,11 +22,11 @@ export function PanelDialog({ children, onClose }: { children: ReactNode; onClos
   )
 }
 
-export function PanelHeader({ title, description }: { title: ReactNode; description: ReactNode }) {
+export function PanelHeader({ title, description }: { title: ReactNode; description?: ReactNode }) {
   return (
     <header className="relative flex flex-col gap-1 border-b py-4 pr-16 pl-5">
       <DialogTitle className="text-lg leading-snug font-semibold text-balance">{title}</DialogTitle>
-      <DialogDescription className="text-[0.8125rem]">{description}</DialogDescription>
+      {description && <DialogDescription className="text-[0.8125rem]">{description}</DialogDescription>}
       <DialogClose render={<Button variant="ghost" size="icon" className="absolute top-2 right-2 size-11" aria-label={copy.close} />}>
         <X />
       </DialogClose>

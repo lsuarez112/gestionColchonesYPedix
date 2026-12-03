@@ -25,7 +25,6 @@ export default function Page() {
         label={copy.sectionsLabel}
         value={params.get("seccion") ?? items[0].id}
         onChange={id => setParams({ seccion: id }, { replace: true })}
-        className="max-md:[&_[role=tablist]]:h-11"
         items={items}
       />
     </div>

@@ -11,13 +11,13 @@ import { SmoothTab } from "@/components/kokonutui/smooth-tab"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import { navItemForPath } from "@/components/layout/navigation"
-import { formatLastRead, whatsappUrl } from "@/lib/format"
+import { fill, formatLastRead, whatsappUrl } from "@/lib/format"
 import { pendingOrders, type Period } from "@/lib/metrics"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { OrdersTab } from "./orders-tab"
 import { OverviewTab } from "./overview-tab"
-import { fill, PERIODS, storeNames, usePeriod } from "./sellers-data"
+import { PERIODS, storeNames, usePeriod } from "./sellers-data"
 import { StoreTab } from "./store-tab"
 
 const TABS = ["resumen", "pedidos", "tienda"] as const
@@ -98,18 +98,18 @@ export default function Page() {
         }
         actions={
           <>
-            <Button variant="outline" nativeButton={false} render={<Link to="/reportes?exportar=1" />}>
+            <Button variant="outline" className="max-md:h-11" nativeButton={false} render={<Link to="/reportes?exportar=1" />}>
               <Download />
               {t.export}
             </Button>
             {seller.storeUrl && (
-              <Button variant="outline" nativeButton={false} render={<a href={seller.storeUrl} target="_blank" rel="noopener noreferrer" />}>
+              <Button variant="outline" className="max-md:h-11" nativeButton={false} render={<a href={seller.storeUrl} target="_blank" rel="noopener noreferrer" />}>
                 {t.openStore}
                 <ExternalLink data-icon="inline-end" />
               </Button>
             )}
             {seller.adminUrl && (
-              <Button variant="outline" nativeButton={false} render={<a href={seller.adminUrl} target="_blank" rel="noopener noreferrer" />}>
+              <Button variant="outline" className="max-md:h-11" nativeButton={false} render={<a href={seller.adminUrl} target="_blank" rel="noopener noreferrer" />}>
                 {t.openAdmin}
                 <ExternalLink data-icon="inline-end" />
               </Button>
@@ -152,7 +152,7 @@ export default function Page() {
         aside={
           tab !== "tienda" && (
             <ToggleGroup variant="outline" spacing={0} value={[period]} onValueChange={v => { if (v[0]) setPeriod(v[0] as Period) }} aria-label={t.periodLabel}>
-              {PERIODS.map(p => <ToggleGroupItem key={p} value={p}>{labels.period[p]}</ToggleGroupItem>)}
+              {PERIODS.map(p => <ToggleGroupItem key={p} value={p} className="max-md:h-11">{labels.period[p]}</ToggleGroupItem>)}
             </ToggleGroup>
           )
         }

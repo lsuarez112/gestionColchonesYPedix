@@ -13,6 +13,10 @@ export const formatPercent = (n: number) => DECIMAL.format(n) + " %"
 /** −6,1 % (con signo menos tipográfico) */
 export const formatSignedPercent = (n: number) => (n < 0 ? "−" : "") + formatPercent(Math.abs(n))
 
+/** Completa los marcadores {así} de un texto. */
+export const fill = (text: string, values: object) =>
+  text.replace(/\{(\w+)\}/g, (marker, key: string) => String((values as Record<string, unknown>)[key] ?? marker))
+
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** "recién", "hace 4 min", "hace 3 h", "hace 2 días" */

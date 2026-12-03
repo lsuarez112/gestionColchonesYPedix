@@ -6,11 +6,11 @@ import { SellerAvatar, sellerColor } from "@/components/domain/seller-avatar"
 import { ConnectionBadge, MissingValue } from "@/components/domain/status-badges"
 import { Clock, Store } from "lucide-react"
 import labels from "@/data/labels.json"
-import { formatCurrency, formatLastRead, formatPercent } from "@/lib/format"
+import { fill, formatCurrency, formatLastRead, formatPercent } from "@/lib/format"
 import { dailySeries, getStats, pendingOrders, percentChange, summarize, type Period } from "@/lib/metrics"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { chartDays, fill } from "./sellers-data"
+import { chartDays } from "./sellers-data"
 
 /** Tarjeta de un vendedor: ventas con su sparkline, cifras del día y tiendas asignadas. */
 export function SellerCard({ seller, orders, period, total, stores }: {

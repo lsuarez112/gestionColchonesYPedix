@@ -8,13 +8,14 @@ import { CodeImage } from "@/components/domain/code-image"
 import { PrintPortal } from "@/components/domain/print-portal"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
+import { FormError } from "@/features/stock/panel-dialog"
 import { orderUrl } from "@/lib/codes"
-import { formatPhone, plural } from "@/lib/format"
+import { fill, formatPhone, plural } from "@/lib/format"
 import { issueRemito } from "@/lib/orders"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { fill, TOUCH, useSave } from "./order-utils"
+import { TOUCH, useSave } from "./order-utils"
 
 const t = copy.remito
 const LONG = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" })
@@ -105,7 +106,7 @@ function Document({ order, seller, store }: { order: Order; seller: Seller | und
 
 export function RemitoView({ order, seller, onSaved, onBack }: { order: Order; seller: Seller | undefined; onSaved: (order: Order) => void; onBack: () => void }) {
   const store = useData(getStores).find(s => s.id === order.storeId)?.name ?? ""
-  const { saving, save } = useSave()
+  const { saving, error, save } = useSave()
   const [printing, setPrinting] = useState(false)
 
   const issue = async () => {
@@ -120,7 +121,8 @@ export function RemitoView({ order, seller, onSaved, onBack }: { order: Order; s
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 px-3 py-5 sm:px-6">{paper}</div>
-      <footer className={cn("flex justify-end gap-2 border-t px-4 py-3 sm:px-5", TOUCH)}>
+      <footer className={cn("flex flex-wrap justify-end gap-2 border-t px-4 py-3 sm:px-5", TOUCH)}>
+        {error && <div className="w-full"><FormError>{error}</FormError></div>}
         <Button variant="ghost" onClick={onBack}>{t.back}</Button>
         {order.remito ? (
           <Button variant="primary" className="max-sm:flex-1" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>

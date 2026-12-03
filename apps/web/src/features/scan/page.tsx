@@ -8,15 +8,18 @@ import { ScannerView } from "@/components/scanner/scanner-view"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { LabelsPanel } from "@/features/stock/labels"
 import { PanelDialog } from "@/features/stock/panel-dialog"
+import { ProductForm } from "@/features/stock/product-form"
 import { findProduct, parseCode, targetFromParams, type ScanTarget } from "@/lib/codes"
+import { DOCUMENT_ICONS } from "@/lib/document-icons"
+import { fill } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
 import { isAdmin } from "@/lib/session"
 import copy from "./copy.json"
 import { DraftView } from "./draft-view"
 import { addUnit, pending, unsaved, type Picked } from "./lines"
-import { fill, NotFound, type Say } from "./parts"
+import { NotFound, type Say } from "./parts"
 import { documentPickKey, DocumentView, orderPickKey, OrderView } from "./pick-view"
-import { MODE_ICONS, ProductView, UnknownCode } from "./product-view"
+import { ProductView, UnknownCode } from "./product-view"
 import { newDraft, useScanSession, type Draft, type Mode } from "./use-scan-session"
 
 const MODES = Object.keys(copy.modes) as Mode[]
@@ -38,6 +41,8 @@ export default function ScanPage() {
 
   /** Artículo del que se imprimen etiquetas. */
   const [label, setLabel] = useState<string | null>(null)
+  /** Código del artículo que se está creando. */
+  const [creating, setCreating] = useState<string | null>(null)
 
   const target = targetFromParams(params)
   const mode = target ? "consult" : session.mode
@@ -80,6 +85,14 @@ export default function ScanPage() {
     setFinished(null)
     changeDraft(type, d => ({ lines: addUnit(d.lines, item.sku) }))
     return say(true, `${item.name} · ${before + 1}`)
+  }
+
+  /** El código desconocido ya es de un artículo: se sigue con lo que se estaba haciendo. */
+  const resolve = (item: Product) => {
+    setCreating(null)
+    setUnknown(null)
+    if (mode === "consult") say(true, item.name)
+    else add(mode, item)
   }
 
   const setPicked = (key: string, next: Picked | undefined) => setSession(s => ({ ...s, picks: { ...s.picks, [key]: next ?? {} } }))
@@ -156,7 +169,7 @@ export default function ScanPage() {
       <div className="sticky -top-15 z-10 -mx-4 -mt-6 flex flex-col gap-2 bg-background/90 px-4 pt-3 pb-2 backdrop-blur-md md:-top-9 md:mx-0 md:mt-0 md:rounded-xl md:p-0 lg:top-18 lg:bg-transparent lg:backdrop-blur-none">
         <ToggleGroup aria-label={copy.modesLabel} value={[target && target.kind !== "product" ? "" : mode]} onValueChange={v => changeMode((v[0] as Mode | undefined) ?? session.mode)} spacing={1} className="grid w-full grid-cols-5">
           {MODES.map(m => {
-            const Icon = m === "consult" ? ScanSearch : MODE_ICONS[m], lines = m === "consult" ? 0 : (session.drafts[m]?.lines.length ?? 0)
+            const Icon = m === "consult" ? ScanSearch : DOCUMENT_ICONS[m], lines = m === "consult" ? 0 : (session.drafts[m]?.lines.length ?? 0)
             return (
               <ToggleGroupItem key={m} value={m} className="relative h-12 min-w-0 flex-col gap-0.5 px-0 text-xs">
                 <Icon className="size-5" />
@@ -166,7 +179,7 @@ export default function ScanPage() {
             )
           })}
         </ToggleGroup>
-        <ScannerView onCode={onCode} identify={text => identify(products, text)} result={result} paused={!!label} className="flex-col-reverse" />
+        <ScannerView onCode={onCode} identify={text => identify(products, text)} result={result} paused={!!label || !!creating} className="flex-col-reverse" />
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -176,10 +189,8 @@ export default function ScanPage() {
             code={unknown}
             say={say}
             onClose={() => setUnknown(null)}
-            onAssigned={assigned => {
-              setUnknown(null)
-              if (mode !== "consult") add(mode, assigned)
-            }}
+            onCreate={() => setCreating(unknown)}
+            onAssigned={resolve}
           />
         )}
         {product && (
@@ -195,7 +206,7 @@ export default function ScanPage() {
             onClose={close}
           />
         )}
-        {target?.kind === "product" && !product && <UnknownCode key={target.code} code={target.code} say={say} onClose={close} onAssigned={p => say(true, p.name)} />}
+        {target?.kind === "product" && !product && <UnknownCode key={target.code} code={target.code} say={say} onClose={close} onCreate={() => setCreating(target.code)} onAssigned={resolve} />}
         {order && <OrderView key={order.id} order={order} {...pickProps} />}
         {target?.kind === "order" && !order && <NotFound key={target.id} title={copy.order.notFoundTitle} description={copy.order.notFound} onClose={close} />}
         {doc && <DocumentView key={doc.id} doc={doc} {...pickProps} />}
@@ -218,7 +229,10 @@ export default function ScanPage() {
           />
         )}
       </div>
-      <PanelDialog onClose={() => setLabel(null)}>{label && <LabelsPanel products={products} initial={[{ sku: label, quantity: 1 }]} />}</PanelDialog>
+      <PanelDialog onClose={() => { setLabel(null); setCreating(null) }}>
+        {label ? <LabelsPanel products={products} initial={[{ sku: label, quantity: 1 }]} />
+        : creating && <ProductForm barcode={creating} onDone={resolve} onCancel={() => setCreating(null)} />}
+      </PanelDialog>
     </div>
   )
 }

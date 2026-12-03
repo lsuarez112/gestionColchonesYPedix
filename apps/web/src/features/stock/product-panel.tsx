@@ -1,11 +1,12 @@
 // Detalle de un artículo: stock por tienda, accesos para moverlo y últimos movimientos.
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
-import { ClipboardCheck, PackageMinus, PackagePlus, Pencil, Tags, Truck } from "lucide-react"
+import { Pencil, Tags, type LucideIcon } from "lucide-react"
 import { getAccount, getDocuments, getOrders, request, useData, useDataRefresh, type DocumentType, type Movement, type Product, type Store } from "@/api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
+import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatCurrency, formatShortDate } from "@/lib/format"
 import { stockOf } from "@/lib/stock"
 import { cn } from "@/lib/utils"
@@ -14,7 +15,6 @@ import { PanelBlock, PanelBody, PanelFooter, PanelHeader } from "./panel-dialog"
 
 const t = copy.detail
 const PAGE = 8
-const ACTIONS = [["entry", PackagePlus], ["exit", PackageMinus], ["count", ClipboardCheck], ["transfer", Truck]] as const
 
 export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
   product: Product
@@ -72,7 +72,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
         {store && (
           <PanelBlock title={t.actionsIn.replace("{store}", store.name)}>
             <div className="grid grid-cols-4 gap-2">
-              {ACTIONS.map(([type, Icon]) => (
+              {(Object.entries(DOCUMENT_ICONS) as [DocumentType, LucideIcon][]).map(([type, Icon]) => (
                 <Button
                   key={type}
                   variant="outline"

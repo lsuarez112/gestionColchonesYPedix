@@ -6,9 +6,6 @@ import { daysAgo } from "@/lib/format"
 import { dailySeries, pendingOrders, summarize, waitMinutes } from "@/lib/metrics"
 import { stockOf } from "@/lib/stock"
 
-export const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""))
-
 const minuteOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes()
 
 /** Ventas y pedidos de hoy contra ayer hasta la misma hora (comparar con el día entero de ayer engaña). */

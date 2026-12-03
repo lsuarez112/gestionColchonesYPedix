@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.ts";
 import { cargarConfig } from "../src/config.ts";
@@ -45,6 +46,8 @@ describe("POST /webhooks/pedix: autenticación", () => {
   it("rechaza un token inválido", async () => {
     const { enviar, recibidos } = await montar();
     expect((await enviar(armarPush(), "Bearer malo")).statusCode).toBe(401);
+    // Ni siquiera lee el cuerpo: uno de más de 5 MB también da 401.
+    expect((await enviar({ relleno: "x".repeat(6_000_000) }, "Bearer malo")).statusCode).toBe(401);
     expect(recibidos).toHaveLength(0);
   });
 
@@ -131,6 +134,21 @@ describe("POST /webhooks/pedix: contenido", () => {
     });
     const r = await app.inject({ method: "POST", url: "/webhooks/pedix", payload: armarPush() });
     expect(r.statusCode).toBe(500);
+  });
+
+  it("si falla la base, los datos del cliente no van al log ni a la respuesta", async () => {
+    const lineas: string[] = [];
+    const app = await crearApp({
+      verificar: sinVerificacion,
+      destino: {
+        recibir: async () => Promise.reject(new DrizzleQueryError("insert", ["Dato Personal"], new Error("base caída"))),
+      },
+      logger: { stream: { write: (linea: string) => void lineas.push(linea) } },
+    });
+    const r = await app.inject({ method: "POST", url: "/webhooks/pedix", payload: armarPush() });
+    expect(r.statusCode).toBe(500);
+    expect(lineas.join()).toContain("base caída");
+    expect(lineas.join() + r.body).not.toContain("Dato Personal");
   });
 });
 

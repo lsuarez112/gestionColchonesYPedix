@@ -33,7 +33,7 @@ export function TopBar() {
         "md:before:pointer-events-none md:before:absolute md:before:inset-x-0 md:before:-top-3 md:before:h-3 md:before:bg-linear-to-b md:before:from-background md:before:to-background/0",
       )}
     >
-      <SidebarTrigger className="-ml-1" />
+      <SidebarTrigger className="-ml-1 max-md:size-11" />
       <span className="truncate text-sm font-medium">{title}</span>
 
       {/* Frescura de los datos y herramientas: esperan los datos sin frenar el resto de la barra. */}
@@ -75,7 +75,7 @@ function QuickTools() {
       side="bottom"
       align="end"
       width={280}
-      triggerClassName="flex h-8 min-w-8 items-center justify-end rounded-lg text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      triggerClassName="flex h-8 min-w-8 max-md:h-11 max-md:min-w-11 items-center justify-end rounded-lg text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
       trigger={<span className="grid size-8 place-items-center"><Zap className="size-4" /></span>}
       anchor={
         <>

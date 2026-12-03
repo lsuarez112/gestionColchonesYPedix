@@ -12,8 +12,8 @@
       "entregas para hoy"
     ],
     "short": [
-      "pedido sin stock suficiente",
-      "pedidos sin stock suficiente"
+      "pedido con faltante de stock",
+      "pedidos con faltante de stock"
     ],
     "offline": [
       "tienda sin conexión",
@@ -38,7 +38,7 @@
     "overdue": "{count} pasaron las {hours} h",
     "noneOverdue": "ninguno pasó las {hours} h",
     "seePending": "Ver los por confirmar",
-    "short": "Sin stock suficiente",
+    "short": "Con faltante de stock",
     "shortNote": "pedidos que hoy no se pueden cumplir",
     "noneShort": "todos los pedidos tienen su stock",
     "seeShort": "Ver los que faltan"
@@ -101,7 +101,7 @@
     "link": "Ver los pedidos en curso"
   },
   "short": {
-    "title": "Pedidos sin stock suficiente",
+    "title": "Pedidos con faltante de stock",
     "missing": "Falta en {store}: {items}",
     "link": "Ver y resolver"
   },

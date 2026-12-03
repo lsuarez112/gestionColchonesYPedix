@@ -33,6 +33,7 @@ export const router = createBrowserRouter([
   {
     path: "/ingresar",
     errorElement: <RouteError />,
+    hydrateFallbackElement: <></>,
     // Con sesión abierta, entrar a /ingresar no tiene sentido: va a Hoy.
     loader: async () => ((await loadSession()) ? redirect("/hoy") : null),
     lazy: page(() => import("@/features/sign-in/page")),
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
   {
     element: <AppShell />,
     errorElement: <RouteError />,
+    hydrateFallbackElement: <></>,
     loader: requireSession,
     children: [
       { index: true, element: <Navigate to="/hoy" replace /> },

@@ -1,41 +1,33 @@
 # Gestor de pedidos
 
-Centraliza los pedidos de las tiendas Pedix de Colchones y Hogar. Recibe cada pedido por webhook
-(Google Pub/Sub), lo guarda en PostgreSQL de forma idempotente y lo deja disponible para consultar.
+Pedidos y stock de varias tiendas, pensado para el celular: escanear artículos, preparar pedidos, trasladar mercadería
+e imprimir etiquetas con QR. Pedix todavía no está vinculado (el webhook ya recibe y guarda).
 
 Producción: `https://pedidos.lsuarez-tools.com`
 
-| Carpeta | Qué es |
+| Dónde | Qué es |
 |---|---|
-| `apps/api` | API (Node 24 + Fastify + Drizzle). Todo el contacto con Pedix está en `src/modules/pedix/`. |
-| `apps/web` | Front en React (Vite + shadcn/Base UI + BKlit UI). Migración en curso: ver `MIGRATION.md`. Datos: `docs/api-contract.md`. |
-| `mockup/` | Maqueta estática del front, referencia para la versión en React. |
-| `PEDIX_WEBHOOK_INSTRUCTIVO.md` | Cómo funciona la integración y qué falta confirmar con Pedix. |
-
-## Endpoints
-
-| Método y ruta | Qué hace |
-|---|---|
-| `POST /webhooks/pedix` | Recibe el push de Pub/Sub. 401 sin JWT válido, 400 si no es un push, 204 si quedó guardado. |
-| `GET /health` | 200 si el proceso está arriba. |
+| `docs/arquitectura.md` | Cómo está armado el repo, los datos y el stock. Empezar por acá. |
+| `docs/api-contract.md` | Rutas de la API y reglas de negocio. |
+| `apps/api` | API (Node 24 + Fastify + Drizzle + PostgreSQL). |
+| `apps/web` | Front en React, instalable como app. Convenciones de diseño: `MIGRATION.md`. |
+| `PEDIX_WEBHOOK_INSTRUCTIVO.md` | Cómo funciona la integración con Pedix y qué falta confirmar. |
 
 ## Correr en la PC
 
-Requiere Node 24, pnpm y PostgreSQL con una base y un usuario para la app.
+Requiere Node 24 y pnpm. No hace falta instalar PostgreSQL: sin `DATABASE_URL` se usa uno embebido.
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env   # completar DATABASE_URL; para probar sin Pedix, SKIP_JWT_VERIFY=true
-pnpm dev                                  # aplica las migraciones y escucha en http://127.0.0.1:3000
+cp apps/api/.env.example apps/api/.env   # completar ADMIN_EMAIL y ADMIN_PASSWORD; SEED_DEMO=true carga datos de muestra
+pnpm dev                                  # API en http://127.0.0.1:3000
+pnpm dev:web                              # en otra terminal: la app en http://localhost:5173
 ```
 
-El front (por ahora con los datos de muestra de `apps/web/src/data/`, sin la API):
+Desde el celular, en la misma red: `pnpm dev:web --host`. Sin HTTPS el navegador no abre la cámara en vivo; se puede
+leer desde una foto o escribir el código. Para empezar de cero, borrar `apps/api/.data`.
 
-```bash
-pnpm dev:web                              # http://localhost:5173
-```
-
-Mandar un pedido de prueba (con la API corriendo y `SKIP_JWT_VERIFY=true`):
+Mandar un pedido de prueba (con la API corriendo y `SKIP_JWT_VERIFY=true`; queda en la bandeja de Pedix, no en el gestor):
 
 ```bash
 pnpm --filter @gestor/api send-test-order          # un pedido nuevo
@@ -53,7 +45,9 @@ pnpm typecheck
 
 | Variable | Dónde | Para qué |
 |---|---|---|
-| `DATABASE_URL` | PC | Conexión a PostgreSQL. En el servidor la arma `docker-compose.yml`. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Ambos | Primer administrador. Solo se usan si todavía no hay ninguno. Contraseña de 10 caracteres o más. |
+| `DATABASE_URL` | PC (opcional) | Conexión a PostgreSQL. En el servidor la arma `docker-compose.yml`. |
+| `SEED_DEMO` | Solo PC | Carga datos de muestra si la base está vacía. |
 | `POSTGRES_PASSWORD` | Servidor | Contraseña de la base. Solo letras y números. |
 | `PUBSUB_AUDIENCE` | Ambos | Audience del JWT acordado con Pedix. |
 | `PUBSUB_SERVICE_ACCOUNT_EMAIL` | Ambos | Service account de Pedix que firma el JWT. |
@@ -77,16 +71,15 @@ Las migraciones se aplican solas al arrancar la API.
 Cada push a `main` corre los tests y despliega (`.github/workflows/deploy.yml`). Traefik publica los
 dos contenedores en el subdominio y pide el certificado:
 
-- `app` (API): `/health` y `/webhooks/*`, sin clave (Pub/Sub tiene que poder entrar).
-- `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás. Sin basic auth: el ingreso lo pide la app
-  (hoy de maqueta, acepta cualquier contraseña).
+- `app` (API): `/api/*` (con sesión), `/health` y `/webhooks/*` (con el JWT de Google).
+- `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás.
 
 Una sola vez:
 
 1. DNS: registro `A` `pedidos` → IP del KVM (hecho).
 2. En el KVM, crear la carpeta de apps: `sudo install -d -o deploy -g deploy /srv/apps`
 3. En GitHub, cargar los Secrets del repo: `KVM_HOST`, `KVM_USER`, `KVM_SSH_KEY`, `KVM_KNOWN_HOSTS`
-   (los mismos que en las demos) y `POSTGRES_PASSWORD`.
+   (los mismos que en las demos), `POSTGRES_PASSWORD`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 4. Cuando Pedix los confirme: `PUBSUB_AUDIENCE` y `PUBSUB_SERVICE_ACCOUNT_EMAIL`, y volver a correr el workflow.
 
 Verificar:
@@ -94,9 +87,11 @@ Verificar:
 ```bash
 curl -i https://pedidos.lsuarez-tools.com/health                       # 200
 curl -i -X POST https://pedidos.lsuarez-tools.com/webhooks/pedix       # 401
+curl -i https://pedidos.lsuarez-tools.com/api/orders                   # 401
 curl -i https://pedidos.lsuarez-tools.com/                             # 200 (el front)
 ```
 
-Y en el celular: abrir `https://pedidos.lsuarez-tools.com` y entrar con cualquier contraseña.
+Y en el celular: abrir `https://pedidos.lsuarez-tools.com`, entrar con el administrador e instalarla desde el menú del
+navegador ("Agregar a pantalla de inicio").
 
 Diagnóstico en el servidor: `cd /srv/apps/gestor-pedidos && docker compose ps && docker compose logs --tail=50 app`

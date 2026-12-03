@@ -5,9 +5,9 @@ import { ContentCard } from "@/components/domain/content-card"
 import { EmptyState } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { fill } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { fill } from "./sellers-data"
 
 /** Tienda embebida (tab opcional): no se pide a Pedix hasta que el usuario la carga. */
 export function StoreTab({ seller }: { seller: Seller }) {

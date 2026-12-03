@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { createOrderColumns, HIDDEN_ORDER_COLUMNS } from "@/features/orders/columns"
-import { formatCurrency, formatCurrencyCompact, plural } from "@/lib/format"
+import { fill, formatCurrency, formatCurrencyCompact, plural } from "@/lib/format"
 import { summarize } from "@/lib/metrics"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { addDays, fill, formatDayMonthLong, formatMonthYear, formatWeekdayLong, isMissingToday, mondayOf, weekdayShort, type Cell, type ReportData } from "./report-data"
+import { addDays, formatDayMonthLong, formatMonthYear, formatWeekdayLong, isMissingToday, mondayOf, weekdayShort, type Cell, type ReportData } from "./report-data"
 
 export type CalendarView = "month" | "week" | "day"
 const c = copy.calendar
@@ -59,14 +59,14 @@ export function CalendarView({ orders, sellers, settings, data, view, reference,
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span role="group" aria-label={c.moveLabel} className="inline-flex items-center gap-1">
-            <Button variant="outline" size="icon" onClick={() => move(-1)} aria-label={c.previous}><ChevronLeft /></Button>
-            <Button variant="outline" onClick={() => onChange(view, data.today)}>{c.today}</Button>
-            <Button variant="outline" size="icon" onClick={() => move(1)} aria-label={c.next}><ChevronRight /></Button>
+            <Button variant="outline" size="icon" className="max-md:size-11" onClick={() => move(-1)} aria-label={c.previous}><ChevronLeft /></Button>
+            <Button variant="outline" className="max-md:h-11" onClick={() => onChange(view, data.today)}>{c.today}</Button>
+            <Button variant="outline" size="icon" className="max-md:size-11" onClick={() => move(1)} aria-label={c.next}><ChevronRight /></Button>
           </span>
           <ToggleGroup variant="outline" spacing={0} value={[view]} onValueChange={v => { if (v[0]) onChange(v[0] as CalendarView, reference) }} aria-label={c.viewLabel}>
-            <ToggleGroupItem value="month">{c.views.month}</ToggleGroupItem>
-            <ToggleGroupItem value="week">{c.views.week}</ToggleGroupItem>
-            <ToggleGroupItem value="day">{c.views.day}</ToggleGroupItem>
+            <ToggleGroupItem value="month" className="max-md:h-11">{c.views.month}</ToggleGroupItem>
+            <ToggleGroupItem value="week" className="max-md:h-11">{c.views.week}</ToggleGroupItem>
+            <ToggleGroupItem value="day" className="max-md:h-11">{c.views.day}</ToggleGroupItem>
           </ToggleGroup>
         </div>
       </div>

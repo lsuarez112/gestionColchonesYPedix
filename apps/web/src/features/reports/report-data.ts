@@ -2,9 +2,6 @@
 import type { Order, Seller } from "@/api/types"
 import { daysAgo, startOfDay } from "@/lib/format"
 
-export const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""))
-
 /* ---------- Fechas ---------- */
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 /** Lunes de la semana de la fecha. */

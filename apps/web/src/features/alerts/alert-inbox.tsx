@@ -10,12 +10,12 @@ import { Alert as Notice, AlertDescription, AlertTitle } from "@/components/ui/a
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
-import { formatLastRead, plural, timeAgo } from "@/lib/format"
+import { fill, formatLastRead, plural, timeAgo } from "@/lib/format"
 import { unresolvedFields } from "@/lib/metrics"
 import { listItem, staggerList } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import type { GroupData, GroupItem } from "./alert-group"
-import { fill, groupOfField, labelOfField, type Status } from "./alert-utils"
+import { groupOfField, labelOfField, type Status } from "./alert-utils"
 import copy from "./copy.json"
 
 const t = copy.inbox

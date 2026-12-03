@@ -1,28 +1,23 @@
 // Consultar: cuánto hay de un artículo y qué se puede hacer con él; y qué hacer con un código que nadie cargó.
 import { useState } from "react"
 import { Link } from "react-router"
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, FileText, Plus, Tag, type LucideIcon } from "lucide-react"
+import { FileText, Plus, Tag } from "lucide-react"
 import { getProducts, getStores, mutate, useData, type DocumentType, type Product } from "@/api"
 import { ContentCard } from "@/components/domain/content-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { searchProducts } from "@/features/stock/stock-utils"
+import { DOCUMENT_ICONS } from "@/lib/document-icons"
+import { fill } from "@/lib/format"
 import { stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { CloseButton, fill, StoreSelect, type Say } from "./parts"
+import { CloseButton, StoreSelect, type Say } from "./parts"
 
 const t = copy.consult
 const MAX_MATCHES = 6
-
-export const MODE_ICONS: Record<DocumentType, LucideIcon> = {
-  entry: ArrowDownToLine,
-  exit: ArrowUpFromLine,
-  count: ClipboardCheck,
-  transfer: ArrowLeftRight,
-}
 
 export function ProductView({ product, storeId, onStore, onAction, onLabel, onClose }: {
   product: Product
@@ -56,8 +51,8 @@ export function ProductView({ product, storeId, onStore, onAction, onLabel, onCl
       </dl>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {(Object.keys(MODE_ICONS) as DocumentType[]).map(type => {
-          const Icon = MODE_ICONS[type]
+        {(Object.keys(DOCUMENT_ICONS) as DocumentType[]).map(type => {
+          const Icon = DOCUMENT_ICONS[type]
           return <Button key={type} variant="secondary" className={action} onClick={() => onAction(type)}><Icon />{copy.modes[type]}</Button>
         })}
         <Button variant="secondary" className={action} nativeButton={false} render={<Link to={`/stock?articulo=${encodeURIComponent(product.sku)}`} />}><FileText />{t.details}</Button>
@@ -84,7 +79,7 @@ export function ProductView({ product, storeId, onStore, onAction, onLabel, onCl
   )
 }
 
-export function UnknownCode({ code, onAssigned, onClose, say }: { code: string; onAssigned: (product: Product) => void; onClose: () => void; say: Say }) {
+export function UnknownCode({ code, onCreate, onAssigned, onClose, say }: { code: string; onCreate: () => void; onAssigned: (product: Product) => void; onClose: () => void; say: Say }) {
   const products = useData(getProducts)
   const [query, setQuery] = useState("")
   const [saving, setSaving] = useState(false)
@@ -107,7 +102,7 @@ export function UnknownCode({ code, onAssigned, onClose, say }: { code: string; 
 
   return (
     <ContentCard title={copy.unknown.title} description={<span className="font-mono break-all">{code}</span>} headerAction={<CloseButton onClick={onClose} />} bodyClassName="max-h-none">
-      <Button variant="primary" className="h-12 w-full text-base" nativeButton={false} render={<Link to={`/stock?nuevo=1&codigo=${encodeURIComponent(code)}`} />}>
+      <Button variant="primary" className="h-12 w-full text-base" onClick={onCreate}>
         <Plus />{copy.unknown.create}
       </Button>
       {candidates.length > 0 && (

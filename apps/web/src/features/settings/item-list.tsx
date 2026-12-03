@@ -2,9 +2,9 @@ import type { ReactNode } from "react"
 import { ChevronRight, Plus } from "lucide-react"
 import { ContentCard } from "@/components/domain/content-card"
 import { Button } from "@/components/ui/button"
+import { fill } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { fill } from "./fill"
 
 /** Tarjeta con una lista y, si se puede, el botón de agregar. */
 export function ListCard({ title, description, add, children }: {

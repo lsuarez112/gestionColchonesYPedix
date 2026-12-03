@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { parseCode } from "@/lib/codes"
 import { listItem } from "@/lib/motion"
-import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { detectCodes } from "./detector"
 import { feedback } from "./feedback"
@@ -64,10 +63,14 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
   const [camera, setCamera] = useState<CameraState>("starting")
   const [attempt, setAttempt] = useState(0)
   const [readerFailed, setReaderFailed] = useState(false)
+  const [photoError, setPhotoError] = useState("")
   const [visible, setVisible] = useState(() => !document.hidden)
   const [torch, setTorch] = useState<boolean | null>(null)
 
-  const read = (text: string) => feedback(onCode(text) !== false)
+  const read = (text: string) => {
+    setPhotoError("")
+    feedback(onCode(text) !== false)
+  }
 
   const found = useEffectEvent((text: string) => {
     const id = identify(text), now = Date.now(), last = seen.current.get(id) ?? 0
@@ -171,10 +174,10 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
     if (!file) return
     try {
       const codes = new Map((await detectCodes(file)).map(code => [identify(code), code]))
-      if (!codes.size) toast.error("No se leyó ningún código", { description: "Acercá la cámara y que el código quede derecho." })
+      if (!codes.size) setPhotoError("No se leyó ningún código. Acercá la cámara y que quede derecho.")
       codes.forEach(code => read(code))
     } catch {
-      toast.error("No se pudo leer la foto", { description: "Revisá la señal y probá de nuevo, o escribí el código." })
+      setPhotoError("No se pudo leer la foto. Revisá la señal o escribí el código.")
     }
     input.value = ""
   }
@@ -188,7 +191,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
     if (text) read(text)
   }
 
-  const message = readerFailed && camera === "on" ? { ok: false, text: "No se pudo cargar el lector. Revisá la señal." } : result
+  const message = readerFailed && camera === "on" ? { ok: false, text: "No se pudo cargar el lector. Revisá la señal." } : photoError ? { ok: false, text: photoError } : result
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>

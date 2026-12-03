@@ -4,6 +4,7 @@ import type { Order } from "@/api/types"
 import { MorphPopover, MorphPopoverClose } from "@/components/kokonutui/morph-popover"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { FormError } from "@/features/stock/panel-dialog"
 import { updateOrder } from "@/lib/orders"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -21,7 +22,7 @@ export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; 
   const note = order.notes ?? ""
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(note)
-  const { saving, save: attempt } = useSave()
+  const { saving, error, save: attempt } = useSave()
 
   const write = async (text: string) => {
     const saved = await attempt(() => updateOrder(order.id, { notes: text || null }))
@@ -36,7 +37,7 @@ export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; 
     if (next === note) return
     toast.success(next ? t.saved : t.removed, {
       description: order.number,
-      action: { label: t.undo, onClick: () => void write(note) },
+      action: { label: t.undo, onClick: () => void updateOrder(order.id, { notes: note || null }).then(onSaved, (e: Error) => toast.error(e.message)) },
     })
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -86,6 +87,7 @@ export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; 
             maxLength={500}
             className="min-h-24 resize-none rounded-none border-0 bg-transparent px-3.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
+          <FormError>{error}</FormError>
           <div className="flex items-center justify-between gap-3 border-t bg-muted/40 px-3 py-2">
             <span className="flex items-center gap-1 text-xs text-muted-foreground max-md:invisible">
               <kbd className="rounded border bg-background px-1 font-sans text-[11px]">{isMac() ? "⌘" : "Ctrl"}</kbd>

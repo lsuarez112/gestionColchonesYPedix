@@ -3,10 +3,9 @@ import { CURRENT_USER_ID, getAccount, mutate, type User, type UserStatus, useDat
 import { TextField } from "@/components/domain/text-field"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { formatShortDate, initials } from "@/lib/format"
+import { fill, formatShortDate, initials } from "@/lib/format"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
-import { fill } from "./fill"
 import { FormDialog, SwitchField } from "./form-dialog"
 import { ItemRow, ListCard } from "./item-list"
 

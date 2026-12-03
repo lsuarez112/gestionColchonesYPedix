@@ -70,7 +70,8 @@ export function ContentCard({ title, description, headerAction, children, legend
 /** Navegación del pie: botón de tipo link con flecha. */
 export function CardLink({ to, label }: { to: string; label: string }) {
   return (
-    <Button variant="link" size="sm" className="h-auto px-0 text-[0.8125rem]" nativeButton={false} render={<Link to={to} />}>
+    // En el teléfono el área de toque es más alta que el texto.
+    <Button variant="link" size="sm" className="relative h-auto px-0 text-[0.8125rem] after:absolute after:inset-x-0 after:-inset-y-3 md:after:hidden" nativeButton={false} render={<Link to={to} />}>
       {label}
       <ArrowRight data-icon="inline-end" />
     </Button>

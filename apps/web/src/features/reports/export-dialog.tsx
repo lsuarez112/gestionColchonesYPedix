@@ -3,19 +3,19 @@ import { Download, FileX } from "lucide-react"
 import type { Order, Seller, Settings } from "@/api/types"
 import { EmptyState } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { plural } from "@/lib/format"
+import { fill, plural } from "@/lib/format"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
-import { Choice } from "./choice"
+import { Choice } from "@/components/domain/form-fields"
+import { PanelBody, PanelDialog, PanelFooter, PanelHeader } from "@/features/stock/panel-dialog"
 import copy from "./copy.json"
 import {
   ALL_SELLERS, buildReport, downloadCsv, EXPORT_GROUPS, EXPORT_PERIODS, REPORT_TYPES,
   type ExportGroup, type ExportOptions, type ExportPeriod, type ReportType,
 } from "./export-report"
-import { fill, formatNumericDate, isoDate, type ReportData } from "./report-data"
+import { formatNumericDate, isoDate, type ReportData } from "./report-data"
 
 const d = copy.dialog
 
@@ -49,13 +49,10 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
   const dateLimits = { min: isoDate(data.firstDay), max: isoDate(data.today) }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{d.title}</DialogTitle>
-          <DialogDescription>{d.description}</DialogDescription>
-        </DialogHeader>
-
+    <PanelDialog onClose={() => onOpenChange(false)}>
+      {open && <>
+        <PanelHeader title={d.title} description={d.description} />
+        <PanelBody>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[0.8125rem] font-medium">{d.type}</legend>
           {REPORT_TYPES.map(type => {
@@ -89,16 +86,16 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
         <div className="grid gap-3 sm:grid-cols-2">
           <Field>
             <FieldLabel>{d.period}</FieldLabel>
-            <Choice label={d.period} value={options.period} onChange={v => set("period", v as ExportPeriod)} options={periodOptions} className="w-full" />
+            <Choice label={d.period} value={options.period} onChange={v => set("period", v as ExportPeriod)} options={periodOptions} className="w-full max-md:data-[size=default]:h-11" />
           </Field>
           <Field>
             <FieldLabel>{d.seller}</FieldLabel>
-            <Choice label={d.seller} value={options.sellerId} onChange={v => set("sellerId", v)} options={sellerOptions} className="w-full" />
+            <Choice label={d.seller} value={options.sellerId} onChange={v => set("sellerId", v)} options={sellerOptions} className="w-full max-md:data-[size=default]:h-11" />
           </Field>
           {options.type === "time" && (
             <Field>
               <FieldLabel>{d.group}</FieldLabel>
-              <Choice label={d.group} value={options.group} onChange={v => set("group", v as ExportGroup)} options={groupOptions} className="w-full" />
+              <Choice label={d.group} value={options.group} onChange={v => set("group", v as ExportGroup)} options={groupOptions} className="w-full max-md:data-[size=default]:h-11" />
             </Field>
           )}
           {options.period === "dates" && (
@@ -126,15 +123,16 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
               })}
             </p>
           ))}
+        </PanelBody>
 
-        <DialogFooter>
+        <PanelFooter>
           <Button variant="neutral" onClick={() => onOpenChange(false)}>{d.cancel}</Button>
           <Button variant="primary" onClick={download} disabled={rows < 1}>
             <Download data-icon="inline-start" />
             {d.download}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </PanelFooter>
+      </>}
+    </PanelDialog>
   )
 }

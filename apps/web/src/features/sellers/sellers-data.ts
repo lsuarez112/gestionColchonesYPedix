@@ -8,9 +8,6 @@ import { pendingOrders } from "@/lib/metrics"
 
 export const PERIODS = Object.keys(labels.period) as Period[]
 
-export const fill = (text: string, values: Record<string, string | number>) =>
-  text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""))
-
 /** Período compartido entre pantallas: `?periodo=today|d7|d30`, por defecto 7 días. */
 export function usePeriod(): [Period, (period: Period) => void] {
   const [params, setParams] = useSearchParams()

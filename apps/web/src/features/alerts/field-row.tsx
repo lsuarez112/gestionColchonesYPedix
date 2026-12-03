@@ -3,10 +3,10 @@ import type { AlertField, FieldGroup } from "@/api/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { formatDayMonth, formatSignedPercent } from "@/lib/format"
+import { fill, formatDayMonth, formatSignedPercent } from "@/lib/format"
 import { isSilenced } from "@/lib/metrics"
 import { cn } from "@/lib/utils"
-import { addDays, diffWords, fill } from "./alert-utils"
+import { addDays, diffWords } from "./alert-utils"
 import copy from "./copy.json"
 
 const t = copy.fields

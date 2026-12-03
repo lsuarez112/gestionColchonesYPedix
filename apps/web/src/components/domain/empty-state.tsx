@@ -92,13 +92,13 @@ function ActionButton({ action, primary, small, ...handlers }: { action: EmptyAc
   )
   if (action.to) {
     return (
-      <Button variant="link" size={small ? "sm" : "default"} nativeButton={false} render={<Link to={action.to} />} {...handlers}>
+      <Button variant="link" size={small ? "sm" : "default"} className="max-md:h-11" nativeButton={false} render={<Link to={action.to} />} {...handlers}>
         {content}
       </Button>
     )
   }
   return (
-    <Button variant={primary ? "primary" : "outline"} size={small ? "sm" : "default"} onClick={action.onClick} {...handlers}>
+    <Button variant={primary ? "primary" : "outline"} size={small ? "sm" : "default"} className="max-md:h-11" onClick={action.onClick} {...handlers}>
       {content}
     </Button>
   )

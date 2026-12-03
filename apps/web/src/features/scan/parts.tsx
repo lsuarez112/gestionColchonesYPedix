@@ -5,13 +5,10 @@ import { useDataRefresh, type Store } from "@/api"
 import { EmptyState } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { fill } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import type { Picked } from "./lines"
-
-/** Completa los {marcadores} de un texto. */
-export const fill = (text: string, values: object) =>
-  text.replace(/\{(\w+)\}/g, (_, key: string) => String((values as Record<string, unknown>)[key]))
 
 /** Muestra qué pasó con una lectura o un guardado, sobre la cámara. Devuelve `ok`. */
 export type Say = (ok: boolean, text: string) => boolean

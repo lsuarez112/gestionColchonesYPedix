@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { formatCurrency } from "@/lib/format"
 import copy from "./copy.json"
-import { FormField } from "./form-fields"
+import { FormField } from "@/components/domain/form-fields"
 import { PanelBody, PanelFooter, PanelHeader } from "./panel-dialog"
 
 const t = copy.form

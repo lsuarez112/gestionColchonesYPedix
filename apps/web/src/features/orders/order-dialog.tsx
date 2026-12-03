@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 import labels from "@/data/labels.json"
-import { formatCurrency, formatDuration, formatPhone, formatShortDate, whatsappUrl } from "@/lib/format"
+import { FormError, PanelBlock } from "@/features/stock/panel-dialog"
+import { fill, formatCurrency, formatDuration, formatPhone, formatShortDate, whatsappUrl } from "@/lib/format"
 import { waitMinutes } from "@/lib/metrics"
 import { setOrderStatus, updateOrder } from "@/lib/orders"
 import { shortages, stockOf } from "@/lib/stock"
@@ -22,7 +23,7 @@ import copy from "./copy.json"
 import { OrderForm } from "./order-form"
 import { OrderNote } from "./order-note"
 import { coveringStore, isOpen, nextStatus } from "./order-rules"
-import { fill, TOUCH, useSave } from "./order-utils"
+import { TOUCH, useSave } from "./order-utils"
 import { formatDeliveryDate, RemitoView } from "./remito"
 
 const t = copy.detail
@@ -37,15 +38,6 @@ const buildNotice = (template: string, order: Order, seller: Seller) =>
     total: formatCurrency(order.total),
     wait: formatDuration(waitMinutes(order)),
   })
-
-function Block({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn("flex flex-col gap-2", className)}>
-      <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h3>
-      {children}
-    </section>
-  )
-}
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -111,7 +103,7 @@ export function OrderDialog({ open, sellers, onSaved, onClose }: {
               </>
             )}
           </DialogDescription>
-          <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={t.close} />}>
+          <DialogClose render={<Button variant="ghost" size="icon" className="absolute top-2 right-2 size-11" aria-label={t.close} />}>
             <X />
           </DialogClose>
         </header>
@@ -135,7 +127,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
   const products = useData(getProducts)
   const stores = useData(getStores)
   const documents = useData(getDocuments)
-  const { saving, save } = useSave()
+  const { saving, error, save } = useSave()
   const [cancelling, setCancelling] = useState(false)
 
   const open = isOpen(order)
@@ -196,7 +188,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
         )}
 
         {transfers.length > 0 && (
-          <Block title={t.transfers}>
+          <PanelBlock title={t.transfers}>
             <ul className="flex flex-col gap-1">
               {transfers.map(d => (
                 <li key={d.id}>
@@ -212,11 +204,11 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                 </li>
               ))}
             </ul>
-          </Block>
+          </PanelBlock>
         )}
 
         <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-          <Block title={t.products}>
+          <PanelBlock title={t.products}>
             <ul className="flex flex-col gap-2.5">
               {order.items.map(item => {
                 const lack = missing.find(m => m.sku === item.sku)?.missing
@@ -244,10 +236,10 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
               <span>{t.total}</span>
               <span className="tabular-nums">{formatCurrency(order.total)}</span>
             </p>
-          </Block>
+          </PanelBlock>
 
           <div className="flex flex-col gap-5">
-            <Block title={t.delivery}>
+            <PanelBlock title={t.delivery}>
               <dl className="flex flex-col gap-1.5">
                 <Row term={t.store}>{store}</Row>
                 <Row term={t.delivery}>{labels.deliveryMethod[order.deliveryMethod]}</Row>
@@ -262,8 +254,8 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                 {order.deliverySlot && <Row term={t.slot}>{order.deliverySlot}</Row>}
                 <Row term={t.payment}>{labels.paymentMethod[order.paymentMethod]}</Row>
               </dl>
-            </Block>
-            <Block title={t.customer}>
+            </PanelBlock>
+            <PanelBlock title={t.customer}>
               <p>{order.customerName}</p>
               {order.customerPhone && (
                 <span className="flex flex-wrap gap-2">
@@ -279,10 +271,10 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                   </Button>
                 </span>
               )}
-            </Block>
-            <Block title={copy.note.title}>
+            </PanelBlock>
+            <PanelBlock title={copy.note.title}>
               <OrderNote order={order} variant="block" onSaved={onSaved} />
-            </Block>
+            </PanelBlock>
           </div>
         </div>
 
@@ -311,6 +303,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
       </div>
 
       <footer className={cn("flex flex-col gap-2.5 border-t px-4 py-3 sm:px-5", TOUCH)}>
+        <FormError>{error}</FormError>
         {cancelling ? (
           <CancelConfirm
             text={[

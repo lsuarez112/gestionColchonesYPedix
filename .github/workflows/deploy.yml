@@ -82,5 +82,9 @@ jobs:
             | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
 
       - name: Build y up
+        # Con una variable inválida la API no arranca: se revisa antes de reemplazar la versión que está andando.
+        # --wait: si los contenedores no quedan sanos, el deploy sale en rojo.
         run: |
-          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --build --remove-orphans && docker image prune -f && docker compose ps"
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose build"
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose run --rm --no-deps -T app node -e 'import(\"./src/config.ts\").then((m) => m.cargarConfig())'"
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --wait --remove-orphans && docker image prune -f && docker compose ps"

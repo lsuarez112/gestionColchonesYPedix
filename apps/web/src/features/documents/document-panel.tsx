@@ -51,7 +51,7 @@ export function DocumentPanel({ document, onClose }: { document: StockDocument; 
     try {
       await setDocumentStatus(document.id, status)
       toast.success(message, { description: document.number })
-      onClose() // y no queda "Recibir" donde recién se tocó "Ya salió"
+      onClose() // y no queda "Recibir" donde recién se tocó "Despachar"
     } catch (error) {
       setFailure((error as ApiError).message)
       setCancelling(false)
@@ -115,7 +115,7 @@ export function DocumentPanel({ document, onClose }: { document: StockDocument; 
             <Button variant="primary" disabled={saving} onClick={() => change("in_transit", t.dispatched.replace("{store}", to))}><Truck />{saving ? t.saving : t.dispatch}</Button>
           )}
           {document.status === "in_transit" && (
-            <Button variant="accept" disabled={saving} onClick={() => change("done", t.received.replace("{store}", to))}><PackageCheck />{saving ? t.saving : t.receive}</Button>
+            <Button variant="primary" disabled={saving} onClick={() => change("done", t.received.replace("{store}", to))}><PackageCheck />{saving ? t.saving : t.receive}</Button>
           )}
         </PanelFooter>
       )}
