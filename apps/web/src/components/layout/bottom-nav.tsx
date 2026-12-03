@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { NAV, NAV_ICONS, NAV_ITEMS, navItemForPath } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
-/** Teléfono: las cuatro páginas de trabajo al pulgar; el resto, en "Más" (abre el menú). */
+/** Teléfono: las páginas de trabajo al pulgar, con Escanear al centro; el resto, en "Más" (abre el menú). */
 export function BottomNav() {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
@@ -21,7 +21,13 @@ export function BottomNav() {
         const current = active?.path === item.path
         return (
           <Link key={item.path} to={item.path} aria-current={current ? "page" : undefined} className={cn(base, current && "text-foreground")}>
-            <Icon className="size-5" />
+            {item.icon === "scan" ? (
+              <span className="-mt-5 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-card ring-4 ring-background transition-transform active:scale-95">
+                <Icon className="size-6" />
+              </span>
+            ) : (
+              <Icon className="size-5" />
+            )}
             {item.title}
             {item.count && (
               <Suspense fallback={null}>
@@ -47,7 +53,7 @@ function CountBadge({ count }: { count: string }) {
     <span
       className={cn(
         "absolute top-1 left-1/2 ml-1.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 tabular-nums",
-        count === "alerts" ? "bg-warning text-warning-foreground" : "bg-primary text-primary-foreground",
+        count === "shortages" ? "bg-warning text-warning-foreground" : "bg-primary text-primary-foreground",
       )}
     >
       {n}

@@ -1,5 +1,4 @@
-import { useOrders } from "@/lib/order-edits"
-import { getSellers, useData } from "@/api"
+import { getOrders, getSellers, useData } from "@/api"
 import { Section } from "@/components/domain/page-header"
 import { SellerDot, sellerColor } from "@/components/domain/seller-avatar"
 import { Area } from "@/components/charts/area"
@@ -20,7 +19,7 @@ const DAY = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric" 
 export function ChartsSection() {
   const c = copy.charts
   const sellers = useData(getSellers)
-  const orders = useOrders()
+  const orders = useData(getOrders)
 
   // Pedidos por día y por vendedor, últimos 7 días (del más viejo a hoy).
   const days = Array.from({ length: 7 }, (_, k) => {

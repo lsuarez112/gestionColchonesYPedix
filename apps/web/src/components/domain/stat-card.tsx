@@ -69,7 +69,7 @@ export function StatCard({ label, value, change, lowerIsBetter, footnote, chart,
         {(change !== undefined || footnote) && (
           <span className="text-xs text-muted-foreground text-pretty">
             {change !== undefined && <Change value={change} lowerIsBetter={lowerIsBetter} />}
-            {footnote && <> {footnote}</>}
+            {footnote && change !== null && <> {footnote}</>}
           </span>
         )}
       </div>

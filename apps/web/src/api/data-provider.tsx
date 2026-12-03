@@ -1,7 +1,7 @@
 // Versión de los datos y cómo se vuelven a leer. Cada lectura (manual o automática) sube la versión: los
 // recursos de la API piden de nuevo y la pantalla espera los datos nuevos sin volver a los esqueletos
 // (transición de React), mientras la barra superior muestra que se está actualizando.
-import { createContext, type ReactNode, use, useCallback, useContext, useMemo, useRef, useState, useTransition } from "react"
+import { createContext, type ReactNode, use, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { preload, setLatestVersion } from "./resource"
 
 interface DataState {
@@ -14,6 +14,13 @@ interface DataState {
 }
 
 const DataContext = createContext<DataState>({ version: 0, refreshing: false, refreshedAt: null, refresh: () => {} })
+
+let current: (() => void) | null = null
+/** Vuelve a leer desde afuera de React (después de guardar). */
+export const refreshData = () => current?.()
+
+/** Al volver a la app después de este tiempo, se releen los datos: otro pudo mover stock. */
+const STALE_MS = 30_000
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0)
@@ -30,6 +37,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setRefreshedAt(new Date())
     })
   }, [])
+
+  useEffect(() => {
+    current = refresh
+    let hiddenAt = 0
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (Date.now() - hiddenAt > STALE_MS) refresh()
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      current = null
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
+  }, [refresh])
 
   const value = useMemo(() => ({ version, refreshing, refreshedAt, refresh }), [version, refreshing, refreshedAt, refresh])
   return <DataContext value={value}>{children}</DataContext>

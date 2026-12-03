@@ -1,25 +1,67 @@
 {
-  "brand": { "initials": "JS", "name": "Gestor de vendedores", "subtitle": "Cuenta master" },
+  "brand": {
+    "initials": "JS",
+    "name": "Gestor de pedidos",
+    "subtitle": "Pedidos y stock"
+  },
   "groups": [
     {
       "title": "Trabajo del día",
       "items": [
-        { "path": "/hoy", "title": "Hoy", "icon": "today", "bottomNav": true },
-        { "path": "/alertas", "title": "Alertas", "icon": "alerts", "count": "alerts", "bottomNav": true },
-        { "path": "/pedidos", "title": "Pedidos", "icon": "orders", "count": "orders", "bottomNav": true },
-        { "path": "/vendedores", "title": "Vendedores", "icon": "sellers", "bottomNav": true }
+        {
+          "path": "/hoy",
+          "title": "Hoy",
+          "icon": "today",
+          "bottomNav": true
+        },
+        {
+          "path": "/pedidos",
+          "title": "Pedidos",
+          "icon": "orders",
+          "count": "orders",
+          "bottomNav": true
+        },
+        {
+          "path": "/escanear",
+          "title": "Escanear",
+          "icon": "scan",
+          "bottomNav": true
+        },
+        {
+          "path": "/stock",
+          "title": "Stock",
+          "icon": "stock",
+          "count": "shortages",
+          "bottomNav": true
+        },
+        {
+          "path": "/documentos",
+          "title": "Documentos",
+          "icon": "documents",
+          "count": "transfers"
+        }
       ]
     },
     {
       "title": "Análisis y ajustes",
       "items": [
-        { "path": "/reportes", "title": "Reportes", "icon": "reports" },
-        { "path": "/configuracion", "title": "Configuración", "icon": "settings" }
+        {
+          "path": "/vendedores",
+          "title": "Vendedores",
+          "icon": "sellers"
+        },
+        {
+          "path": "/reportes",
+          "title": "Reportes",
+          "icon": "reports"
+        },
+        {
+          "path": "/configuracion",
+          "title": "Configuración",
+          "icon": "settings",
+          "count": "users"
+        }
       ]
-    },
-    {
-      "title": "Solo en la maqueta",
-      "items": [{ "path": "/componentes", "title": "Componentes", "icon": "components" }]
     }
   ],
   "more": "Más",
@@ -46,9 +88,18 @@
   "theme": {
     "title": "Tema",
     "options": [
-      { "value": "system", "title": "Según el sistema" },
-      { "value": "light", "title": "Claro" },
-      { "value": "dark", "title": "Oscuro" }
+      {
+        "value": "system",
+        "title": "Según el sistema"
+      },
+      {
+        "value": "light",
+        "title": "Claro"
+      },
+      {
+        "value": "dark",
+        "title": "Oscuro"
+      }
     ]
   },
   "signOut": "Cerrar sesión",
@@ -56,7 +107,7 @@
     "menuLabel": "Cuenta",
     "open": "Abrir el menú de la cuenta",
     "users": "Usuarios y accesos",
-    "activity": "Actividad de la cuenta",
+    "profile": "Mi cuenta",
     "settings": "Configuración",
     "signOutHint": "Mantené",
     "signOutRetry": "Seguí apretando",
@@ -71,7 +122,10 @@
     "export": "Exportar un reporte",
     "testConnections": "Probar la conexión de las tiendas",
     "allConnected": "Todas las tiendas responden",
-    "someOffline": ["tienda sin conexión", "tiendas sin conexión"],
+    "someOffline": [
+      "tienda sin conexión",
+      "tiendas sin conexión"
+    ],
     "someOfflineDescription": "Revisá la clave en Configuración, sección Vendedores.",
     "themeShortcut": "Tecla D"
   },
@@ -80,5 +134,5 @@
     "description": "Todavía no se pasó a React. Mientras tanto, la referencia está en mockup/.",
     "action": "Ver componentes"
   },
-  "appName": "Gestor de vendedores"
+  "appName": "Gestor de pedidos"
 }

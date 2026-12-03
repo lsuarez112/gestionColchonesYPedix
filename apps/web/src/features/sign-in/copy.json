@@ -1,16 +1,29 @@
 {
-  "title": "Ingresar",
-  "description": "Entrá con tu correo y tu contraseña.",
   "email": "Correo",
-  "demoEmail": "julio@colchonesyhogar.com.ar",
   "password": "Contraseña",
-  "showPassword": "Mostrar la contraseña",
-  "hidePassword": "Ocultar la contraseña",
-  "forgot": "¿La olvidaste?",
-  "forgotMessage": "En la versión real te llega un enlace al correo para elegir una contraseña nueva.",
-  "remember": "Mantener la sesión en este equipo",
-  "submit": "Ingresar",
   "signedOut": "Cerraste la sesión.",
   "returnTo": "Ingresá para seguir donde estabas.",
-  "demoNote": "Maqueta: cualquier contraseña funciona."
+  "signIn": {
+    "title": "Ingresar",
+    "description": "Entrá con tu correo y tu contraseña.",
+    "submit": "Ingresar",
+    "submitting": "Ingresando…",
+    "forgot": "¿La olvidaste?",
+    "forgotMessage": "Pedile a un administrador que te ponga una contraseña nueva.",
+    "switch": "¿No tenés cuenta? Creá una"
+  },
+  "register": {
+    "title": "Crear cuenta",
+    "description": "Después, un administrador tiene que darte el alta.",
+    "name": "Nombre y apellido",
+    "passwordHint": "10 caracteres o más.",
+    "submit": "Crear cuenta",
+    "submitting": "Enviando…",
+    "switch": "¿Ya tenés cuenta? Ingresá"
+  },
+  "registered": {
+    "title": "Falta el alta de un administrador",
+    "description": "Recibimos el registro de {email}. Avisale a un administrador: cuando te apruebe, ingresás con la contraseña que elegiste.",
+    "back": "Volver a Ingresar"
+  }
 }

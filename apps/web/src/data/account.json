@@ -1,119 +1,41 @@
 {
- "users": [
-  {
-   "id": "julio",
-   "name": "Julio Serrano",
-   "email": "julio@colchonesyhogar.com.ar",
-   "role": "admin",
-   "lastSeenMinutes": 0
-  },
-  {
-   "id": "marina",
-   "name": "Marina Ledesma",
-   "email": "marina@colchonesyhogar.com.ar",
-   "role": "operations",
-   "lastSeenMinutes": 35
-  },
-  {
-   "id": "tomas",
-   "name": "Tomás Rivas",
-   "email": "tomas@colchonesyhogar.com.ar",
-   "role": "readonly",
-   "lastSeenMinutes": 5760
+  "roles": [
+    {
+      "id": "admin",
+      "name": "Administrador",
+      "description": "Aprueba usuarios y administra tiendas y vendedores."
+    },
+    {
+      "id": "operations",
+      "name": "Operación",
+      "description": "Trabaja con pedidos y stock."
+    }
+  ],
+  "settings": {
+    "fields": {
+      "price": true,
+      "salePrice": true,
+      "availability": true,
+      "missingProduct": true,
+      "name": true,
+      "category": true,
+      "variants": true,
+      "mainImage": true,
+      "description": true
+    },
+    "priceTolerancePct": 2,
+    "rereadEveryMinutes": 60,
+    "priceSource": "master",
+    "snoozeDays": 7,
+    "offlineAfterHours": 6,
+    "waitThresholdHours": 2,
+    "notifyPendingOrders": true,
+    "notifyOffline": true,
+    "channel": "whatsapp",
+    "recipient": "julio",
+    "emailDigest": true,
+    "email": "julio@colchonesyhogar.com.ar",
+    "alertTemplate": "Hola, {contact}. Encontramos diferencias entre tu tienda y el catálogo master:\n\n{differences}\n\n¿Podés corregirlo desde tu admin de Pedix? Gracias.",
+    "orderTemplate": "Hola, {contact}. El pedido {order} de {customer} ({total}) espera confirmación desde hace {wait}. ¿Podés confirmarlo desde tu admin de Pedix? Gracias."
   }
- ],
- "roles": [
-  {
-   "id": "admin",
-   "name": "Administrador",
-   "description": "Configura, da de alta vendedores y usuarios."
-  },
-  {
-   "id": "operations",
-   "name": "Operación",
-   "description": "Resuelve alertas y pedidos. No cambia la configuración."
-  },
-  {
-   "id": "readonly",
-   "name": "Solo lectura",
-   "description": "Ve todo y exporta. No resuelve ni avisa."
-  }
- ],
- "settings": {
-  "fields": {
-   "price": true,
-   "salePrice": true,
-   "availability": true,
-   "missingProduct": true,
-   "name": true,
-   "category": true,
-   "variants": true,
-   "mainImage": true,
-   "description": true
-  },
-  "priceTolerancePct": 2,
-  "rereadEveryMinutes": 60,
-  "priceSource": "master",
-  "snoozeDays": 7,
-  "offlineAfterHours": 6,
-  "waitThresholdHours": 2,
-  "notifyPendingOrders": true,
-  "notifyOffline": true,
-  "channel": "whatsapp",
-  "recipient": "julio",
-  "emailDigest": true,
-  "email": "julio@colchonesyhogar.com.ar",
-  "alertTemplate": "Hola, {contact}. Encontramos diferencias entre tu tienda y el catálogo master:\n\n{differences}\n\n¿Podés corregirlo desde tu admin de Pedix? Gracias.",
-  "orderTemplate": "Hola, {contact}. El pedido {order} de {customer} ({total}) espera confirmación desde hace {wait}. ¿Podés confirmarlo desde tu admin de Pedix? Gracias."
- },
- "activity": [
-  {
-   "minutesAgo": 35,
-   "by": "marina",
-   "text": "Tomó la alerta de Sommier Clásico 140×190",
-   "sellerId": "rio-cuarto"
-  },
-  {
-   "minutesAgo": 1200,
-   "by": "marina",
-   "text": "Avisó por WhatsApp: Juego de sábanas Queen 400 hilos",
-   "sellerId": "carlos-paz"
-  },
-  {
-   "minutesAgo": 808,
-   "by": "system",
-   "text": "La tienda quedó marcada sin conexión",
-   "sellerId": "villa-maria"
-  },
-  {
-   "minutesAgo": 2900,
-   "by": "julio",
-   "text": "Avisó por WhatsApp: Colchón Resortes Premium 140×190",
-   "sellerId": "villa-maria"
-  },
-  {
-   "minutesAgo": 4400,
-   "by": "julio",
-   "text": "Cambió la tolerancia de precio de 1 % a 2 %",
-   "sellerId": null
-  },
-  {
-   "minutesAgo": 5760,
-   "by": "tomas",
-   "text": "Exportó el reporte Ventas por vendedor",
-   "sellerId": null
-  },
-  {
-   "minutesAgo": 7300,
-   "by": "system",
-   "text": "Se resolvió sola al releer: Respaldo tapizado 140 (Categoría)",
-   "sellerId": "cordoba"
-  },
-  {
-   "minutesAgo": 8700,
-   "by": "julio",
-   "text": "Ignoró hasta que cambie: Descripción de Almohada Viscoelástica",
-   "sellerId": "rio-cuarto"
-  }
- ]
 }

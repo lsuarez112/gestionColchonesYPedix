@@ -15,15 +15,28 @@ const esquema = z
     PUBSUB_AUDIENCE: z.preprocess(vacioComoAusente, z.string().optional()),
     PUBSUB_SERVICE_ACCOUNT_EMAIL: z.preprocess(vacioComoAusente, z.email().optional()),
     SKIP_JWT_VERIFY: flag,
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    /** Obligatoria en producción. Sin ella se usa PGlite (Postgres embebido). */
+    DATABASE_URL: z.preprocess(vacioComoAusente, z.url({ protocol: /^postgres(ql)?$/ }).optional()),
+    /** Carpeta de PGlite, o "memory". */
+    PGLITE_DIR: z.preprocess(vacioComoAusente, z.string().optional()),
+    ADMIN_EMAIL: z.preprocess(vacioComoAusente, z.string().trim().toLowerCase().pipe(z.email()).optional()),
+    ADMIN_PASSWORD: z.preprocess(vacioComoAusente, z.string().min(10).max(200).optional()),
+    SEED_DEMO: flag,
   })
   .superRefine((env, ctx) => {
-    if (env.SKIP_JWT_VERIFY && env.NODE_ENV === "production") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["SKIP_JWT_VERIFY"],
-        message: "SKIP_JWT_VERIFY no puede estar activo con NODE_ENV=production",
-      });
+    if (env.NODE_ENV === "production") {
+      for (const nombre of ["SKIP_JWT_VERIFY", "SEED_DEMO"] as const) {
+        if (env[nombre]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [nombre],
+            message: `${nombre} no puede estar activo con NODE_ENV=production`,
+          });
+        }
+      }
+      if (!env.DATABASE_URL) {
+        ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "es obligatoria en producción" });
+      }
     }
     // PUBSUB_AUDIENCE y PUBSUB_SERVICE_ACCOUNT_EMAIL pueden faltar mientras Pedix no los confirme:
     // la app arranca igual y el webhook rechaza todo (ver server.ts).

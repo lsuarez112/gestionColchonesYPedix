@@ -1,7 +1,10 @@
 // Cálculos del dashboard de Hoy. Sin JSX: todo sale de los datos y de las reglas de @/lib/metrics.
-import type { Alert, Catalog, FieldGroup, Order, Seller, Settings } from "@/api/types"
-import { daysAgo, formatSignedPercent } from "@/lib/format"
-import { dailySeries, openAlerts, pendingOrders, severity, summarize, unresolvedFields, waitMinutes } from "@/lib/metrics"
+import type { Order, Product, Seller, Settings, Store } from "@/api/types"
+import { isOpen } from "@/features/orders/order-rules"
+import { stockProblem } from "@/features/stock/stock-utils"
+import { daysAgo } from "@/lib/format"
+import { dailySeries, pendingOrders, summarize, waitMinutes } from "@/lib/metrics"
+import { stockOf } from "@/lib/stock"
 
 export const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""))
@@ -50,43 +53,23 @@ export function waitBuckets(orders: Order[], settings: Settings, labels: string[
   })
 }
 
-/** Alertas abiertas por vendedor y por gravedad (1 = precio y stock). */
-export function alertsBySeller(alerts: Alert[], sellers: Seller[], settings: Settings, catalog: Catalog) {
-  const open = openAlerts(alerts, settings)
-  return sellers
-    .map(seller => {
-      const own = open.filter(a => a.sellerId === seller.id)
-      const byGroup = { 1: 0, 2: 0, 3: 0 } as Record<FieldGroup, number>
-      for (const a of own) {
-        const g = severity(a, settings, catalog.fields)
-        if (g !== 9) byGroup[g]++
-      }
-      return { seller, total: own.length, byGroup }
-    })
-    .filter(r => r.total > 0)
-    .sort((a, b) => b.byGroup[1] - a.byGroup[1] || b.total - a.total)
+/** Pedidos en curso con entrega para hoy o atrasada, por día y franja. */
+export function dueOrders(orders: Order[]) {
+  const today = new Date().toLocaleDateString("sv") // AAAA-MM-DD en hora local
+  return orders
+    .filter(o => isOpen(o) && o.deliveryDate && o.deliveryDate <= today)
+    .map(order => ({ order, late: order.deliveryDate! < today }))
+    .sort((a, b) => `${a.order.deliveryDate} ${a.order.deliverySlot ?? "~"}`.localeCompare(`${b.order.deliveryDate} ${b.order.deliverySlot ?? "~"}`, undefined, { numeric: true }))
 }
 
-export interface ProductGroup { sku: string; name: string; entries: { seller: Seller; text: string }[] }
-
-/** Diferencias de precio y stock agrupadas por producto: si se repite en varios vendedores, es un solo problema. */
-export function priceStockGroups(alerts: Alert[], sellers: Map<string, Seller>, settings: Settings, catalog: Catalog): ProductGroup[] {
-  const field = new Map(catalog.fields.map(f => [f.id, f]))
-  const critical = openAlerts(alerts, settings).filter(a => severity(a, settings, catalog.fields) === 1)
-  const bySku = new Map<string, ProductGroup>()
-  for (const alert of critical) {
-    const seller = sellers.get(alert.sellerId)
-    if (!seller) continue
-    const text = unresolvedFields(alert, settings)
-      .filter(f => field.get(f.field)?.group === 1)
-      .map(f => {
-        const label = (field.get(f.field)?.label ?? f.field).toLowerCase()
-        return f.pricePct != null ? `${label} ${formatSignedPercent(f.pricePct)}` : label
-      })
-      .join(", ")
-    const group = bySku.get(alert.sku) ?? { sku: alert.sku, name: alert.productName, entries: [] }
-    group.entries.push({ seller, text })
-    bySku.set(alert.sku, group)
-  }
-  return [...bySku.values()].sort((a, b) => b.entries.length - a.entries.length)
+/** Artículos con alguna tienda bajo el mínimo, y cuánto queda disponible en cada una de esas tiendas. */
+export function lowProducts(products: Product[], stores: Store[]) {
+  const active = stores.filter(s => s.active)
+  const ids = active.map(s => s.id)
+  return products
+    .filter(p => p.minStock > 0 && stockProblem(p, ids).low)
+    .map(product => ({
+      product,
+      stores: active.map(store => ({ store, available: stockOf(product, store.id).available })).filter(s => s.available < product.minStock),
+    }))
 }

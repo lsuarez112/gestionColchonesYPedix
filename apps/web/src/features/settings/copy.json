@@ -1,280 +1,96 @@
 {
   "title": "Configuración",
-  "description": "Los cambios se aplican al instante y se pueden deshacer desde el aviso que aparece abajo.",
+  "description": "Quién entra, desde qué tiendas se vende y tu contraseña.",
   "sectionsLabel": "Secciones de configuración",
-  "sections": {
-    "sellers": "Vendedores",
-    "alerts": "Alertas",
-    "notices": "Avisos",
-    "users": "Usuarios",
-    "activity": "Actividad"
-  },
-  "localNote": "Sin backend, los cambios viven solo en esta pantalla y se pierden al recargar.",
-  "undo": "Deshacer",
-  "on": "activado",
-  "off": "desactivado",
-  "sellers": {
-    "title": "Vendedores",
-    "description": "Conexión con cada tienda y cómo se la identifica en tarjetas, gráficos y calendario. Además del color, cada vendedor lleva sus iniciales o su logo.",
-    "add": "Agregar vendedor",
-    "readOk": "Leída {when}",
-    "readError": "{reason} · sin datos desde {when}",
-    "test": "Probar conexión",
-    "testOk": "Conexión correcta con {name}",
-    "testError": "{name} sigue sin responder: {reason}. Hace falta una clave nueva.",
-    "changeKey": "Cambiar clave",
-    "remove": "Dar de baja",
-    "color": "Color",
-    "colorLabel": "Color de {name}",
-    "colorTaken": "Lo usa {name}",
-    "colorChanged": "Color de {name} actualizado",
-    "logo": "Logo",
-    "logoUpload": "Subir logo",
-    "logoChange": "Cambiar logo",
-    "logoRemove": "Quitar logo",
-    "logoAlt": "Logo de {name}",
-    "logoUpdated": "Logo de {name} actualizado",
-    "logoRemoved": "Logo de {name} quitado",
-    "logoError": "No se pudo leer esa imagen",
-    "logoEmpty": {
-      "title": "Sin logo cargado",
-      "description": "Mientras tanto se usan las iniciales."
-    },
-    "phone": "WhatsApp",
-    "phoneLabel": "WhatsApp de {name}",
-    "phoneUpdated": "WhatsApp de {name} actualizado",
-    "phoneInvalid": "Ese número parece incompleto",
-    "empty": {
-      "title": "No hay vendedores",
-      "description": "Agregá una tienda con su clave de lectura de Pedix para empezar a leerla."
-    },
-    "added": "{name} agregado",
-    "addedLog": "Agregó la tienda {name}",
-    "removed": "{name} dado de baja",
-    "removedLog": "Dio de baja la tienda",
-    "restoredLog": "Reactivó la tienda",
-    "keySaved": "Clave de {name} actualizada",
-    "keySavedLog": "Cambió la clave de lectura de la tienda"
-  },
-  "addDialog": {
-    "title": "Agregar vendedor",
-    "description": "Se conecta con las credenciales de lectura de su tienda en Pedix.",
-    "name": "Nombre de la tienda",
-    "namePlaceholder": "Descanso Alta Gracia",
-    "zone": "Zona",
-    "zonePlaceholder": "Alta Gracia",
-    "storeUrl": "Dirección de la tienda",
-    "storeUrlPlaceholder": "https://pedix.app/…",
-    "key": "Clave de lectura de Pedix",
-    "keyPlaceholder": "pk_live_…",
-    "phone": "WhatsApp de contacto",
-    "phonePlaceholder": "54 9 351 555 0000",
-    "test": "Probar conexión",
-    "testOk": "Conexión correcta: se leyeron {count} productos.",
-    "testError": "No se pudo leer la tienda. Revisá la dirección y la clave.",
-    "testFirst": "Probá la conexión antes de agregarlo.",
-    "duplicate": "Ya hay un vendedor con ese nombre.",
-    "required": "Completá nombre, zona, dirección y clave.",
-    "cancel": "Cancelar",
-    "submit": "Agregar"
-  },
-  "keyDialog": {
-    "title": "Cambiar clave de {name}",
-    "description": "Pegá la clave de lectura nueva. Se prueba contra la tienda antes de guardarla.",
-    "label": "Clave de lectura de Pedix",
-    "error": "La clave parece incompleta (mínimo 6 caracteres).",
-    "cancel": "Cancelar",
-    "submit": "Probar y guardar"
-  },
-  "removeDialog": {
-    "title": "¿Dar de baja a {name}?",
-    "description": "Se deja de leer su tienda y sale de las colas de trabajo. Sus pedidos y su historial se conservan en los reportes. Se puede reactivar después.",
-    "cancel": "Cancelar",
-    "confirm": "Dar de baja"
-  },
-  "alerts": {
-    "groupHelp": {
-      "1": "Van primero en la lista y en la página Hoy.",
-      "2": "Después de precio y stock.",
-      "3": "Al final de cada grupo."
-    },
-    "fieldOn": "{field}: vuelve a alertar",
-    "fieldOff": "{field}: ya no alerta",
-    "fieldLog": "Cambió qué se compara: {field} {state}",
-    "alertBy": "Alertar por {field}",
-    "tolerance": {
-      "title": "Tolerancia de precio",
-      "help": "Diferencias menores a este porcentaje no generan alerta. Útil para redondeos.",
-      "toast": "Tolerancia de precio: {value} %",
-      "log": "Cambió la tolerancia de precio de {from} % a {to} %",
-      "count": ["producto alerta ahora", "productos alertan ahora"]
-    },
-    "reading": {
-      "title": "Lectura de catálogos",
-      "description": "Cada cuánto se vuelve a leer y cuándo se considera caída una tienda.",
-      "reread": "Volver a leer los catálogos",
-      "rereadHelp": "Además de cuando Pedix avisa de un cambio, por si algún aviso no llega.",
-      "rereadOptions": {
-        "15": "Cada 15 minutos",
-        "60": "Cada hora",
-        "360": "Cada 6 horas",
-        "1440": "Una vez al día"
-      },
-      "offline": "Marcar una tienda sin conexión",
-      "offlineHelp": "Horas sin poder leerla antes de marcarla y dejar de mostrar sus datos de hoy.",
-      "offlineToast": "Sin conexión a las {value} h"
-    },
-    "ignore": {
-      "title": "Ignorar y posponer",
-      "description": "Qué pasa con las diferencias que alguien decidió dejar pasar.",
-      "expiry": "Una diferencia ignorada vuelve a alertar",
-      "expiryHelp": "Cuánto dura la decisión de ignorar un campo.",
-      "expiryOptions": {
-        "master": "Cuando cambia el valor",
-        "30": "A los 30 días",
-        "never": "Nunca"
-      },
-      "snooze": "Posponer dura",
-      "snoozeHelp": "Días que una diferencia pospuesta queda sin alertar.",
-      "snoozeToast": "Posponer dura {value} días"
-    },
-    "unitHours": "h",
-    "unitDays": "d"
-  },
-  "notices": {
-    "outside": {
-      "title": "Avisos fuera de la app",
-      "description": "Para enterarse sin tener el gestor abierto.",
-      "pending": "Pedido sin confirmar",
-      "pendingHelp": "Avisa cuando un pedido lleva más de este tiempo esperando. También es el límite que lo resalta en rojo.",
-      "pendingHours": "Horas de espera",
-      "pendingToast": "Límite de espera: {value} h",
-      "pendingSwitch": "Avisar por pedidos sin confirmar",
-      "offline": "Tienda sin conexión",
-      "offlineHelp": "Avisa cuando una tienda queda marcada sin conexión ({hours} h sin poder leerla).",
-      "offlineSwitch": "Avisar por tienda sin conexión",
-      "channel": "Canal",
-      "channelHelp": "Por dónde llegan esos dos avisos.",
-      "channelOptions": {
-        "whatsapp": "WhatsApp",
-        "email": "Correo",
-        "both": "WhatsApp y correo"
-      },
-      "recipient": "A quién",
-      "recipientHelp": "Quién los recibe.",
-      "recipientAll": "Todos los usuarios de Operación",
-      "digest": "Resumen diario por correo",
-      "digestHelp": "Un correo por día con las alertas sin resolver.",
-      "digestSwitch": "Resumen diario por correo",
-      "email": "Correo de destino",
-      "emailHelp": "A dónde llega el resumen.",
-      "emailPlaceholder": "nombre@ejemplo.com",
-      "emailInvalid": "Ese correo no es válido",
-      "emailSaved": "Correo de destino: {value}"
-    },
-    "templates": {
-      "alert": {
-        "title": "Mensaje por diferencias de catálogo",
-        "description": "Sale por WhatsApp al contacto de cada tienda. Se puede editar antes de enviar.",
-        "label": "Plantilla"
-      },
-      "order": {
-        "title": "Mensaje por un pedido sin confirmar",
-        "description": "Sale por WhatsApp al contacto de la tienda que tiene el pedido. Se puede editar antes de enviar.",
-        "label": "Plantilla"
-      },
-      "markers": "Marcadores",
-      "markersHelp": "Tocá uno para ponerlo donde está el cursor. Se reemplazan al enviar.",
-      "preview": "Vista previa",
-      "previewHelp": "Con datos reales de hoy.",
-      "previewNone": "Sin datos para armar un ejemplo: se verá con el primer caso real.",
-      "discard": "Descartar cambios",
-      "save": "Guardar plantilla",
-      "saved": "Plantilla guardada",
-      "savedLog": "Editó la plantilla de {name}",
-      "alertName": "aviso por diferencias",
-      "orderName": "aviso por pedido",
-      "diffProduct": "• {product} ({sku})",
-      "diffLine": "   {field}: master {master} · tienda {seller}",
-      "alertMarkers": {
-        "contact": "Nombre de pila del contacto de la tienda",
-        "seller": "Nombre del vendedor",
-        "differences": "Lista de productos y campos distintos"
-      },
-      "orderMarkers": {
-        "contact": "Nombre de pila del contacto de la tienda",
-        "seller": "Nombre del vendedor",
-        "order": "Número del pedido",
-        "customer": "Nombre del cliente",
-        "total": "Total del pedido",
-        "wait": "Cuánto lleva esperando"
-      }
-    }
-  },
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "saving": "Guardando…",
+  "edit": "Editar {name}",
+  "inactive": "Desactivada",
   "users": {
-    "title": "Usuarios",
-    "description": "Quién entra al gestor y qué puede hacer.",
-    "invite": "Invitar usuario",
+    "tab": "Usuarios",
+    "pendingTitle": "Esperan tu aprobación",
+    "pendingDescription": "Al aprobar, la persona puede ver y cargar pedidos y stock.",
+    "approve": "Aprobar",
+    "approveLabel": "Aprobar a {name}",
+    "approved": "{name} ya puede ingresar",
+    "reject": "Rechazar",
+    "rejectLabel": "Rechazar a {name}",
+    "rejected": "Rechazaste a {name}",
+    "rejectedDescription": "Quedó en Desactivados, por si fue sin querer.",
+    "registeredAt": "Se registró: {when}",
+    "activeTitle": "Activos",
+    "activeDescription": "Para sumar a alguien, pedile que cree su cuenta en la pantalla de ingreso.",
+    "disabledTitle": "Desactivados",
+    "reactivate": "Reactivar",
+    "reactivateLabel": "Reactivar a {name}",
     "you": "Vos",
-    "invited": "Invitado",
-    "activeNow": "activo ahora",
-    "active": "activo {when}",
-    "invitedSince": "invitación enviada",
-    "roleLabel": "Rol de {name}",
-    "roleChanged": "{name} ahora es {role}",
-    "roleLog": "Cambió el rol de {name} a {role}",
-    "search": "Buscar usuario",
-    "searchPlaceholder": "Buscar por nombre o correo",
-    "remove": "Quitar",
-    "removeLabel": "Quitar a {name}",
-    "removed": "{name} ya no tiene acceso",
-    "removedLog": "Quitó el acceso de {name}",
-    "restoredLog": "Restituyó el acceso de {name}",
-    "invitedToast": "Invitación enviada a {email}",
-    "invitedLog": "Invitó a {email} como {role}",
-    "emptyOthers": {
-      "title": "Todavía no invitaste a nadie",
-      "description": "Sumá a quienes operan con vos para repartir alertas y pedidos."
-    },
-    "emptySearch": {
-      "title": "Ningún usuario coincide",
-      "description": "Probá con otro nombre o con el correo.",
-      "clear": "Limpiar búsqueda"
-    },
-    "roles": {
-      "title": "Roles",
-      "description": "Qué puede hacer cada uno."
+    "lastSeen": "Último acceso: {when}",
+    "neverSeen": "Todavía no entró",
+    "dialog": {
+      "active": "Puede ingresar",
+      "activeHint": "Si lo apagás, se cierra su sesión en todos sus equipos.",
+      "admin": "Administrador",
+      "password": "Contraseña nueva",
+      "passwordHint": "Dejala vacía para no cambiarla. Si la cambiás, se cierra su sesión en todos sus equipos.",
+      "generate": "Generar una",
+      "savedTitle": "Pasale la contraseña a {name}",
+      "savedDescription": "Copiala ahora: después no se vuelve a mostrar.",
+      "copy": "Copiar",
+      "copied": "Contraseña copiada",
+      "copyFailed": "No se pudo copiar sola. Mantené apretada la contraseña y copiala a mano.",
+      "close": "Cerrar",
+      "saved": "Cambios guardados"
     }
   },
-  "inviteDialog": {
-    "title": "Invitar usuario",
-    "description": "Se envía una invitación por correo con el rol elegido.",
-    "email": "Correo",
-    "emailPlaceholder": "nombre@ejemplo.com",
-    "role": "Rol",
-    "duplicate": "Ese correo ya tiene acceso.",
-    "invalid": "Ingresá un correo válido.",
-    "cancel": "Cancelar",
-    "submit": "Enviar invitación"
+  "stores": {
+    "tab": "Tiendas",
+    "title": "Tiendas",
+    "description": "Cada lugar con mercadería propia: locales y depósitos.",
+    "add": "Agregar tienda",
+    "empty": "Todavía no hay tiendas",
+    "emptyAdmin": "Cargá la primera para empezar a llevar el stock.",
+    "emptyOther": "Las carga un administrador.",
+    "name": "Nombre",
+    "address": "Dirección",
+    "active": "Activa",
+    "activeHint": "Apagada, no se ofrece para cargar stock ni pedidos. No se borra nada."
   },
-  "removeUserDialog": {
-    "title": "¿Quitar a {name}?",
-    "description": "Pierde el acceso al gestor. Lo que hizo queda en la actividad. Se puede volver a invitar.",
-    "cancel": "Cancelar",
-    "confirm": "Quitar usuario"
+  "sellers": {
+    "tab": "Vendedores",
+    "title": "Vendedores",
+    "description": "Cada venta sale de la primera tienda del vendedor. Si no le alcanza el stock, de la siguiente que cubra el pedido.",
+    "add": "Agregar vendedor",
+    "empty": "Todavía no hay vendedores",
+    "emptyAdmin": "Cargá el primero y elegí de qué tiendas vende.",
+    "emptyOther": "Los carga un administrador.",
+    "storesFirst": "Antes, cargá una tienda",
+    "storesFirstDescription": "Cada vendedor descuenta stock de una tienda.",
+    "goToStores": "Ir a Tiendas",
+    "name": "Nombre",
+    "stores": "Tiendas de las que vende",
+    "storesHint": "Tocalas en orden: la primera es de donde se descuenta.",
+    "storesRequired": "Elegí al menos una tienda.",
+    "preferred": "Primera",
+    "moveUp": "Subir {name}",
+    "then": ", después ",
+    "color": "Color en los gráficos",
+    "colorLabel": "Color {n}",
+    "zone": "Zona",
+    "contactName": "Persona de contacto",
+    "phone": "WhatsApp",
+    "phoneHint": "Con código de área, sin 0 ni 15.",
+    "storeUrl": "Enlace de su tienda en Pedix",
+    "adminUrl": "Enlace de su administración en Pedix"
   },
-  "activity": {
-    "title": "Actividad",
-    "description": "Quién avisó, ignoró, tomó o cambió algo, y cuándo.",
-    "filter": "Filtrar por persona",
-    "all": "Todas las personas",
-    "system": "Sistema",
-    "empty": {
-      "title": "Sin actividad registrada",
-      "description": "Acá queda quién avisó, ignoró o cambió algo, y cuándo.",
-      "filtered": "Esa persona no hizo nada todavía.",
-      "clear": "Ver todas las personas"
-    }
-  },
-  "cancel": "Cancelar"
+  "account": {
+    "tab": "Mi cuenta",
+    "title": "Cambiar mi contraseña",
+    "current": "Contraseña actual",
+    "next": "Contraseña nueva",
+    "nextHint": "10 caracteres o más.",
+    "submit": "Cambiar contraseña",
+    "saved": "Contraseña cambiada",
+    "savedDescription": "Se cerró tu sesión en los otros equipos."
+  }
 }

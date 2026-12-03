@@ -1,10 +1,10 @@
 // Cálculos y utilidades de Vendedores y su ficha. Sin JSX.
 import { useCallback } from "react"
 import { useSearchParams } from "react-router"
-import type { Alert, Seller, Settings } from "@/api/types"
+import type { Order, Seller, Store } from "@/api/types"
 import labels from "@/data/labels.json"
 import type { Period } from "@/lib/metrics"
-import { openAlerts } from "@/lib/metrics"
+import { pendingOrders } from "@/lib/metrics"
 
 export const PERIODS = Object.keys(labels.period) as Period[]
 
@@ -25,13 +25,13 @@ export function usePeriod(): [Period, (period: Period) => void] {
 /** Días que dibuja un gráfico para el período (hoy sola no alcanza para una serie). */
 export const chartDays = (period: Period) => (period === "d30" ? 30 : 7)
 
-/** Alertas abiertas de un vendedor. */
-export const sellerAlerts = (alerts: Alert[], settings: Settings, sellerId: string) =>
-  openAlerts(alerts, settings).filter(a => a.sellerId === sellerId)
+/** Tiendas de las que saca la mercadería, la preferida primero. */
+export const storeNames = (seller: Seller, stores: Store[]) => seller.storeIds.map(id => stores.find(s => s.id === id)?.name ?? id).join(", ")
 
-/** Primero los que tienen problemas: sin conexión, después los que tienen más alertas. */
-export function sortByAttention(sellers: Seller[], alerts: Alert[], settings: Settings) {
-  const count = (s: Seller) => sellerAlerts(alerts, settings, s.id).length
+/** Primero los que no se pueden leer, después los que tienen más pedidos por confirmar. */
+export function sortByAttention(sellers: Seller[], orders: Order[]) {
+  const pending = pendingOrders(orders)
+  const count = (s: Seller) => pending.filter(o => o.sellerId === s.id).length
   return [...sellers].sort((a, b) => Number(a.connection === "ok") - Number(b.connection === "ok") || count(b) - count(a))
 }
 

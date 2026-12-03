@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 import { ChevronRight, PackageSearch } from "lucide-react"
-import type { Alert, Catalog, Order, Seller, Settings } from "@/api/types"
+import { getProducts, useData } from "@/api"
+import type { Order, Seller, Settings } from "@/api/types"
 import { Bar } from "@/components/charts/bar"
 import { BarChart } from "@/components/charts/bar-chart"
 import { BarXAxis } from "@/components/charts/bar-x-axis"
@@ -12,27 +13,26 @@ import { EmptyState } from "@/components/domain/empty-state"
 import { sellerColor } from "@/components/domain/seller-avatar"
 import { StatCard, StatGrid } from "@/components/domain/stat-card"
 import { MissingValue, WaitChip } from "@/components/domain/status-badges"
-import { Badge } from "@/components/ui/badge"
 import labels from "@/data/labels.json"
 import { formatCurrency, formatPercent, formatShortDate, plural } from "@/lib/format"
-import { dailySeries, getStats, pendingOrders, percentChange, severity, summarize, type Period } from "@/lib/metrics"
+import { dailySeries, getStats, pendingOrders, percentChange, summarize, type Period } from "@/lib/metrics"
+import { shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { OfflineEmpty } from "./offline-empty"
-import { chartDays, fill, orderLink, ordersLink, sellerAlerts } from "./sellers-data"
+import { chartDays, fill, orderLink, ordersLink } from "./sellers-data"
 
-const rowClass = "-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+const rowClass = "-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
 
 interface OverviewProps {
   seller: Seller
   orders: Order[]
-  alerts: Alert[]
   settings: Settings
-  catalog: Catalog
   period: Period
 }
 
 /** Resumen: indicadores del período, pedidos por día y lo que hay que resolver. */
-export function OverviewTab({ seller, orders, alerts, settings, catalog, period }: OverviewProps) {
+export function OverviewTab({ seller, orders, settings, period }: OverviewProps) {
+  const products = useData(getProducts)
   const t = copy.overview
   const ok = seller.connection === "ok"
   // Una tienda sin conexión no tiene lectura de hoy: ahí un 0 sería falso.
@@ -51,9 +51,7 @@ export function OverviewTab({ seller, orders, alerts, settings, catalog, period 
   const color = sellerColor(seller)
 
   const pending = pendingOrders(own)
-  const open = sellerAlerts(alerts, settings, seller.id)
-  const critical = open.filter(a => severity(a, settings, catalog.fields) === 1).length
-  const base = `/vendedores/${seller.id}`
+  const short = own.filter(o => shortages(o, products).length).length
   const latest = [...own].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 4)
   const pendingText = plural(pending.length, t.toSolve.pending, t.toSolve.pendingMany)
 
@@ -128,16 +126,15 @@ export function OverviewTab({ seller, orders, alerts, settings, catalog, period 
           <ContentCard title={t.toSolve.title} to={`/pedidos?estado=pending&vendedor=${seller.id}`} linkLabel={t.toSolve.pendingLink}>
             <ul className="flex flex-col">
               <li>
-                <Link to={`${base}/pedidos?periodo=${period}`} className={rowClass}>
+                <Link to={`/pedidos?estado=pending&vendedor=${seller.id}`} className={rowClass}>
                   <span className="min-w-0 flex-1 text-sm">{pending.length ? (ok ? pendingText : `${pendingText} ${t.toSolve.pendingOffline}`) : ok ? t.toSolve.none : t.toSolve.unknown}</span>
                   {pending.length > 0 && <WaitChip order={pending[0]} settings={settings} />}
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
               </li>
               <li>
-                <Link to={`${base}/catalogo?periodo=${period}`} className={rowClass}>
-                  <span className="min-w-0 flex-1 text-sm">{open.length ? plural(open.length, t.toSolve.catalog, t.toSolve.catalogMany) : t.toSolve.catalogOk}</span>
-                  {critical > 0 && <Badge variant="warning">{fill(t.toSolve.critical, { count: critical })}</Badge>}
+                <Link to={`/pedidos?estado=shortage&vendedor=${seller.id}`} className={rowClass}>
+                  <span className="min-w-0 flex-1 text-sm">{short ? plural(short, t.toSolve.short, t.toSolve.shortMany) : t.toSolve.shortOk}</span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
               </li>

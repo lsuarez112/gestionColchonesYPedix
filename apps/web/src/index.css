@@ -439,12 +439,30 @@
   }
 }
 
-/* Impresión del remito (features/orders/remito.tsx): solo el documento, en papel A4. */
-#remito-print { display: none; }
+/* Impresión (components/domain/print-portal.tsx): solo el documento, en papel A4. La etiquetadora cambia el papel
+   con su propio @page (features/stock/labels.tsx). */
+#print-root { display: none; }
 @media print {
   @page { size: A4; margin: 14mm; }
   html, body { background: white !important; }
-  body > *:not(#remito-print) { display: none !important; }
-  #remito-print { display: block; }
-  #remito-print .remito-doc { max-width: none; box-shadow: none; padding: 0; border-radius: 0; --tw-ring-shadow: 0 0 #0000; }
+  body > *:not(#print-root) { display: none !important; }
+  #print-root { display: block; }
+  #print-root .paper-doc { max-width: none; box-shadow: none; padding: 0; border-radius: 0; --tw-ring-shadow: 0 0 #0000; }
+
+  /* Etiquetas de artículos: 60 × 40 mm reales, 3 por fila en A4 (182 mm útiles) o una por página. */
+  .label-sheet { display: flex; flex-wrap: wrap; }
+  .product-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 60mm;
+    height: 40mm;
+    padding: 2.5mm;
+    overflow: hidden;
+    break-inside: avoid;
+    color: black;
+  }
+  .label-sheet .product-label { outline: 0.2mm dashed var(--color-neutral-400); outline-offset: -0.1mm; }
+  .label-roll .product-label { break-after: page; }
+  .label-roll .product-label:last-child { break-after: auto; }
 }

@@ -8,6 +8,13 @@
       "when": 1795046020951,
       "tag": "0000_pedix_pedidos",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796337111830,
+      "tag": "0001_gestor_pedidos",
+      "breakpoints": true
     }
   ]
 }

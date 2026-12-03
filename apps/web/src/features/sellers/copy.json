@@ -1,6 +1,6 @@
 {
   "title": "Vendedores",
-  "description": "{count} tiendas de la cuenta master. Primero las que necesitan atención.",
+  "description": "Primero los que tienen pedidos por confirmar.",
   "periodLabel": "Período",
   "card": {
     "sales": "Ventas · {period}",
@@ -8,23 +8,21 @@
     "share": "Aporte",
     "ordersToday": "Hoy",
     "pending": "Pendientes",
-    "lastRead": "Última lectura {when}",
     "noData": "Sin datos desde {when}",
     "open": "Abrir ficha",
     "salesChart": "Ventas por día, últimos {days} días",
-    "salesOffline": "Lo leído hasta ese momento"
+    "salesOffline": "Lo leído hasta ese momento",
+    "stores": "Saca de {stores}"
   },
   "day": {
-    "title": "El día por tienda",
-    "description": "Qué pasó hoy en cada tienda. Un guion es una tienda que no se pudo leer, no un cero.",
-    "store": "Tienda",
+    "title": "El día por vendedor",
+    "description": "Qué pasó hoy con cada uno.",
+    "store": "Vendedor",
     "orders": "Pedidos hoy",
     "pending": "Por confirmar",
     "longestWait": "Espera más larga",
-    "lastRead": "Última lectura",
     "noWait": "Ninguno",
-    "open": "Abrir la ficha de",
-    "none": "Todavía no hay tiendas en la cuenta."
+    "open": "Abrir la ficha de"
   },
   "notFound": {
     "title": "No encontramos ese vendedor",
@@ -33,13 +31,10 @@
   },
   "detail": {
     "contact": "Escribir por WhatsApp a {name}",
-    "lastRead": "Última lectura {when}",
     "noData": "Sin datos desde {when}",
     "export": "Exportar",
-    "exportToast": "Exportar se abre desde Reportes",
-    "exportToastDescription": "Ahí queda el reporte de {name} con los filtros que elijas.",
-    "openStore": "Abrir tienda",
-    "openAdmin": "Abrir admin",
+    "openStore": "Abrir tienda online",
+    "openAdmin": "Abrir admin de Pedix",
     "tabsLabel": "Secciones de la ficha",
     "periodLabel": "Período",
     "offline": {
@@ -54,10 +49,9 @@
     "tabs": {
       "resumen": "Resumen",
       "pedidos": "Pedidos",
-      "catalogo": "Catálogo",
-      "actividad": "Actividad",
-      "tienda": "Tienda"
-    }
+      "tienda": "Tienda online"
+    },
+    "stores": "Saca la mercadería de {stores}"
   },
   "overview": {
     "sales": "Ventas",
@@ -82,12 +76,11 @@
       "pendingMany": "pedidos por confirmar",
       "pendingOffline": "al cierre",
       "none": "Ningún pedido por confirmar",
-      "catalog": "producto desincronizado",
-      "catalogMany": "productos desincronizados",
-      "catalogOk": "Catálogo al día",
-      "critical": "{count} de precio o stock",
       "pendingLink": "Ver los por confirmar",
-      "unknown": "Sin datos de pedidos por confirmar"
+      "unknown": "Sin datos de pedidos por confirmar",
+      "short": "pedido sin stock suficiente",
+      "shortMany": "pedidos sin stock suficiente",
+      "shortOk": "Todos los pedidos tienen su stock"
     },
     "latest": {
       "title": "Últimos pedidos",
@@ -102,7 +95,7 @@
     "summary": "{orders} · {sales} en ventas",
     "pending": "{count} por confirmar",
     "label": "Pedidos de {name}",
-    "search": "Cliente, número o producto",
+    "search": "Cliente, número o artículo",
     "openInOrders": "Abrir en Pedidos, con filtros y búsqueda",
     "empty": "Sin pedidos en este período",
     "emptyDescription": "Probá con un período más largo.",
@@ -112,36 +105,6 @@
     "noMore": "No hay más pedidos.",
     "emptyOffline": "No hay pedidos leídos en este período",
     "sales": "en ventas"
-  },
-  "catalog": {
-    "summary": "{ok} de {total} productos coinciden con la master",
-    "lastRead": " · leído {when}",
-    "label": "Catálogo de {name}",
-    "product": "Producto",
-    "sku": "Código",
-    "price": "Precio en la master",
-    "status": "Estado",
-    "differs": "Qué difiere",
-    "openInPedix": "Abrir {name} en Pedix",
-    "inSync": "Al día",
-    "outOfSync": "Desincronizado",
-    "ignored": "Ignorado",
-    "solve": "Ver el detalle y resolver",
-    "notify": "Avisar al vendedor",
-    "notifyToast": "Aviso listo para {name}",
-    "notifyDescription": "Se abrió el mensaje con las diferencias para enviarlo por WhatsApp.",
-    "empty": "Este catálogo todavía no tiene productos.",
-    "allSyncTitle": "Todo coincide con la master",
-    "allSyncDescription": "No hay diferencias de precio, stock ni datos en este catálogo.",
-    "seeAlerts": "Ver las alertas",
-    "pedix": "Abrir en Pedix"
-  },
-  "activity": {
-    "title": "Actividad de {name}",
-    "description": "Quién avisó, ignoró o cambió algo, y cuándo.",
-    "system": "Sistema",
-    "emptyTitle": "Sin actividad todavía",
-    "emptyDescription": "Acá queda quién avisó, ignoró o cambió algo, y cuándo."
   },
   "store": {
     "title": "Tienda online",
@@ -160,5 +123,14 @@
     "description": "No se pudo leer desde {when}, así que no mostramos un cero.",
     "test": "Probar conexión"
   },
-  "rail": { "label": "Tiendas", "previous": "Tienda anterior", "next": "Tienda siguiente" }
+  "rail": {
+    "label": "Vendedores",
+    "previous": "Vendedor anterior",
+    "next": "Vendedor siguiente"
+  },
+  "empty": {
+    "title": "Todavía no hay vendedores",
+    "description": "Cargá quién vende y de qué tiendas saca la mercadería.",
+    "action": "Crear un vendedor"
+  }
 }

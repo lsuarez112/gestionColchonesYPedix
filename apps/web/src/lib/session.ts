@@ -1,45 +1,38 @@
-// Sesión de la maqueta: acepta cualquier contraseña y solo recuerda que se ingresó.
-// "Mantener la sesión" la guarda en localStorage; si no, dura lo que la pestaña (sessionStorage).
-// Con backend, esto pasa a ser la cookie de sesión del servidor y `hasSession` una consulta.
-const KEY = "gestor:sesion"
+// Sesión: la cookie la maneja el servidor; acá solo se recuerda quién es.
+import { ApiError, request, setCurrentUserId, type User } from "@/api"
 
-function stores(): Storage[] {
+let current: User | null = null
+
+function setUser(user: User) {
+  current = user
+  setCurrentUserId(user.id)
+  return user
+}
+
+/** Usuario con la sesión abierta o null. Pregunta al servidor una vez por carga de la página. */
+export async function loadSession(): Promise<User | null> {
+  if (current) return current
   try {
-    return [localStorage, sessionStorage]
-  } catch {
-    return []
+    return setUser(await request<User>("GET", "/auth/me"))
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
   }
 }
 
-export function hasSession(): boolean {
-  return stores().some(store => {
-    try {
-      return store.getItem(KEY) === "1"
-    } catch {
-      return false
-    }
-  })
+/** Solo dentro del shell, donde siempre hay sesión. */
+export const isAdmin = () => current?.role === "admin"
+
+export const signIn = async (email: string, password: string) => setUser(await request<User>("POST", "/auth/login", { email, password }))
+export const register = (data: { name: string; email: string; password: string }) => request<void>("POST", "/auth/register", data)
+
+/** Cierra la sesión y recarga: no queda ningún dato en memoria. */
+export async function signOut() {
+  await request<void>("POST", "/auth/logout")
+  window.location.assign("/ingresar?salio=1")
 }
 
-export function signIn(remember: boolean) {
-  try {
-    ;(remember ? localStorage : sessionStorage).setItem(KEY, "1")
-  } catch {
-    // Sin almacenamiento (modo privado estricto): la sesión no se guarda, pero se puede entrar igual.
-  }
-}
-
-export function signOut() {
-  for (const store of stores()) {
-    try {
-      store.removeItem(KEY)
-    } catch {
-      // nada que borrar
-    }
-  }
-}
-
-/** Ruta interna a la que volver después de ingresar; descarta cualquier cosa que no empiece con "/". */
+/** Ruta interna a la que volver después de ingresar; descarta cualquier cosa que pueda salir del sitio. */
 export function safeReturnPath(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/ingresar") ? value : "/hoy"
+  return value && /^\/(?![/\\])/.test(value) && !value.startsWith("/ingresar") ? value : "/hoy"
 }

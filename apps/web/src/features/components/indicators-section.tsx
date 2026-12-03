@@ -1,5 +1,5 @@
-import { useOrders } from "@/lib/order-edits"
 import { Section } from "@/components/domain/page-header"
+import { getOrders, useData } from "@/api"
 import { StatCard } from "@/components/domain/stat-card"
 import { AreaSparkline, LineSparkline } from "@/components/charts/sparkline"
 import { formatCurrency } from "@/lib/format"
@@ -8,7 +8,7 @@ import copy from "./copy.json"
 
 export function IndicatorsSection() {
   const i = copy.indicators
-  const orders = useOrders()
+  const orders = useData(getOrders)
   const now = getStats(orders, null, "d7")
   const before = getStats(orders, null, "d7", true)
   const salesSeries = dailySeries(orders, 7, l => summarize(l).sales)

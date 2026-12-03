@@ -3,6 +3,14 @@
 
 export type Connection = "ok" | "error"
 
+/** Lugar físico con su propio stock. */
+export interface Store {
+  id: string
+  name: string
+  address: string
+  active: boolean
+}
+
 export interface Seller {
   id: string
   name: string
@@ -16,9 +24,12 @@ export interface Seller {
   series: number
   storeUrl: string
   adminUrl: string
+  /** Tiendas de las que descuenta stock; la primera es la preferida. */
+  storeIds: string[]
 }
 
-export type OrderStatus = "pending" | "confirmed" | "delivered" | "cancelled"
+/** "dispatched" = la mercadería salió y está en camino. */
+export type OrderStatus = "pending" | "confirmed" | "dispatched" | "delivered" | "cancelled"
 export type DeliveryMethod = "delivery" | "pickup"
 export type PaymentMethod = "bank_transfer" | "mercado_pago" | "credit_card" | "cash_on_delivery"
 
@@ -30,8 +41,14 @@ export interface OrderItem {
 }
 
 export interface Order {
+  id: number
   number: string
   sellerId: string
+  /** Tienda de la que sale la mercadería. */
+  storeId: string
+  source: "manual" | "pedix"
+  /** Número del pedido en Pedix, si vino de ahí. */
+  externalRef: string | null
   createdAt: Date
   customerName: string
   customerPhone: string
@@ -44,10 +61,46 @@ export interface Order {
   /** Usuario que lo está siguiendo ("Lo tomo"). */
   claimedBy: string | null
   /** Observación interna del equipo (no la ve el cliente ni el vendedor). */
-  notes?: string | null
+  notes: string | null
   /** Día de entrega acordado (AAAA-MM-DD) y franja horaria; los carga el equipo. */
-  deliveryDate?: string | null
-  deliverySlot?: string | null
+  deliveryDate: string | null
+  deliverySlot: string | null
+  /** La mercadería ya salió de la tienda: el físico ya bajó. */
+  stockOut: boolean
+  remito: { number: string; issuedAt: Date } | null
+}
+
+export type DocumentType = "entry" | "exit" | "count" | "transfer"
+export type DocumentStatus = "pending" | "in_transit" | "done" | "cancelled"
+
+export interface StockDocument {
+  id: number
+  /** "TRA-0001" */
+  number: string
+  type: DocumentType
+  status: DocumentStatus
+  fromStoreId: string | null
+  toStoreId: string | null
+  /** Pedido que motivó el traslado. */
+  orderId: number | null
+  notes: string | null
+  createdBy: string
+  createdAt: Date
+  items: { sku: string; name: string; quantity: number }[]
+}
+
+export interface Movement {
+  id: number
+  createdAt: Date
+  userId: string | null
+  storeId: string
+  sku: string
+  /** Con signo: lo que entró (+) o salió (−). */
+  quantity: number
+  /** Físico que quedó después del movimiento. */
+  balance: number
+  documentId: number | null
+  orderId: number | null
 }
 
 export type FieldId =
@@ -77,10 +130,24 @@ export interface Alert {
   fields: AlertField[]
 }
 
+export interface StoreStock {
+  storeId: string
+  /** Unidades que hay en la tienda. */
+  onHand: number
+  /** Unidades comprometidas en pedidos sin salir y traslados pendientes. */
+  reserved: number
+}
+
 export interface Product {
   sku: string
   name: string
   price: number
+  /** Código de barras de fábrica. */
+  barcode: string | null
+  /** Mínimo por tienda antes de avisar. */
+  minStock: number
+  active: boolean
+  stock: StoreStock[]
 }
 
 /** 1 = precio y stock, 2 = nombre y categoría, 3 = imagen y descripción. */
@@ -99,14 +166,17 @@ export interface Catalog {
   groups: Record<FieldGroup, string>
 }
 
-export type Role = "admin" | "operations" | "readonly"
+export type Role = "admin" | "operations"
+export type UserStatus = "pending" | "active" | "disabled"
 
 export interface User {
   id: string
   name: string
   email: string
   role: Role
-  lastSeenMinutes: number
+  status: UserStatus
+  lastSeenAt: Date | null
+  createdAt: Date
 }
 
 export interface Settings {

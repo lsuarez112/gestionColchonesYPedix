@@ -1,10 +1,13 @@
-import type { Order, Seller, Settings } from "@/api/types"
+import { TriangleAlert } from "lucide-react"
+import type { Order, Product, Seller, Settings } from "@/api/types"
 import { SellerName } from "@/components/domain/seller-avatar"
 import { OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
 import { DataTableColumnHeader } from "@/components/data-table/column-header"
 import type { DataTableColumn } from "@/components/data-table/data-table"
+import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatCurrency, formatShortDate } from "@/lib/format"
+import { shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { OrderNote } from "./order-note"
 import { waitSortValue } from "./order-utils"
@@ -12,17 +15,23 @@ import { waitSortValue } from "./order-utils"
 export interface OrderColumnsOptions {
   sellers: Seller[]
   settings: Settings
+  products: Product[]
   /** Abre el detalle del pedido (botón de la primera columna). */
   onOpen: (order: Order) => void
   /** La ficha de un vendedor oculta esta columna. */
   showSeller?: boolean
 }
 
+/** El stock de su tienda no alcanza para cumplirlo. */
+export function ShortageBadge({ order, products }: { order: Order; products: Product[] }) {
+  return shortages(order, products).length > 0 && <Badge variant="warning"><TriangleAlert />{copy.shortageBadge}</Badge>
+}
+
 /** Lista de productos para el tooltip: "2 × Colchón…". */
 export const productLines = (order: Order) => order.items.map(i => `${i.quantity} × ${i.name}`)
 
 /** Columnas de la tabla de pedidos; las reutiliza la ficha del vendedor. */
-export function createOrderColumns({ sellers, settings, onOpen, showSeller = true }: OrderColumnsOptions): DataTableColumn<Order>[] {
+export function createOrderColumns({ sellers, settings, products, onOpen, showSeller = true }: OrderColumnsOptions): DataTableColumn<Order>[] {
   const bySeller = new Map(sellers.map(s => [s.id, s]))
   const c = copy.columns
 
@@ -89,13 +98,13 @@ export function createOrderColumns({ sellers, settings, onOpen, showSeller = tru
       id: "products",
       accessorFn: o => o.items.map(i => i.name).join(" "),
       enableSorting: false,
-      meta: { title: c.products, className: "max-w-44" },
+      meta: { title: c.products, className: "max-w-36" },
       header: c.products,
       cell: ({ row }) => {
         const { items } = row.original
         return (
           <Tooltip>
-            <TooltipTrigger render={<span className="flex max-w-44 min-w-0 items-baseline gap-1 text-left" />}>
+            <TooltipTrigger render={<span className="flex max-w-36 min-w-0 items-baseline gap-1 text-left" />}>
               <span className="truncate">{items[0]?.name}</span>
               {items.length > 1 && <span className="shrink-0 text-muted-foreground">+{items.length - 1}</span>}
             </TooltipTrigger>
@@ -113,9 +122,10 @@ export function createOrderColumns({ sellers, settings, onOpen, showSeller = tru
       meta: { title: c.status, className: "whitespace-nowrap" },
       header: c.status,
       cell: ({ row }) => (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="flex w-28 flex-wrap items-center gap-1">
           <OrderStatusBadge status={row.original.status} />
           {row.original.status === "pending" && <WaitChip order={row.original} settings={settings} />}
+          <ShortageBadge order={row.original} products={products} />
         </span>
       ),
     },

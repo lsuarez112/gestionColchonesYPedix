@@ -5,11 +5,8 @@ import { DataTable, type DataTableColumn } from "@/components/data-table/data-ta
 import { SellerName } from "@/components/domain/seller-avatar"
 import { MissingValue, WaitChip } from "@/components/domain/status-badges"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { formatLastRead, timeAgo } from "@/lib/format"
 import { getStats, pendingOrders, type Period } from "@/lib/metrics"
-import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { fill } from "./sellers-data"
 
 interface DayRow {
   seller: Seller
@@ -28,10 +25,7 @@ function buildRows(sellers: Seller[], orders: Order[]): DayRow[] {
   })
 }
 
-const lastRead = (seller: Seller) =>
-  seller.connection === "ok" ? timeAgo(seller.minutesSinceRead) : fill(copy.card.noData, { when: formatLastRead(seller.minutesSinceRead) })
-
-/** "El día por tienda": pedidos de hoy, por confirmar, espera más larga y última lectura. */
+/** "El día por vendedor": pedidos de hoy, por confirmar y espera más larga. */
 export function DayTable({ sellers, orders, settings, period }: { sellers: Seller[]; orders: Order[]; settings: Settings; period: Period }) {
   const t = copy.day
   const isMobile = useIsMobile()
@@ -80,15 +74,6 @@ export function DayTable({ sellers, orders, settings, period }: { sellers: Selle
       header: t.longestWait,
       cell: ({ row }) => wait(row.original),
     },
-    {
-      id: "lastRead",
-      accessorFn: r => r.seller.minutesSinceRead,
-      meta: { title: t.lastRead, className: "whitespace-nowrap" },
-      header: t.lastRead,
-      cell: ({ row }) => (
-        <span className={cn(row.original.seller.connection === "ok" ? "text-muted-foreground" : "font-medium text-delete-ink")}>{lastRead(row.original.seller)}</span>
-      ),
-    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [settings, period])
 
@@ -106,7 +91,6 @@ export function DayTable({ sellers, orders, settings, period }: { sellers: Selle
                 <Item label={t.orders}>{value(row.orders, row.seller)}</Item>
                 <Item label={t.pending}>{value(row.pending, row.seller)}</Item>
                 <Item label={t.longestWait}>{wait(row)}</Item>
-                <Item label={t.lastRead}>{lastRead(row.seller)}</Item>
               </span>
             </Link>
           </li>
@@ -114,7 +98,7 @@ export function DayTable({ sellers, orders, settings, period }: { sellers: Selle
       </ul>
     )
 
-  return <DataTable label={t.title} columns={columns} data={rows} compact empty={t.none} onRowClick={r => navigate(href(r.seller))} />
+  return <DataTable label={t.title} columns={columns} data={rows} compact onRowClick={r => navigate(href(r.seller))} />
 }
 
 function Item({ label, children }: { label: string; children: React.ReactNode }) {

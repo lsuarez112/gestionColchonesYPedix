@@ -51,7 +51,8 @@
       "pedido",
       "pedidos"
     ],
-    "total": "Total"
+    "total": "Total",
+    "descriptionTotal": "Últimos {days} días, todos los vendedores."
   },
   "table": {
     "title": "Indicadores por vendedor",
@@ -276,6 +277,11 @@
     }
   },
   "empty": {
+    "noOrders": {
+      "title": "Todavía no hay pedidos",
+      "description": "Los reportes se arman solos con los pedidos que vayas cargando.",
+      "action": "Cargar un pedido"
+    },
     "noSales": {
       "title": "Sin ventas en este período",
       "description": "Probá con un período más largo.",

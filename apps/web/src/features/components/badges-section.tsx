@@ -1,6 +1,5 @@
-import { useOrders } from "@/lib/order-edits"
 import { type ReactNode } from "react"
-import { getAccount, getSellers, useData } from "@/api"
+import { getAccount, getOrders, getSellers, useData } from "@/api"
 import type { OrderStatus } from "@/api/types"
 import { Section } from "@/components/domain/page-header"
 import { SellerAvatar, SellerName } from "@/components/domain/seller-avatar"
@@ -28,7 +27,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 export function BadgesSection() {
   const b = copy.badges
   const sellers = useData(getSellers)
-  const orders = useOrders()
+  const orders = useData(getOrders)
   const { settings } = useData(getAccount)
   const pending = pendingOrders(orders)
   const oldest = pending[0]

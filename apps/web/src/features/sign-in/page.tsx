@@ -1,42 +1,65 @@
-import { useState, type FormEvent } from "react"
+import { type FormEvent, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
-import { AnimatePresence, m } from "motion/react"
-import { Eye, EyeOff } from "lucide-react"
+import { CircleAlert, UserCheck } from "lucide-react"
 import { ContentCard } from "@/components/domain/content-card"
+import { EmptyState } from "@/components/domain/empty-state"
+import { TextField } from "@/components/domain/text-field"
 import { BackgroundLines } from "@/components/layout/background-lines"
 import { NAV } from "@/components/layout/navigation"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { iconSwap } from "@/lib/motion"
-import { safeReturnPath, signIn } from "@/lib/session"
+import { FieldGroup } from "@/components/ui/field"
+import { register, safeReturnPath, signIn } from "@/lib/session"
 import copy from "./copy.json"
 
-/**
- * Ingreso, fuera del shell. Maqueta: acepta cualquier contraseña; el navegador frena los campos
- * vacíos y el correo mal escrito (required, type=email). Vuelve a donde se iba (?volver=).
- */
+type Mode = "signIn" | "register"
+
+/** Ingreso y registro, fuera del shell. Al ingresar vuelve a donde se iba (?volver=). */
 export default function Page() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [showPassword, setShowPassword] = useState(false)
-  const [remember, setRemember] = useState(true)
-  const [status, setStatus] = useState(() =>
-    params.has("salio") ? copy.signedOut : params.has("volver") ? copy.returnTo : "",
-  )
+  const [mode, setMode] = useState<Mode>("signIn")
+  const [email, setEmail] = useState("")
+  const [registered, setRegistered] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState(() => (params.has("salio") ? copy.signedOut : params.has("volver") ? copy.returnTo : ""))
+  const [error, setError] = useState("")
+  const t = copy[mode]
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setNotice("")
+    setError("")
+    setRegistered(false)
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    signIn(remember)
-    navigate(safeReturnPath(params.get("volver")), { replace: true })
+    const data = new FormData(event.currentTarget)
+    const password = String(data.get("password"))
+    setSaving(true)
+    setNotice("")
+    setError("")
+    try {
+      if (mode === "signIn") {
+        await signIn(email, password)
+        await navigate(safeReturnPath(params.get("volver")), { replace: true })
+      } else {
+        await register({ name: String(data.get("name")), email, password })
+        setRegistered(true)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <>
       <BackgroundLines />
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
-        <h1 className="sr-only">{`${copy.title} · ${NAV.appName}`}</h1>
+      {/* En el teléfono arranca arriba: el teclado no tapa el botón. */}
+      <main className="flex min-h-dvh flex-col items-center gap-6 px-4 py-8 md:justify-center">
+        <h1 className="sr-only">{`${t.title} · ${NAV.appName}`}</h1>
         <div className="flex items-center gap-2.5">
           <b className="grid size-9 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">{NAV.brand.initials}</b>
           <span className="leading-tight">
@@ -45,72 +68,87 @@ export default function Page() {
           </span>
         </div>
 
-        <ContentCard title={copy.title} description={copy.description} footerNote={copy.demoNote} bodyClassName="max-h-none" className="w-full max-w-sm">
-          <form onSubmit={submit} className="pt-2">
-            <FieldGroup className="gap-4">
-              <Field>
-                <FieldLabel htmlFor="email">{copy.email}</FieldLabel>
-                <Input
+        {registered ? (
+          <ContentCard title={t.title} bodyClassName="max-h-none" className="w-full max-w-sm">
+            <div role="alert">
+              <EmptyState
+                size="sm"
+                icon={UserCheck}
+                title={copy.registered.title}
+                description={copy.registered.description.replace("{email}", () => email)}
+              />
+            </div>
+            <Button variant="primary" className="h-11 w-full" onClick={() => switchMode("signIn")}>{copy.registered.back}</Button>
+          </ContentCard>
+        ) : (
+          <ContentCard title={t.title} description={t.description} bodyClassName="max-h-none" className="w-full max-w-sm">
+            {/* Un formulario por modo: así el gestor de contraseñas distingue ingresar de crear. */}
+            <form key={mode} onSubmit={submit} className="pt-2">
+              <FieldGroup className="gap-4">
+                {mode === "register" && (
+                  <TextField id="name" name="name" label={copy.register.name} autoComplete="name" autoCapitalize="words" enterKeyHint="next" maxLength={120} required />
+                )}
+                <TextField
                   id="email"
                   name="email"
                   type="email"
+                  label={copy.email}
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
                   autoComplete="username"
                   spellCheck={false}
                   enterKeyHint="next"
                   required
-                  defaultValue={copy.demoEmail}
-                  className="h-10"
                 />
-              </Field>
-
-              <Field>
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor="password">{copy.password}</FieldLabel>
-                  <Button type="button" variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => setStatus(copy.forgotMessage)}>
-                    {copy.forgot}
-                  </Button>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="password"
+                {mode === "signIn" ? (
+                  <TextField
+                    id="current-password"
                     name="password"
-                    type={showPassword ? "text" : "password"}
+                    type="password"
+                    label={copy.password}
                     autoComplete="current-password"
-                    enterKeyHint="done"
+                    enterKeyHint="go"
                     required
-                    autoFocus
-                    className="h-10 pr-10"
+                    labelAction={
+                      <Button type="button" variant="link" className="-my-3 h-11 px-0 text-[0.8125rem]" onClick={() => setNotice(copy.signIn.forgotMessage)}>
+                        {copy.signIn.forgot}
+                      </Button>
+                    }
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute top-1/2 right-1 -translate-y-1/2"
-                    aria-label={showPassword ? copy.hidePassword : copy.showPassword}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword(v => !v)}
-                  >
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <m.span key={showPassword ? "hide" : "show"} className="grid place-items-center" {...iconSwap}>
-                        {showPassword ? <EyeOff /> : <Eye />}
-                      </m.span>
-                    </AnimatePresence>
+                ) : (
+                  <TextField
+                    id="new-password"
+                    name="password"
+                    type="password"
+                    label={copy.password}
+                    hint={copy.register.passwordHint}
+                    autoComplete="new-password"
+                    enterKeyHint="go"
+                    minLength={10}
+                    maxLength={200}
+                    required
+                  />
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <div role="status" className="text-sm text-pretty *:mb-3">
+                    {error && (
+                      <p className="flex gap-2 rounded-lg bg-delete-soft p-3 text-delete-ink">
+                        <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                        {error}
+                      </p>
+                    )}
+                    {notice && <p className="text-muted-foreground">{notice}</p>}
+                  </div>
+                  <Button type="submit" variant="primary" className="h-11 w-full" disabled={saving}>{saving ? t.submitting : t.submit}</Button>
+                  <Button type="button" variant="link" className="h-11 w-full" disabled={saving} onClick={() => switchMode(mode === "signIn" ? "register" : "signIn")}>
+                    {t.switch}
                   </Button>
                 </div>
-              </Field>
-
-              <Field orientation="horizontal">
-                <Checkbox id="remember" checked={remember} onCheckedChange={v => setRemember(v === true)} />
-                <FieldLabel htmlFor="remember" className="font-normal">{copy.remember}</FieldLabel>
-              </Field>
-
-              <Button type="submit" variant="primary" className="h-10 w-full">{copy.submit}</Button>
-
-              {/* Mensajes (salida, "la olvidaste"): los lee el lector de pantalla sin mover el foco */}
-              <p role="status" className="min-h-5 text-center text-[0.8125rem] text-muted-foreground text-pretty">{status}</p>
-            </FieldGroup>
-          </form>
-        </ContentCard>
+              </FieldGroup>
+            </form>
+          </ContentCard>
+        )}
       </main>
     </>
   )

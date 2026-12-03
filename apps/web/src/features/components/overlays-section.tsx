@@ -1,7 +1,6 @@
-import { useOrders } from "@/lib/order-edits"
 import { useState } from "react"
 import { toast } from "@/lib/toast"
-import { getAccount, getSellers, useData } from "@/api"
+import { getAccount, getOrders, getSellers, useData } from "@/api"
 import { OrderStatusBadge } from "@/components/domain/status-badges"
 import { Section } from "@/components/domain/page-header"
 import { Button } from "@/components/ui/button"
@@ -16,7 +15,7 @@ import copy from "./copy.json"
 export function OverlaysSection() {
   const o = copy.overlays
   const sellers = useData(getSellers)
-  const orders = useOrders()
+  const orders = useData(getOrders)
   const { settings } = useData(getAccount)
   const seller = sellers[1] ?? sellers[0]
   const order = orders.find(x => x.status === "pending") ?? orders[0]

@@ -6,7 +6,13 @@ import { router } from "@/app/router"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Notifications } from "@/components/layout/notifications"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { toast } from "@/lib/toast"
+import { registerSW } from "virtual:pwa-register"
 import "./index.css"
+
+const updateApp = registerSW({
+  onNeedRefresh: () => toast("Hay una versión nueva", { duration: 864e5, action: { label: "Actualizar", onClick: () => void updateApp(true) } }),
+})
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

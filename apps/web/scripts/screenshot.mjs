@@ -19,14 +19,22 @@ try {
     { name: "prefers-color-scheme", value: dark ? "dark" : "light" },
     { name: "prefers-reduced-motion", value: "reduce" },
   ])
-  if (!signedOut) await page.evaluateOnNewDocument(() => { try { localStorage.setItem("gestor:sesion", "1") } catch {} })
+  const origin = process.env.WEB_URL ?? "http://localhost:5173"
+  if (!signedOut) {
+    await page.goto(`${origin}/ingresar`)
+    const status = await page.evaluate(
+      (email, password) => fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) }).then(r => r.status),
+      process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD,
+    )
+    if (status !== 200) throw new Error(`No se pudo ingresar (${status}): definir ADMIN_EMAIL y ADMIN_PASSWORD`)
+  }
   const errors = []
   page.on("pageerror", e => errors.push(e.message))
   page.on("console", m => m.type() === "error" && errors.push(m.text()))
   // En Git Bash "/hoy" llega convertido en ruta de Windows: se acepta también "hoy".
   const path = "/" + route.replace(/^.*?(?=[^/\\:]*$)/, m => (m.includes(":") ? "" : m)).replace(/^\/+/, "")
   // WEB_URL para usar otro servidor (ej. uno propio en otro puerto).
-  await page.goto(`${process.env.WEB_URL ?? "http://localhost:5173"}${path}`, { waitUntil: "networkidle0" })
+  await page.goto(`${origin}${path}`, { waitUntil: "networkidle0" })
   await new Promise(r => setTimeout(r, 1200))
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   await page.screenshot({ path: out, fullPage: full })

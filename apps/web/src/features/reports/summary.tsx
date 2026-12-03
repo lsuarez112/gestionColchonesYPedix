@@ -192,34 +192,40 @@ function HeatmapCard({ data, period }: { data: ReportData; period: Period }) {
 function PerDayCard({ orders, sellers, period, data, className }: { orders: Order[]; sellers: Seller[]; period: Period; data: ReportData; className?: string }) {
   const t = copy.perDay
   const days = period === "today" ? 7 : PERIOD_DAYS[period][1]
+  // Hay 5 colores de vendedor: con más, los apilados no se distinguen y se dibuja el total.
+  const parts = useMemo(
+    () => (sellers.length > 5
+      ? [{ id: "total", label: t.total, color: "var(--chart-total)", count: (ago: number) => data.total(ago).orders }]
+      : sellers.map(s => ({ id: s.id, label: s.name, color: sellerColor(s), count: (ago: number) => data.cell(ago, s.id).orders }))),
+    [sellers, data, t.total],
+  )
   const series = useMemo(() => Array.from({ length: days }, (_, k) => {
     const ago = days - 1 - k
     const date = addDays(data.today, -ago)
     const label = days > 10 ? `${date.getDate()}/${date.getMonth() + 1}` : `${weekdayShort(date)} ${date.getDate()}`
-    return { label, ...Object.fromEntries(sellers.map(s => [s.id, data.cell(ago, s.id).orders])) }
-  }), [days, data, sellers])
+    return { label, ...Object.fromEntries(parts.map(p => [p.id, p.count(ago)])) }
+  }), [days, data, parts])
   const hasOrders = useMemo(() => orders.some(o => data.ago(o.createdAt) < days), [orders, data, days])
-  const dotted = sellers.map(s => ({ label: s.name, color: sellerColor(s) }))
   return (
     <ContentCard
       title={t.title}
-      description={fill(t.description, { days })}
+      description={fill(parts.length > 1 ? t.description : t.descriptionTotal, { days })}
       to={`/pedidos?periodo=${period === "today" ? "d7" : period}`}
       linkLabel={t.link}
       className={className}
       bodyClassName="max-h-none"
-      legend={sellers.length > 1 ? <ChartLegend items={dotted} /> : undefined}
+      legend={parts.length > 1 && <ChartLegend items={parts} />}
     >
       {hasOrders ? (
         <BarChart data={series} xDataKey="label" stacked stackGap={1} aspectRatio="2.6 / 1" margin={{ top: 12, right: 4, bottom: 32, left: 4 }} barGap={days > 10 ? 0.25 : 0.35}>
           <Grid horizontal />
-          {sellers.map(s => <Bar key={s.id} dataKey={s.id} fill={sellerColor(s)} lineCap={2} minBarHeight={0} />)}
+          {parts.map(p => <Bar key={p.id} dataKey={p.id} fill={p.color} lineCap={2} minBarHeight={0} />)}
           <BarXAxis maxLabels={{ base: 6, sm: 10, lg: 15 }} />
           <ChartTooltip
             showDatePill={false}
             rows={p => {
-              const rows = sellers.map(s => ({ color: sellerColor(s), label: s.name, value: Number(p[s.id] ?? 0) }))
-              return [...rows, { color: "transparent", label: t.total, value: rows.reduce((n, r) => n + r.value, 0) }]
+              const rows = parts.map(s => ({ color: s.color, label: s.label, value: Number(p[s.id] ?? 0) }))
+              return rows.length === 1 ? rows : [...rows, { color: "transparent", label: t.total, value: rows.reduce((n, r) => n + r.value, 0) }]
             }}
           />
         </BarChart>

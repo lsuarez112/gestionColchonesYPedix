@@ -1,17 +1,19 @@
 import type { ReactNode } from "react"
 import { StickyNote } from "lucide-react"
-import type { Order, Seller, Settings } from "@/api/types"
+import type { Order, Product, Seller, Settings } from "@/api/types"
 import { SellerName } from "@/components/domain/seller-avatar"
 import { OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatShortDate } from "@/lib/format"
+import { ShortageBadge } from "./columns"
 import copy from "./copy.json"
 
 /** Pedidos como tarjetas tocables (teléfono), con "Cargar más" en lugar de páginas. */
-export function OrderCards({ orders, sellers, settings, pageSize = 10, shown, onShowMore, onOpen, empty }: {
+export function OrderCards({ orders, sellers, settings, products, pageSize = 10, shown, onShowMore, onOpen, empty }: {
   orders: Order[]
   sellers: Seller[]
   settings: Settings
+  products: Product[]
   pageSize?: number
   shown: number
   onShowMore: () => void
@@ -51,6 +53,7 @@ export function OrderCards({ orders, sellers, settings, pageSize = 10, shown, on
                 <span className="flex flex-wrap items-center gap-1.5">
                   <OrderStatusBadge status={order.status} />
                   {order.status === "pending" && <WaitChip order={order} settings={settings} />}
+                  <ShortageBadge order={order} products={products} />
                 </span>
                 <span className="flex items-center justify-between gap-3 text-[0.8125rem] text-muted-foreground">
                   {seller && <SellerName seller={seller} className="shrink-0 text-foreground" />}
@@ -72,7 +75,7 @@ export function OrderCards({ orders, sellers, settings, pageSize = 10, shown, on
         })}
       </ul>
       {remaining > 0 ? (
-        <Button variant="outline" size="lg" onClick={onShowMore}>
+        <Button variant="outline" size="lg" className="max-md:h-11" onClick={onShowMore}>
           {copy.mobile.loadMore} {Math.min(remaining, pageSize)}
           <span className="text-muted-foreground">· {copy.mobile.remaining} {remaining}</span>
         </Button>

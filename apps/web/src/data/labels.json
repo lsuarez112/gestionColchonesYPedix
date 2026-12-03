@@ -2,7 +2,20 @@
   "orderStatus": {
     "pending": "Por confirmar",
     "confirmed": "Confirmado",
+    "dispatched": "En camino",
     "delivered": "Entregado",
+    "cancelled": "Cancelado"
+  },
+  "documentType": {
+    "entry": "Ingreso",
+    "exit": "Salida",
+    "count": "Conteo",
+    "transfer": "Traslado"
+  },
+  "documentStatus": {
+    "pending": "Por salir",
+    "in_transit": "En camino",
+    "done": "Completo",
     "cancelled": "Cancelado"
   },
   "deliveryMethod": {

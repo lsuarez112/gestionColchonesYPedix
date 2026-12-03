@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { ArrowRight, ReceiptText } from "lucide-react"
+import { getProducts, useData } from "@/api"
 import type { Order, Seller, Settings } from "@/api/types"
 import { DataTable } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
@@ -20,6 +21,7 @@ const PAGE = 10
 export function OrdersTab({ seller, orders, sellers, settings, period }: { seller: Seller; orders: Order[]; sellers: Seller[]; settings: Settings; period: Period }) {
   const t = copy.orders
   const navigate = useNavigate()
+  const products = useData(getProducts)
   const isMobile = useIsMobile()
   const [shown, setShown] = useState(PAGE)
   const [from, to] = PERIOD_DAYS[period]
@@ -32,10 +34,10 @@ export function OrdersTab({ seller, orders, sellers, settings, period }: { selle
   )
   const open = (order: Order) => navigate(orderLink(order.number, period, seller.id))
   const columns = useMemo(
-    () => createOrderColumns({ sellers, settings, onOpen: open, showSeller: false }),
+    () => createOrderColumns({ sellers, settings, products, onOpen: open, showSeller: false }),
     // `open` solo depende de navigate, del período y del vendedor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sellers, settings, period, seller.id],
+    [sellers, settings, products, period, seller.id],
   )
 
   const pending = inPeriod.filter(o => o.status === "pending").length
@@ -63,7 +65,7 @@ export function OrdersTab({ seller, orders, sellers, settings, period }: { selle
     <div className="flex flex-col gap-3">
       {inPeriod.length > 0 && <p className="text-[0.8125rem] text-muted-foreground">{line}</p>}
       {isMobile ? (
-        <OrderCards orders={inPeriod} sellers={sellers} settings={settings} pageSize={PAGE} shown={shown} onShowMore={() => setShown(n => n + PAGE)} onOpen={open} empty={empty} />
+        <OrderCards orders={inPeriod} sellers={sellers} settings={settings} products={products} pageSize={PAGE} shown={shown} onShowMore={() => setShown(n => n + PAGE)} onOpen={open} empty={empty} />
       ) : (
         <DataTable
           label={fill(t.label, { name: seller.name })}

@@ -1,17 +1,26 @@
-import { useOrders } from "@/lib/order-edits"
-import { getAccount, getAlerts, getSellers, useData } from "@/api"
+import { getAccount, getAlerts, getDocuments, getOrders, getProducts, getSellers, useData } from "@/api"
 import { offlineSellers, openAlerts } from "@/lib/metrics"
+import { isAdmin } from "@/lib/session"
+import { shortages } from "@/lib/stock"
 
 /** Contadores de la navegación y frescura de los datos, siempre a la vista. */
 export function useNavCounts() {
   const alerts = useData(getAlerts)
-  const orders = useOrders()
+  const orders = useData(getOrders)
+  const products = useData(getProducts)
+  const documents = useData(getDocuments)
   const sellers = useData(getSellers)
-  const { settings } = useData(getAccount)
+  const { settings, users } = useData(getAccount)
   const online = sellers.filter(s => s.connection === "ok")
   return {
     counts: {
       alerts: openAlerts(alerts, settings).length,
+      /** Pedidos que no se pueden cumplir con lo que hay en su tienda. */
+      shortages: orders.filter(o => shortages(o, products).length).length,
+      /** Traslados por salir o en camino. */
+      transfers: documents.filter(d => d.status === "pending" || d.status === "in_transit").length,
+      /** Registros que esperan el alta de un administrador. */
+      users: isAdmin() ? users.filter(u => u.status === "pending").length : 0,
       orders: orders.filter(o => o.status === "pending").length,
     } as Record<string, number>,
     minutesSinceRead: online.length ? Math.min(...online.map(s => s.minutesSinceRead)) : 0,

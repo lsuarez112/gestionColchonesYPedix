@@ -1,8 +1,8 @@
-import { useOrders } from "@/lib/order-edits"
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
-import { Download } from "lucide-react"
-import { getAccount, getSellers, useData } from "@/api"
+import { ChartColumn, Download } from "lucide-react"
+import { getAccount, getOrders, getSellers, useData } from "@/api"
+import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
 import { Button } from "@/components/ui/button"
 import { SmoothTab } from "@/components/kokonutui/smooth-tab"
@@ -26,7 +26,7 @@ const EXPORT_OF_PERIOD: Record<Period, ExportPeriod> = { today: "today", d7: "d7
  * URL (?vista, ?periodo, ?medida, ?cal, ?fecha) para poder compartir la pantalla tal cual se ve.
  */
 export default function Page() {
-  const orders = useOrders()
+  const orders = useData(getOrders)
   const sellers = useData(getSellers)
   const { settings } = useData(getAccount)
   const [params, setParams] = useSearchParams()
@@ -76,6 +76,16 @@ export default function Page() {
       {PERIODS.map(p => <ToggleGroupItem key={p} value={p}>{labels.period[p]}</ToggleGroupItem>)}
     </ToggleGroup>
   )
+
+  if (!orders.length)
+    return (
+      <>
+        <PageHeader title={copy.title} description={copy.description} />
+        <div className="rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
+          <EmptyState icon={ChartColumn} title={copy.empty.noOrders.title} description={copy.empty.noOrders.description} action={{ label: copy.empty.noOrders.action, to: "/pedidos?nuevo=1" }} />
+        </div>
+      </>
+    )
 
   return (
     <>

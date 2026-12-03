@@ -1,7 +1,6 @@
-import { useOrders } from "@/lib/order-edits"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
-import { Clock, Download, ExternalLink, MessageCircle, TriangleAlert, UserX } from "lucide-react"
-import { getAccount, getAlerts, getCatalog, getSellers, useData } from "@/api"
+import { Clock, Download, ExternalLink, MessageCircle, Store, TriangleAlert, UserX } from "lucide-react"
+import { getAccount, getOrders, getSellers, getStores, useData } from "@/api"
 import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
 import { SellerAvatar } from "@/components/domain/seller-avatar"
@@ -12,29 +11,25 @@ import { SmoothTab } from "@/components/kokonutui/smooth-tab"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import { navItemForPath } from "@/components/layout/navigation"
-import { formatLastRead, timeAgo, whatsappUrl } from "@/lib/format"
+import { formatLastRead, whatsappUrl } from "@/lib/format"
 import { pendingOrders, type Period } from "@/lib/metrics"
 import { toast } from "@/lib/toast"
-import { cn } from "@/lib/utils"
-import { ActivityTab } from "./activity-tab"
-import { CatalogTab } from "./catalog-tab"
 import copy from "./copy.json"
 import { OrdersTab } from "./orders-tab"
 import { OverviewTab } from "./overview-tab"
-import { fill, PERIODS, sellerAlerts, usePeriod } from "./sellers-data"
+import { fill, PERIODS, storeNames, usePeriod } from "./sellers-data"
 import { StoreTab } from "./store-tab"
 
-const TABS = ["resumen", "pedidos", "catalogo", "actividad", "tienda"] as const
+const TABS = ["resumen", "pedidos", "tienda"] as const
 type Tab = (typeof TABS)[number]
 
 /** Ficha de un vendedor: cabecera con contacto y accesos, y el tab en la URL (/vendedores/:id/:tab). */
 export default function Page() {
   const { sellerId, tab: tabParam } = useParams()
   const sellers = useData(getSellers)
-  const orders = useOrders()
-  const alerts = useData(getAlerts)
-  const catalog = useData(getCatalog)
-  const account = useData(getAccount)
+  const orders = useData(getOrders)
+  const stores = useData(getStores)
+  const { settings } = useData(getAccount)
   const [period, setPeriod] = usePeriod()
   const navigate = useNavigate()
   const { search } = useLocation()
@@ -57,14 +52,11 @@ export default function Page() {
     )
 
   const t = copy.detail
-  const settings = account.settings
-  const tab: Tab = TABS.find(x => x === tabParam) ?? "resumen"
+  const tab: Tab = TABS.find(x => x === tabParam && (x !== "tienda" || seller.storeUrl)) ?? "resumen"
   const ok = seller.connection === "ok"
   const when = formatLastRead(seller.minutesSinceRead)
   const contact = seller.contactName.split(" ")[0]
-  const ownAlerts = sellerAlerts(alerts, settings, seller.id)
   const pending = pendingOrders(orders).filter(o => o.sellerId === seller.id).length
-  const showPeriod = tab === "resumen" || tab === "pedidos"
 
   const goTo = (next: Tab) => navigate({ pathname: `/vendedores/${seller.id}${next === "resumen" ? "" : `/${next}`}`, search })
 
@@ -79,8 +71,12 @@ export default function Page() {
         }
         description={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{seller.zone}</span>
-            {seller.contactName && (
+            {seller.zone && <span>{seller.zone}</span>}
+            <span className="inline-flex items-center gap-1">
+              <Store className="size-3.5 shrink-0" aria-hidden="true" />
+              {fill(t.stores, { stores: storeNames(seller, stores) })}
+            </span>
+            {seller.contactName && seller.phone && (
               <a
                 href={whatsappUrl(seller.phone, "")}
                 target="_blank"
@@ -92,29 +88,32 @@ export default function Page() {
                 {seller.contactName}
               </a>
             )}
-            <span className={cn("inline-flex items-center gap-1", !ok && "font-medium text-delete-ink")}>
-              <Clock className="size-3.5" aria-hidden="true" />
-              {ok ? fill(t.lastRead, { when: timeAgo(seller.minutesSinceRead) }) : fill(t.noData, { when })}
-            </span>
+            {!ok && (
+              <span className="inline-flex items-center gap-1 font-medium text-delete-ink">
+                <Clock className="size-3.5" aria-hidden="true" />
+                {fill(t.noData, { when })}
+              </span>
+            )}
           </span>
         }
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={() => toast(t.exportToast, { description: fill(t.exportToastDescription, { name: seller.name }) })}
-            >
+            <Button variant="outline" nativeButton={false} render={<Link to="/reportes?exportar=1" />}>
               <Download />
               {t.export}
             </Button>
-            <Button variant="outline" nativeButton={false} render={<a href={seller.storeUrl} target="_blank" rel="noopener noreferrer" />}>
-              {t.openStore}
-              <ExternalLink data-icon="inline-end" />
-            </Button>
-            <Button variant="primary" nativeButton={false} render={<a href={seller.adminUrl} target="_blank" rel="noopener noreferrer" />}>
-              {t.openAdmin}
-              <ExternalLink data-icon="inline-end" />
-            </Button>
+            {seller.storeUrl && (
+              <Button variant="outline" nativeButton={false} render={<a href={seller.storeUrl} target="_blank" rel="noopener noreferrer" />}>
+                {t.openStore}
+                <ExternalLink data-icon="inline-end" />
+              </Button>
+            )}
+            {seller.adminUrl && (
+              <Button variant="outline" nativeButton={false} render={<a href={seller.adminUrl} target="_blank" rel="noopener noreferrer" />}>
+                {t.openAdmin}
+                <ExternalLink data-icon="inline-end" />
+              </Button>
+            )}
           </>
         }
       />
@@ -151,7 +150,7 @@ export default function Page() {
         value={tab}
         onChange={v => goTo(v as Tab)}
         aside={
-          showPeriod && (
+          tab !== "tienda" && (
             <ToggleGroup variant="outline" spacing={0} value={[period]} onValueChange={v => { if (v[0]) setPeriod(v[0] as Period) }} aria-label={t.periodLabel}>
               {PERIODS.map(p => <ToggleGroupItem key={p} value={p}>{labels.period[p]}</ToggleGroupItem>)}
             </ToggleGroup>
@@ -161,7 +160,7 @@ export default function Page() {
           {
             id: "resumen",
             title: t.tabs.resumen,
-            content: <OverviewTab seller={seller} orders={orders} alerts={alerts} settings={settings} catalog={catalog} period={period} />,
+            content: <OverviewTab seller={seller} orders={orders} settings={settings} period={period} />,
           },
           {
             id: "pedidos",
@@ -169,14 +168,7 @@ export default function Page() {
             badge: pending > 0 && <Badge variant="neutral" className="tabular-nums">{pending}</Badge>,
             content: <OrdersTab seller={seller} orders={orders} sellers={sellers} settings={settings} period={period} />,
           },
-          {
-            id: "catalogo",
-            title: t.tabs.catalogo,
-            badge: ownAlerts.length > 0 && <Badge variant="warning" className="tabular-nums">{ownAlerts.length}</Badge>,
-            content: <CatalogTab seller={seller} alerts={alerts} catalog={catalog} settings={settings} ownAlerts={ownAlerts} />,
-          },
-          { id: "actividad", title: t.tabs.actividad, content: <ActivityTab seller={seller} account={account} /> },
-          { id: "tienda", title: t.tabs.tienda, content: <StoreTab seller={seller} /> },
+          ...(seller.storeUrl ? [{ id: "tienda", title: t.tabs.tienda, content: <StoreTab seller={seller} /> }] : []),
         ]}
       />
     </>

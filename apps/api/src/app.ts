@@ -1,4 +1,10 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
+import type { Db } from "./db/client.ts";
+import { authRoutes, requireSession } from "./modules/manager/auth.ts";
+import { catalogRoutes } from "./modules/manager/catalog.ts";
+import { documentRoutes } from "./modules/manager/documents.ts";
+import { acceptEmptyJson, handleError, notFound } from "./modules/manager/http.ts";
+import { orderRoutes } from "./modules/manager/orders.ts";
 import type { DestinoEventos } from "./modules/pedix/types.ts";
 import type { VerificadorJwt } from "./modules/pedix/verifyPubSubJwt.ts";
 import { rutaWebhookPedix } from "./modules/pedix/webhook.route.ts";
@@ -7,9 +13,12 @@ type Dependencias = {
   verificar: VerificadorJwt;
   destino: DestinoEventos;
   logger?: FastifyServerOptions["logger"];
+  /** Con base de datos se publica también /api (docs/api-contract.md). */
+  db?: Db;
+  secureCookies?: boolean;
 };
 
-export async function crearApp({ verificar, destino, logger = false }: Dependencias) {
+export async function crearApp({ verificar, destino, logger = false, db, secureCookies = false }: Dependencias) {
   const app = Fastify({
     logger,
     bodyLimit: 5 * 1024 * 1024,
@@ -21,5 +30,24 @@ export async function crearApp({ verificar, destino, logger = false }: Dependenc
   app.get("/health", { logLevel: "silent" }, async () => ({ ok: true }));
 
   await app.register(rutaWebhookPedix, { verificar, destino });
+
+  if (db) {
+    // Encapsulado: ni la sesión ni el formato de errores alcanzan al webhook.
+    await app.register(
+      async (api) => {
+        api.setErrorHandler(handleError);
+        api.setNotFoundHandler(() => {
+          throw notFound("esa dirección");
+        });
+        acceptEmptyJson(api);
+        requireSession(api, db);
+        authRoutes(api, db, secureCookies);
+        catalogRoutes(api, db);
+        orderRoutes(api, db);
+        documentRoutes(api, db);
+      },
+      { prefix: "/api" },
+    );
+  }
   return app;
 }

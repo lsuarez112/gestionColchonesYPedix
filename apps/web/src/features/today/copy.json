@@ -7,14 +7,17 @@
       "pedidos esperan",
       "hace más de {hours} h"
     ],
+    "deliveries": [
+      "entrega para hoy",
+      "entregas para hoy"
+    ],
+    "short": [
+      "pedido sin stock suficiente",
+      "pedidos sin stock suficiente"
+    ],
     "offline": [
       "tienda sin conexión",
       "tiendas sin conexión"
-    ],
-    "misaligned": [
-      "producto",
-      "productos",
-      "con precio o stock distinto"
     ]
   },
   "offline": {
@@ -35,26 +38,28 @@
     "overdue": "{count} pasaron las {hours} h",
     "noneOverdue": "ninguno pasó las {hours} h",
     "seePending": "Ver los por confirmar",
-    "alerts": "Alertas",
-    "alertsNote": "{critical} de precio o stock · {sellers} vendedores",
-    "seeAlerts": "Ver todas las alertas"
+    "short": "Sin stock suficiente",
+    "shortNote": "pedidos que hoy no se pueden cumplir",
+    "noneShort": "todos los pedidos tienen su stock",
+    "seeShort": "Ver los que faltan"
   },
   "salesTrend": {
-    "title": "Ventas por tienda",
+    "title": "Ventas por vendedor",
     "description": "Por día, últimos 14 días. Hoy va hasta esta hora.",
     "link": "Ver pedidos",
-    "total": "Total del día"
+    "total": "Total del día",
+    "titleTotal": "Ventas por día"
   },
   "byStore": {
-    "title": "Ventas de hoy por tienda",
-    "description": "Qué parte de lo vendido hoy hizo cada tienda. Tocá una para ver sus pedidos.",
+    "title": "Ventas de hoy por vendedor",
+    "description": "Qué parte de lo vendido hoy hizo cada uno. Tocá uno para ver sus pedidos.",
     "link": "Ver vendedores",
     "center": "de lo vendido hoy",
     "rowLabel": "{name}: {amount}, {share} del total de hoy",
     "empty": "Todavía no hay ventas hoy",
-    "emptyDescription": "Apenas entre el primer pedido aparece acá, repartido por tienda.",
+    "emptyDescription": "Apenas entre el primer pedido aparece acá, repartido por vendedor.",
     "noData": "Sin datos desde {when}",
-    "tooltip": "{orders} · {pending} por confirmar · última lectura {read}",
+    "tooltip": "{orders} · {pending} por confirmar",
     "orders": [
       "pedido",
       "pedidos"
@@ -74,7 +79,10 @@
       "8–24 h",
       "> 1 día"
     ],
-    "orders": ["pedido", "pedidos"]
+    "orders": [
+      "pedido",
+      "pedidos"
+    ]
   },
   "oldest": {
     "title": "Los que más esperan",
@@ -85,23 +93,55 @@
     "empty": "Nada esperando confirmación.",
     "linkNone": "Ver pedidos"
   },
-  "alertsBySeller": {
-    "title": "Alertas abiertas por vendedor",
-    "description": "Productos que no coinciden con la master, por gravedad.",
-    "link": "Ver alertas",
-    "products": [
-      "producto",
-      "productos"
-    ],
-    "offline": "Sin conexión: pueden estar desactualizadas.",
-    "empty": "Todos los catálogos coinciden con la master."
+  "new": "Nuevo pedido",
+  "deliveries": {
+    "title": "Entregas de hoy",
+    "pickup": "Retira en {store}",
+    "late": "Era para el {date}",
+    "link": "Ver los pedidos en curso"
   },
-  "prices": {
-    "title": "Precio y stock desalineados",
-    "description": "Lo que le cuesta plata al cliente: va primero.",
-    "link": "Ver las {count} alertas",
-    "sellers": "{count} vendedores",
-    "allOk": "Precios y stock coinciden con la master.",
-    "linkNone": "Ver alertas"
+  "short": {
+    "title": "Pedidos sin stock suficiente",
+    "missing": "Falta en {store}: {items}",
+    "link": "Ver y resolver"
+  },
+  "transfers": {
+    "title": "Traslados por salir o recibir",
+    "link": "Ver documentos",
+    "route": "{from} → {to}"
+  },
+  "low": {
+    "title": "Artículos bajo el mínimo",
+    "item": "{store}: {count}",
+    "minimum": "mínimo {count}",
+    "link": "Ver stock"
+  },
+  "setup": {
+    "title": "Primeros pasos",
+    "description": "Con esto queda listo para trabajar.",
+    "admin": "Lo carga un administrador.",
+    "steps": {
+      "store": {
+        "title": "Crear una tienda",
+        "description": "El lugar donde está la mercadería: un local o un depósito."
+      },
+      "seller": {
+        "title": "Crear un vendedor",
+        "description": "Quién vende y de qué tiendas saca la mercadería."
+      },
+      "product": {
+        "title": "Cargar los artículos",
+        "description": "Nombre, código y precio. Se pueden leer con la cámara."
+      },
+      "stock": {
+        "title": "Ingresar la mercadería",
+        "description": "Cuántas unidades hay hoy en cada tienda."
+      },
+      "order": {
+        "title": "Cargar el primer pedido",
+        "description": "Reserva el stock y queda para despachar."
+      }
+    },
+    "done": "Hecho"
   }
 }

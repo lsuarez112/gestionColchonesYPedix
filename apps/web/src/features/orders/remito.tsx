@@ -1,15 +1,20 @@
 // Remito de entrega: vista previa en papel dentro del modal, emisión con número correlativo y
 // impresión (o "Guardar como PDF" del navegador) de solo el documento. Sin precios.
-import { useEffect, useState } from "react"
-import { createPortal } from "react-dom"
+import { useState } from "react"
 import { FileText, Printer } from "lucide-react"
+import { getStores, useData } from "@/api"
 import type { Order, Seller } from "@/api/types"
+import { CodeImage } from "@/components/domain/code-image"
+import { PrintPortal } from "@/components/domain/print-portal"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
+import { orderUrl } from "@/lib/codes"
 import { formatPhone, plural } from "@/lib/format"
-import { issueRemito, useRemito } from "@/lib/order-edits"
+import { issueRemito } from "@/lib/orders"
 import { toast } from "@/lib/toast"
+import { cn } from "@/lib/utils"
 import copy from "./copy.json"
+import { fill, TOUCH, useSave } from "./order-utils"
 
 const t = copy.remito
 const LONG = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" })
@@ -21,16 +26,16 @@ export function formatDeliveryDate(iso: string) {
   return LONG.format(new Date(y, m - 1, d))
 }
 
-function Document({ order, seller, number, date }: { order: Order; seller: Seller; number: string | null; date: Date }) {
+function Document({ order, seller, store }: { order: Order; seller: Seller | undefined; store: string }) {
   const units = order.items.reduce((n, i) => n + i.quantity, 0)
   return (
     // Papel: blanco y tinta negra también en modo oscuro, como va a salir impreso.
-    <article className="remito-doc mx-auto flex w-full max-w-[42rem] flex-col gap-5 rounded-md bg-white p-6 text-[13px] leading-snug text-neutral-900 shadow-sm ring-1 ring-black/10 sm:p-8">
+    <article className="paper-doc mx-auto flex w-full max-w-[42rem] flex-col gap-5 rounded-md bg-white p-4 text-[13px] leading-snug text-neutral-900 shadow-sm ring-1 ring-black/10 sm:p-8">
       <header className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 border-b border-neutral-300 pb-4">
         <div>
-          <p className="text-base font-semibold">{seller.name}</p>
-          <p className="text-neutral-600">{seller.zone}</p>
-          <p className="text-neutral-600">{formatPhone(seller.phone)}</p>
+          <p className="text-base font-semibold">{seller?.name}</p>
+          <p className="text-neutral-600">{seller?.zone}</p>
+          {seller?.phone && <p className="text-neutral-600">{formatPhone(seller.phone)}</p>}
         </div>
         <div className="flex flex-col items-center gap-1">
           <span className="grid size-11 place-items-center rounded border-2 border-neutral-900 text-xl font-bold">{t.letter}</span>
@@ -38,24 +43,27 @@ function Document({ order, seller, number, date }: { order: Order; seller: Selle
         </div>
         <div className="text-right">
           <p className="text-base font-semibold tracking-wide uppercase">{t.doc}</p>
-          <p>{t.number} <span className="font-mono">{number ?? <em className="text-neutral-500 not-italic">{t.pending}</em>}</span></p>
-          <p>{t.date} {SHORT.format(date)}</p>
+          <p>{t.number} <span className="font-mono">{order.remito?.number ?? <em className="text-neutral-500 not-italic">{t.pending}</em>}</span></p>
+          <p>{t.date} {SHORT.format(order.remito?.issuedAt ?? new Date())}</p>
           <p className="text-neutral-600">{t.order} <span className="font-mono">{order.number}</span></p>
         </div>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-[1fr_auto] items-start gap-x-4 gap-y-3 sm:grid-cols-[1fr_1fr_auto] print:grid-cols-[1fr_1fr_auto]">
         <div>
           <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">{t.to}</h4>
           <p className="font-medium">{order.customerName}</p>
-          <p>{formatPhone(order.customerPhone)}</p>
+          {order.customerPhone && <p>{formatPhone(order.customerPhone)}</p>}
           {order.customerAddress && <p>{order.customerAddress}</p>}
         </div>
-        <div>
+        <div className="max-sm:order-last max-sm:col-span-2 print:order-none print:col-span-1">
           <h4 className="mb-1 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">{t.delivery}</h4>
           <p>{labels.deliveryMethod[order.deliveryMethod]}</p>
           {order.deliveryDate && <p>{formatDeliveryDate(order.deliveryDate)}{order.deliverySlot ? `, ${order.deliverySlot}` : ""}</p>}
+          <p>{t.store} {store}</p>
         </div>
+        {/* Para abrir el pedido al preparar la entrega. */}
+        <CodeImage type="qr" value={orderUrl(order.id)} label={fill(t.qr, { number: order.number })} className="size-24" />
       </section>
 
       <table className="w-full border-collapse">
@@ -95,47 +103,32 @@ function Document({ order, seller, number, date }: { order: Order; seller: Selle
   )
 }
 
-export function RemitoView({ order, seller, onBack }: { order: Order; seller: Seller; onBack: () => void }) {
-  const remito = useRemito(order.number)
+export function RemitoView({ order, seller, onSaved, onBack }: { order: Order; seller: Seller | undefined; onSaved: (order: Order) => void; onBack: () => void }) {
+  const store = useData(getStores).find(s => s.id === order.storeId)?.name ?? ""
+  const { saving, save } = useSave()
   const [printing, setPrinting] = useState(false)
 
-  // Imprime una copia montada en <body>: el CSS de impresión (index.css) oculta todo lo demás.
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    window.addEventListener("afterprint", done)
-    const id = requestAnimationFrame(() => window.print())
-    return () => {
-      cancelAnimationFrame(id)
-      window.removeEventListener("afterprint", done)
-    }
-  }, [printing])
-
-  const issue = () => {
-    const r = issueRemito(order.number)
-    toast.success(t.issued.replace("{number}", r.number), { description: order.number })
+  const issue = async () => {
+    const saved = await save(() => issueRemito(order.id))
+    if (!saved?.remito) return
+    toast.success(fill(t.issued, { number: saved.remito.number }), { description: saved.number })
+    onSaved(saved)
+    setPrinting(true)
   }
+  const paper = <Document order={order} seller={seller} store={store} />
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 px-3 py-5 sm:px-6">
-        <Document order={order} seller={seller} number={remito?.number ?? null} date={remito?.issuedAt ?? new Date()} />
-      </div>
-      <footer className="flex flex-wrap justify-end gap-2 border-t px-5 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 px-3 py-5 sm:px-6">{paper}</div>
+      <footer className={cn("flex justify-end gap-2 border-t px-4 py-3 sm:px-5", TOUCH)}>
         <Button variant="ghost" onClick={onBack}>{t.back}</Button>
-        {remito ? (
-          <Button variant="primary" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>
+        {order.remito ? (
+          <Button variant="primary" className="max-sm:flex-1" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>
         ) : (
-          <Button variant="primary" onClick={issue}><FileText />{t.issue}</Button>
+          <Button variant="primary" className="max-sm:flex-1" disabled={saving} onClick={issue}><FileText />{t.issue}</Button>
         )}
       </footer>
-      {printing && remito &&
-        createPortal(
-          <div id="remito-print">
-            <Document order={order} seller={seller} number={remito.number} date={remito.issuedAt} />
-          </div>,
-          document.body,
-        )}
+      {printing && order.remito && <PrintPortal onDone={() => setPrinting(false)}>{paper}</PrintPortal>}
     </>
   )
 }

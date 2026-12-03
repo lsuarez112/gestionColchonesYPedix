@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { useNavigate } from "react-router"
 import { CalendarX, ChevronLeft, ChevronRight } from "lucide-react"
+import { getProducts, useData } from "@/api"
 import type { Order, Seller, Settings } from "@/api/types"
 import { DataTableColumnHeader } from "@/components/data-table/column-header"
 import { DataTable, type DataTableColumn } from "@/components/data-table/data-table"
@@ -199,6 +200,7 @@ interface DayRow { seller: Seller; orders: number; sales: number; averageTicket:
 
 function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[]; sellers: Seller[]; settings: Settings; data: ReportData; date: Date }) {
   const navigate = useNavigate()
+  const products = useData(getProducts)
   const ago = data.ago(date)
   const ofDay = useMemo(() => orders.filter(o => data.ago(o.createdAt) === ago), [orders, data, ago])
   const rows: DayRow[] = useMemo(() => sellers.map(seller => {
@@ -206,8 +208,8 @@ function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[];
     return { seller, orders: r.orders, sales: r.sales, averageTicket: r.averageTicket, pending: r.pending, missing: isMissingToday(seller, ago) }
   }), [sellers, ofDay, ago])
   const columns = useMemo(
-    () => createOrderColumns({ sellers, settings, onOpen: o => navigate(`/pedidos?pedido=${encodeURIComponent(o.number)}`) }),
-    [sellers, settings, navigate],
+    () => createOrderColumns({ sellers, settings, products, onOpen: o => navigate(`/pedidos?pedido=${encodeURIComponent(o.number)}`) }),
+    [sellers, settings, products, navigate],
   )
   if (!data.hasData(date) || ofDay.length === 0) {
     const e = data.hasData(date) ? copy.empty.noOrdersDay : copy.calendar.empty

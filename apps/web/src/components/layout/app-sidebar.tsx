@@ -1,7 +1,7 @@
 import { Suspense } from "react"
-import { Link, useLocation, useNavigate } from "react-router"
+import { Link, useLocation } from "react-router"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ChevronsUpDown, History, LogOut, SlidersHorizontal, Users } from "lucide-react"
+import { ChevronsUpDown, CircleUser, LogOut, SlidersHorizontal, Users } from "lucide-react"
 import { CURRENT_USER_ID, getAccount, useData } from "@/api"
 import {
   ProfileDropdown,
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/sidebar"
 import { initials } from "@/lib/format"
 import { signOut } from "@/lib/session"
+import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { NAV, NAV_ICONS, navItemForPath, type NavItem } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
@@ -33,7 +34,6 @@ import { useNavCounts } from "./use-nav-counts"
 export function AppSidebar() {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
-  const navigate = useNavigate()
   const active = navItemForPath(pathname)
 
   return (
@@ -84,10 +84,7 @@ export function AppSidebar() {
         <Suspense fallback={<AccountSkeleton />}>
           <AccountMenu
             onSignOut={() => {
-              // Cerrar sesión es una acción: borra la sesión y lleva a Ingresar.
-              signOut()
-              setOpenMobile(false)
-              navigate("/ingresar?salio=1", { replace: true })
+              signOut().catch((e: Error) => toast.error(e.message))
             }}
             onNavigate={() => setOpenMobile(false)}
           />
@@ -133,8 +130,8 @@ function AccountMenu({ onSignOut, onNavigate }: { onSignOut: () => void; onNavig
       trigger={<Identity name={name} role={role} collapsible />}
       anchor={<Identity name={name} role={role} />}
     >
-      <ProfileDropdownItem icon={<Users />} label={a.users} to="/configuracion?seccion=usuarios" onSelect={onNavigate} />
-      <ProfileDropdownItem icon={<History />} label={a.activity} to="/configuracion?seccion=actividad" onSelect={onNavigate} />
+      {me.role === "admin" && <ProfileDropdownItem icon={<Users />} label={a.users} to="/configuracion?seccion=usuarios" onSelect={onNavigate} />}
+      <ProfileDropdownItem icon={<CircleUser />} label={a.profile} to="/configuracion?seccion=cuenta" onSelect={onNavigate} />
       <ProfileDropdownItem icon={<SlidersHorizontal />} label={a.settings} to="/configuracion" onSelect={onNavigate} />
       <ProfileDropdownSeparator />
       <ProfileDropdownHoldItem
@@ -155,7 +152,7 @@ function NavBadge({ count }: { count: string }) {
   if (!n) return null
   return (
     <SidebarMenuBadge
-      className={cn("rounded-full tabular-nums", count === "alerts" ? "bg-warning-soft text-warning-ink" : "bg-muted text-muted-foreground")}
+      className={cn("rounded-full tabular-nums", count === "shortages" ? "bg-warning-soft text-warning-ink" : "bg-muted text-muted-foreground")}
     >
       {n}
     </SidebarMenuBadge>

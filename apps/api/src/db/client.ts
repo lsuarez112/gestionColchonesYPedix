@@ -17,3 +17,16 @@ export async function conectar(databaseUrl: string): Promise<{ db: Db; cerrar: (
   await migrate(db, { migrationsFolder: carpetaMigraciones });
   return { db, cerrar: () => sql.end({ timeout: 5 }) };
 }
+
+/** Postgres embebido para desarrollar sin instalar nada. Import dinámico: en producción no está instalado. */
+export async function conectarPglite(
+  carpeta = fileURLToPath(new URL("../../.data", import.meta.url)),
+): Promise<{ db: Db; cerrar: () => Promise<void> }> {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { drizzle } = await import("drizzle-orm/pglite");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const pg = new PGlite(carpeta === "memory" ? undefined : carpeta);
+  const db = drizzle(pg, { schema });
+  await migrate(db, { migrationsFolder: carpetaMigraciones });
+  return { db: db as unknown as Db, cerrar: () => pg.close() };
+}

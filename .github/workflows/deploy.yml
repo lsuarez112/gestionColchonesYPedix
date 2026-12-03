@@ -5,6 +5,7 @@
 # Secrets del repo (Settings → Secrets and variables → Actions → Secrets):
 #   Conexión (los mismos que en las demos): KVM_HOST, KVM_USER, KVM_SSH_KEY, KVM_KNOWN_HOSTS
 #   App: POSTGRES_PASSWORD (obligatorio)
+#        ADMIN_EMAIL, ADMIN_PASSWORD (primer administrador; solo se usan si todavía no hay ninguno)
 #        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales hasta que Pedix los confirme)
 name: deploy
 
@@ -63,14 +64,19 @@ jobs:
       - name: Escribir .env
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           PUBSUB_AUDIENCE: ${{ secrets.PUBSUB_AUDIENCE }}
           PUBSUB_SERVICE_ACCOUNT_EMAIL: ${{ secrets.PUBSUB_SERVICE_ACCOUNT_EMAIL }}
         run: |
           [ -n "$POSTGRES_PASSWORD" ] || { echo "Falta el secret POSTGRES_PASSWORD"; exit 1; }
           case "$POSTGRES_PASSWORD" in *[!A-Za-z0-9]*) echo "POSTGRES_PASSWORD solo puede tener letras y números"; exit 1;; esac
+          case "$ADMIN_PASSWORD" in *"'"*) echo "ADMIN_PASSWORD no puede tener comillas simples"; exit 1;; esac
           # Viaja por la entrada estándar de ssh: no queda en argumentos ni en logs.
           printf '%s\n' \
             "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" \
+            "ADMIN_EMAIL=$ADMIN_EMAIL" \
+            "ADMIN_PASSWORD='$ADMIN_PASSWORD'" \
             "PUBSUB_AUDIENCE=$PUBSUB_AUDIENCE" \
             "PUBSUB_SERVICE_ACCOUNT_EMAIL=$PUBSUB_SERVICE_ACCOUNT_EMAIL" \
             | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"

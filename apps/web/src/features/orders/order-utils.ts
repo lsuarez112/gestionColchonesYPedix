@@ -1,9 +1,13 @@
-// Filtrado y orden de pedidos, compartido por la tabla y las tarjetas del teléfono.
+// Filtrado y orden de pedidos, compartido por la tabla y las tarjetas del teléfono, y cómo se guardan los cambios.
+import { useState } from "react"
 import type { Order, OrderStatus } from "@/api/types"
 import { daysAgo } from "@/lib/format"
 import { PERIOD_DAYS, waitMinutes, type Period } from "@/lib/metrics"
+import { toast } from "@/lib/toast"
+import { isOpen, OPEN_STATUSES } from "./order-rules"
 
-export type StatusFilter = "all" | OrderStatus
+/** open = por confirmar, confirmados y en camino; shortage = los que no se pueden cumplir con el stock de su tienda. */
+export type StatusFilter = "all" | "open" | "shortage" | OrderStatus
 export type OrderSort = "recent" | "oldest" | "wait"
 
 export interface OrderFilters {
@@ -11,19 +15,29 @@ export interface OrderFilters {
   sellerId: string
   status: StatusFilter
   query: string
+  /** Ids de los pedidos con faltante. */
+  short: Set<number>
 }
 
 export const ALL = "all"
-export const STATUSES: OrderStatus[] = ["pending", "confirmed", "delivered", "cancelled"]
+export const STATUSES: OrderStatus[] = ["pending", "confirmed", "dispatched", "delivered", "cancelled"]
+export const STATUS_FILTERS: StatusFilter[] = ["open", "shortage", ...STATUSES, ALL]
 
-export function filterOrders(orders: Order[], { period, sellerId, status, query }: OrderFilters) {
+/** Lo que falta hacer se ve entero, sin importar de cuándo es; el período recorta solo lo terminado. */
+export const usesPeriod = (status: StatusFilter) => !["open", "shortage", ...OPEN_STATUSES].includes(status)
+
+export function filterOrders(orders: Order[], { period, sellerId, status, query, short }: OrderFilters) {
   const [from, to] = PERIOD_DAYS[period]
   const q = query.trim().toLowerCase()
+  // Buscar un cliente o un número desde la vista de siempre encuentra también lo ya entregado.
+  const everywhere = q !== "" && status === "open"
   return orders.filter(o => {
-    const days = daysAgo(o.createdAt)
-    if (days < from || days >= to) return false
     if (sellerId !== ALL && o.sellerId !== sellerId) return false
-    if (status !== ALL && o.status !== status) return false
+    if (!everywhere) {
+      if (status === "open" ? !isOpen(o) : status === "shortage" ? !short.has(o.id) : status !== ALL && o.status !== status) return false
+      const days = daysAgo(o.createdAt)
+      if (usesPeriod(status) && (days < from || days >= to)) return false
+    }
     if (!q) return true
     return (
       o.number.toLowerCase().includes(q) ||
@@ -42,4 +56,28 @@ export function sortOrders(orders: Order[], sort: OrderSort) {
   if (sort === "oldest") return list.sort((a, b) => -byDate(a, b))
   if (sort === "wait") return list.sort((a, b) => waitSortValue(b) - waitSortValue(a) || byDate(a, b))
   return list.sort(byDate)
+}
+
+export const fill = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
+
+/** Dedo: botones y campos de 44 px en el teléfono, para las pantallas de pedidos. */
+export const TOUCH =
+  "max-md:[&_[data-slot=button]]:min-h-11 max-md:[&_[data-slot=button]]:min-w-11 max-md:[&_[data-slot=input]]:h-11 max-md:[&_[data-slot=select-trigger]]:h-11 max-md:[&_[data-slot=toggle-group-item]]:h-11"
+
+/** Guarda de a una cosa: `saving` deshabilita los botones. Si falla muestra el motivo y devuelve undefined. */
+export function useSave() {
+  const [saving, setSaving] = useState(false)
+  const save = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
+    setSaving(true)
+    try {
+      return await action()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      // El botón siguiente aparece en el mismo lugar: un doble toque no tiene que avanzar dos pasos.
+      setTimeout(() => setSaving(false), 400)
+    }
+  }
+  return { saving, save }
 }

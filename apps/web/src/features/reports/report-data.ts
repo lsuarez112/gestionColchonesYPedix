@@ -40,9 +40,13 @@ export interface ReportData {
   ago: (d: Date) => number
 }
 
+/** Días de pedidos que manda la API (docs/api-contract.md). */
+const MAX_DAYS = 90
+
 export function buildReportData(orders: Order[], sellers: Seller[]): ReportData {
   const today = startOfDay(new Date())
-  const dataDays = Math.max(1, ...orders.map(o => daysAgo(o.createdAt))) + 1
+  // Más atrás solo llegan los que siguen abiertos: contarlos mostraría días incompletos.
+  const dataDays = Math.min(MAX_DAYS, Math.max(1, ...orders.map(o => daysAgo(o.createdAt))) + 1)
   const index = new Map<string, Cell>()
   for (const o of orders) {
     const key = `${daysAgo(o.createdAt)}|${o.sellerId}`
@@ -65,7 +69,7 @@ export const isMissingToday = (seller: Seller, ago: number) => seller.connection
 
 /* ---------- Mapa de calor ---------- */
 /**
- * Columnas de semanas (domingo a sábado) desde el primer día con datos hasta hoy. El componente pinta por
+ * Columnas de semanas (domingo a sábado) hasta hoy. El componente pinta por
  * nivel (0 a 4, según el conteo), así que `count` lleva el nivel del día frente al máximo; los importes
  * reales salen por fecha en `byDate`.
  */
@@ -78,7 +82,9 @@ export function heatmapColumns(data: ReportData) {
     max = Math.max(max, c.sales)
   }
   const level = (sales: number) => (sales <= 0 || max <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((sales / max) * 4))))
-  const start = addDays(data.firstDay, -data.firstDay.getDay())
+  // Siempre 13 semanas o más: con pocas columnas los cuadrados ocuparían toda la pantalla.
+  const first = data.dataDays < 85 ? addDays(data.today, -84) : data.firstDay
+  const start = addDays(first, -first.getDay())
   const weeks = Math.floor((data.today.getTime() - start.getTime()) / (7 * 864e5)) + 1
   const columns = Array.from({ length: weeks }, (_, w) => ({
     bin: w,

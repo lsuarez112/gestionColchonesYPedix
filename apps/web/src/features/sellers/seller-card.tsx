@@ -3,23 +3,24 @@ import { AreaSparkline } from "@/components/charts/sparkline"
 import { Change } from "@/components/domain/stat-card"
 import { ContentCard } from "@/components/domain/content-card"
 import { SellerAvatar, sellerColor } from "@/components/domain/seller-avatar"
-import { CatalogBadge, ConnectionBadge, MissingValue } from "@/components/domain/status-badges"
-import { Clock } from "lucide-react"
+import { ConnectionBadge, MissingValue } from "@/components/domain/status-badges"
+import { Clock, Store } from "lucide-react"
 import labels from "@/data/labels.json"
-import { formatCurrency, formatLastRead, formatPercent, timeAgo } from "@/lib/format"
+import { formatCurrency, formatLastRead, formatPercent } from "@/lib/format"
 import { dailySeries, getStats, pendingOrders, percentChange, summarize, type Period } from "@/lib/metrics"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { chartDays, fill } from "./sellers-data"
 
-/** Tarjeta de un vendedor: ventas con su sparkline, cifras del día y última lectura. */
-export function SellerCard({ seller, orders, period, total, outOfSync }: {
+/** Tarjeta de un vendedor: ventas con su sparkline, cifras del día y tiendas asignadas. */
+export function SellerCard({ seller, orders, period, total, stores }: {
   seller: Seller
   orders: Order[]
   period: Period
-  /** Ventas de todas las tiendas en el período, para "Parte del total". */
+  /** Ventas de todos en el período, para "Parte del total". */
   total: number
-  outOfSync: number
+  /** Tiendas de las que saca la mercadería. */
+  stores: string
 }) {
   const t = copy.card
   const ok = seller.connection === "ok"
@@ -47,10 +48,7 @@ export function SellerCard({ seller, orders, period, total, outOfSync }: {
       className={cn(!ok && "ring-delete/40")}
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ConnectionBadge seller={seller} />
-          <CatalogBadge outOfSync={outOfSync} />
-        </div>
+        {!ok && <ConnectionBadge seller={seller} />}
 
         <div className="flex flex-col gap-1">
           <span className="text-[0.8125rem] text-muted-foreground">{fill(t.sales, { period: labels.period[period].toLowerCase() })}</span>
@@ -61,7 +59,7 @@ export function SellerCard({ seller, orders, period, total, outOfSync }: {
             </div>
           </div>
           <span className="text-xs text-muted-foreground">
-            <Change value={percentChange(stats.sales, previous.sales)} /> {fill(t.against, { previous: labels.previousPeriod[period] })}
+            <Change value={percentChange(stats.sales, previous.sales)} />{previous.sales > 0 && ` ${fill(t.against, { previous: labels.previousPeriod[period] })}`}
           </span>
         </div>
 
@@ -71,9 +69,15 @@ export function SellerCard({ seller, orders, period, total, outOfSync }: {
           <Figure label={t.pending} value={figure(pending.length)} />
         </dl>
 
-        <p className={cn("flex items-center gap-1.5 text-xs", ok ? "text-muted-foreground" : "font-medium text-delete-ink")}>
-          <Clock className="size-3.5" aria-hidden="true" />
-          {ok ? fill(t.lastRead, { when: timeAgo(seller.minutesSinceRead) }) : fill(t.noData, { when: formatLastRead(seller.minutesSinceRead) })}
+        {!ok && (
+          <p className="flex items-center gap-1.5 text-xs font-medium text-delete-ink">
+            <Clock className="size-3.5" aria-hidden="true" />
+            {fill(t.noData, { when: formatLastRead(seller.minutesSinceRead) })}
+          </p>
+        )}
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <Store className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          {fill(t.stores, { stores })}
         </p>
       </div>
     </ContentCard>

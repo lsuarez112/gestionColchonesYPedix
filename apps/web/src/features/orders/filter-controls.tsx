@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import labels from "@/data/labels.json"
 import copy from "./copy.json"
-import { ALL, STATUSES, type OrderSort } from "./order-utils"
+import { ALL, STATUS_FILTERS, type OrderSort } from "./order-utils"
 
 interface Option { value: string; label: string }
 
@@ -22,7 +22,7 @@ export function FilterSelect({ value, onChange, options, label, className }: {
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
-        {options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+        {options.map(o => <SelectItem key={o.value} value={o.value} className="max-md:min-h-11">{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
   )
@@ -33,10 +33,8 @@ export const sellerOptions = (sellers: Seller[]): Option[] => [
   ...sellers.map(s => ({ value: s.id, label: s.name })),
 ]
 
-export const statusOptions: Option[] = [
-  { value: ALL, label: copy.allStatuses },
-  ...STATUSES.map(s => ({ value: s, label: labels.orderStatus[s] })),
-]
+const statusLabels = { ...labels.orderStatus, open: copy.open, shortage: copy.shortage, all: copy.allStatuses }
+export const statusOptions: Option[] = STATUS_FILTERS.map(s => ({ value: s, label: statusLabels[s] }))
 
 export const sortOptions: Option[] = (Object.keys(copy.orderBy) as OrderSort[]).map(k => ({ value: k, label: copy.orderBy[k] }))
 
@@ -51,7 +49,7 @@ export function OrderSearch({ value, onChange, className }: { value: string; onC
           onChange={e => onChange(e.target.value)}
           placeholder={copy.search}
           aria-label={copy.search}
-          className="pl-8"
+          className="pl-8 max-md:h-11"
         />
       </div>
     </div>

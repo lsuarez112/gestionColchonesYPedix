@@ -6,9 +6,7 @@ import { BarXAxis } from "@/components/charts/bar-x-axis"
 import { Grid } from "@/components/charts/grid"
 import { ChartTooltip } from "@/components/charts/tooltip"
 import { XAxis } from "@/components/charts/x-axis"
-import type { Seller } from "@/api/types"
-import { ChartLegend, ContentCard } from "@/components/domain/content-card"
-import { sellerColor } from "@/components/domain/seller-avatar"
+import { ChartLegend, ContentCard, type LegendItem } from "@/components/domain/content-card"
 import { formatCurrency, plural } from "@/lib/format"
 import copy from "./copy.json"
 import { fill } from "./today-data"
@@ -17,31 +15,29 @@ const WITHIN = "var(--muted-foreground)"
 const LATE = "var(--delete)"
 
 /**
- * Una área por tienda, superpuestas (no apiladas: se compara la forma de cada una, no la suma).
+ * Una área por vendedor, superpuestas (no apiladas: se compara la forma de cada una, no la suma).
  * El color es el del vendedor; con varias series, leyenda siempre. El total del día va en el tooltip.
  */
-export function SalesBySellerCard({ data, sellers, className }: { data: Record<string, Date | number>[]; sellers: Seller[]; className?: string }) {
+export function SalesBySellerCard({ data, series, className }: { data: Record<string, Date | number>[]; series: (LegendItem & { id: string })[]; className?: string }) {
   const t = copy.salesTrend
   return (
     <ContentCard
-      title={t.title}
+      title={series.length > 1 ? t.title : t.titleTotal}
       description={t.description}
       to="/pedidos?periodo=d30"
       linkLabel={t.link}
       className={className}
       bodyClassName="max-h-none"
-      legend={<ChartLegend items={sellers.map(s => ({ label: s.name, color: sellerColor(s) }))} />}
+      legend={series.length > 1 && <ChartLegend items={series} />}
     >
       <AreaChart data={data} xDataKey="date" aspectRatio="auto" className="h-56 sm:h-64 lg:h-72" margin={{ top: 12, right: 12, bottom: 32, left: 12 }}>
         <Grid horizontal />
-        {sellers.map(s => (
-          <Area key={s.id} dataKey={s.id} fill={sellerColor(s)} stroke={sellerColor(s)} fillOpacity={0.14} />
-        ))}
+        {series.map(s => <Area key={s.id} dataKey={s.id} fill={s.color} stroke={s.color} fillOpacity={0.14} />)}
         <XAxis />
         <ChartTooltip
           rows={p => [
-            ...sellers.map(s => ({ color: sellerColor(s), label: s.name, value: formatCurrency(Number(p[s.id] ?? 0)) })),
-            { color: "transparent", label: t.total, value: formatCurrency(sellers.reduce((n, s) => n + Number(p[s.id] ?? 0), 0)) },
+            ...series.map(s => ({ color: s.color, label: s.label, value: formatCurrency(Number(p[s.id] ?? 0)) })),
+            ...(series.length > 1 ? [{ color: "transparent", label: t.total, value: formatCurrency(series.reduce((n, s) => n + Number(p[s.id] ?? 0), 0)) }] : []),
           ]}
         />
       </AreaChart>

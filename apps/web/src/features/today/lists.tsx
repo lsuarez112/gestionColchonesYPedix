@@ -1,37 +1,32 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { m } from "motion/react"
-import { ChartPie, ChevronRight, CircleCheck } from "lucide-react"
+import { ChartPie, Check, ChevronRight } from "lucide-react"
 import { CURRENT_USER_ID } from "@/api"
-import type { Catalog, FieldGroup, Order, Seller, Settings } from "@/api/types"
+import type { Order, Seller, Settings } from "@/api/types"
 import { PieCenter } from "@/components/charts/pie-center"
 import { PieChart } from "@/components/charts/pie-chart"
 import { PieTicks } from "@/components/charts/pie-ticks"
-import { BarList, type BarListItem } from "@/components/domain/bar-list"
-import { ChartLegend, ContentCard } from "@/components/domain/content-card"
+import { ContentCard } from "@/components/domain/content-card"
 import { EmptyState } from "@/components/domain/empty-state"
-import { SellerDot, SellerName, sellerColor } from "@/components/domain/seller-avatar"
+import { SellerDot, sellerColor } from "@/components/domain/seller-avatar"
 import { WaitChip } from "@/components/domain/status-badges"
 import { Badge } from "@/components/ui/badge"
-import { formatCurrency, formatLastRead, plural, timeAgo } from "@/lib/format"
+import { formatCurrency, formatLastRead, plural } from "@/lib/format"
 import { getStats } from "@/lib/metrics"
 import { listItem, staggerList } from "@/lib/motion"
+import { isAdmin } from "@/lib/session"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
-import { fill, type ProductGroup, alertsBySeller } from "./today-data"
+import { fill } from "./today-data"
 
-const rowClass = "flex w-full items-center gap-3 rounded-lg px-2 py-2 -mx-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+const rowClass = "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 -mx-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
 
-/** "Todo en orden" dentro de una tarjeta: estado vacío chico, en tono de éxito. */
-function AllClear({ title }: { title: string }) {
-  return <EmptyState size="sm" tone="success" icon={CircleCheck} title={title} />
-}
-
-/* ---------- Ventas de hoy por tienda ---------- */
+/* ---------- Ventas de hoy por vendedor ---------- */
 /**
- * Dona con la parte de cada tienda en lo vendido hoy (el centro da el porcentaje de la que se señala) y, al
+ * Dona con la parte de cada vendedor en lo vendido hoy (el centro da el porcentaje de la que se señala) y, al
  * lado, la lista con el importe: los números no dependen de leer el gráfico, y pasar por una fila resalta su
- * porción. Las tiendas sin conexión quedan en la lista, fuera de la dona (lo de hoy no se conoce).
+ * porción. Los que no se pudieron leer quedan en la lista, fuera de la dona (lo de hoy no se conoce).
  */
 export function StoreShareCard({ sellers, orders, className }: { sellers: Seller[]; orders: Order[]; className?: string }) {
   const t = copy.byStore
@@ -68,7 +63,7 @@ export function StoreShareCard({ sellers, orders, className }: { sellers: Seller
                   <Link
                     to={`/pedidos?periodo=today&vendedor=${seller.id}`}
                     aria-label={online ? fill(t.rowLabel, { name: seller.name, amount, share: index >= 0 ? share(stats.sales) : "0 %" }) : undefined}
-                    title={online ? fill(t.tooltip, { orders: plural(stats.orders, t.orders[0], t.orders[1]), pending: stats.pending, read: timeAgo(seller.minutesSinceRead) }) : undefined}
+                    title={online ? fill(t.tooltip, { orders: plural(stats.orders, t.orders[0], t.orders[1]), pending: stats.pending }) : undefined}
                     onPointerEnter={highlight}
                     onPointerLeave={() => setHovered(null)}
                     onFocus={highlight}
@@ -106,12 +101,11 @@ export function OldestOrdersCard({ pending, sellers, settings, userNames, classN
   return (
     <ContentCard
       title={t.title}
-      to={pending.length ? "/pedidos?estado=pending&orden=espera" : "/pedidos"}
-      linkLabel={pending.length ? fill(t.link, { count: pending.length }) : t.linkNone}
+      to="/pedidos?estado=pending&orden=espera"
+      linkLabel={fill(t.link, { count: pending.length })}
       className={className}
     >
-      {top.length ? (
-        <m.ul variants={staggerList} initial="hidden" animate="visible" className="flex flex-col gap-0.5">
+      <m.ul variants={staggerList} initial="hidden" animate="visible" className="flex flex-col gap-0.5">
           {top.map(order => {
             const seller = sellers.get(order.sellerId)
             if (!seller) return null
@@ -140,78 +134,74 @@ export function OldestOrdersCard({ pending, sellers, settings, userNames, classN
             )
           })}
         </m.ul>
-      ) : (
-        <AllClear title={t.empty} />
-      )}
     </ContentCard>
   )
 }
 
-/* ---------- Alertas abiertas por vendedor ---------- */
-// Rampa secuencial de un solo tono (advertencia): más intenso = más grave. Se mezcla en oklab:
-// en oklch el blanco (tono 0) arrastra el tono hacia el rosa.
-const GROUP_COLOR: Record<FieldGroup, string> = {
-  1: "var(--warning)",
-  2: "color-mix(in oklab, var(--warning) 58%, var(--card))",
-  3: "color-mix(in oklab, var(--warning) 30%, var(--card))",
+/* ---------- Lo que hay que resolver hoy ---------- */
+export interface Task {
+  id: string
+  to: string
+  title: ReactNode
+  detail: ReactNode
+  aside?: ReactNode
 }
 
-export function AlertsBySellerCard({ data, catalog, className }: { data: ReturnType<typeof alertsBySeller>; catalog: Catalog; className?: string }) {
-  const t = copy.alertsBySeller
-  const groups = [1, 2, 3] as FieldGroup[]
-  const items: BarListItem[] = data.map(({ seller, total, byGroup }) => ({
-    id: seller.id,
-    label: <SellerName seller={seller} />,
-    note: seller.connection !== "ok" ? t.offline : undefined,
-    value: plural(total, t.products[0], t.products[1]),
-    segments: groups.map(g => ({ value: byGroup[g], color: GROUP_COLOR[g], label: catalog.groups[g] })),
-    to: `/alertas?vendedor=${seller.id}`,
-  }))
+/** Cola de trabajo: cada renglón lleva a donde se resuelve. Sin renglones no se muestra. */
+export function TaskCard({ title, items, to, linkLabel }: { title: string; items: Task[]; to: string; linkLabel: string }) {
+  if (!items.length) return null
   return (
-    <ContentCard
-      title={t.title}
-      description={t.description}
-      to="/alertas"
-      linkLabel={t.link}
-      className={className}
-      legend={data.length > 0 && <ChartLegend items={groups.map(g => ({ label: catalog.groups[g], color: GROUP_COLOR[g] }))} />}
-    >
-      {items.length ? <BarList items={items} /> : <AllClear title={t.empty} />}
+    <ContentCard title={title} headerAction={<Badge variant="neutral" className="tabular-nums">{items.length}</Badge>} to={to} linkLabel={linkLabel}>
+      <ul className="flex flex-col gap-0.5">
+        {items.map(item => (
+          <li key={item.id}>
+            <Link to={item.to} className={rowClass}>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm font-medium text-pretty">{item.title}</span>
+                <span className="text-xs text-muted-foreground text-pretty">{item.detail}</span>
+              </span>
+              {item.aside}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </ContentCard>
   )
 }
 
-/* ---------- Precio y stock desalineados ---------- */
-export function PricesCard({ groups, openCount, className }: { groups: ProductGroup[]; openCount: number; className?: string }) {
-  const t = copy.prices
+/** Número y cliente de un pedido, como título de un renglón. */
+export const orderTitle = (order: Order) => <><span className="font-mono text-[0.8125rem] text-muted-foreground">{order.number}</span> {order.customerName}</>
+
+/* ---------- Primeros pasos ---------- */
+export function SetupCard({ steps }: { steps: { id: keyof typeof copy.setup.steps; done: boolean; to: string; adminOnly?: boolean }[] }) {
+  const t = copy.setup
+  const next = steps.find(s => !s.done)
   return (
-    <ContentCard
-      title={t.title}
-      description={t.description}
-      to="/alertas"
-      linkLabel={openCount ? fill(t.link, { count: openCount }) : t.linkNone}
-      className={className}
-    >
-      {groups.length ? (
-        <m.ul variants={staggerList} initial="hidden" animate="visible" className="grid gap-x-6 gap-y-0.5 md:grid-cols-2">
-          {groups.map(group => (
-            <m.li key={group.sku} variants={listItem}>
-              <Link to={`/alertas?sku=${encodeURIComponent(group.sku)}`} className={cn(rowClass, "items-start")}>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-medium">
-                    {group.name} <span className="font-mono text-xs text-muted-foreground">{group.sku}</span>
-                  </span>
-                  <span className="text-xs text-muted-foreground">{group.entries.map(e => `${e.seller.name}: ${e.text}`).join(" · ")}</span>
-                </span>
-                {group.entries.length > 1 && <Badge variant="warning">{fill(t.sellers, { count: group.entries.length })}</Badge>}
-                <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </Link>
-            </m.li>
-          ))}
-        </m.ul>
-      ) : (
-        <AllClear title={t.allOk} />
-      )}
+    <ContentCard title={t.title} description={t.description} bodyClassName="max-h-none">
+      <ol className="flex flex-col gap-1">
+        {steps.map(({ id, done, to, adminOnly }, i) => {
+          const blocked = !done && adminOnly && !isAdmin()
+          const row = (
+            <>
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums", done ? "bg-accept-soft text-accept-ink" : next?.id === id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+                {done ? <Check className="size-4" aria-label={t.done} /> : i + 1}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className={cn("text-sm font-medium", done && "text-muted-foreground")}>{t.steps[id].title}</span>
+                {!done && <span className="text-xs text-muted-foreground text-pretty">{t.steps[id].description} {blocked && t.admin}</span>}
+              </span>
+            </>
+          )
+          return (
+            <li key={id}>
+              {done || blocked
+                ? <span className={cn(rowClass, "hover:bg-transparent")}>{row}</span>
+                : <Link to={to} className={rowClass}>{row}<ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /></Link>}
+            </li>
+          )
+        })}
+      </ol>
     </ContentCard>
   )
 }

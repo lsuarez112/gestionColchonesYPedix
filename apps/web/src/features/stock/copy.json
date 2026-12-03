@@ -1,0 +1,103 @@
+{
+  "title": "Stock",
+  "summary": {
+    "products": ["artículo", "artículos"],
+    "short": "con faltante",
+    "low": "bajo el mínimo",
+    "ok": "sin faltantes"
+  },
+  "new": "Nuevo artículo",
+  "newShort": "Nuevo",
+  "labelsAction": "Etiquetas",
+  "search": "Buscar por nombre o código",
+  "store": "Tienda",
+  "allStores": "Todas las tiendas",
+  "filterLabel": "Filtrar artículos",
+  "filters": { "all": "Todos", "short": "Faltante", "low": "Bajo mínimo", "inactive": "De baja" },
+  "columns": { "name": "Artículo", "onHand": "Físico", "reserved": "Reservado", "available": "Disponible", "status": "Estado", "price": "Precio" },
+  "elsewhere": ["Falta 1 artículo en otra tienda", "Faltan {n} artículos en otras tiendas"],
+  "see": "Ver",
+  "missing": "Faltan {n}",
+  "low": "Bajo el mínimo",
+  "inactive": "De baja",
+  "open": "Abrir {name}",
+  "empty": {
+    "title": "No hay artículos para este filtro",
+    "description": "Probá con otra búsqueda.",
+    "clear": "Ver todos",
+    "firstTitle": "Todavía no hay artículos",
+    "firstDescription": "Cargá el primero para llevar su stock e imprimir su etiqueta."
+  },
+  "loading": "Cargando…",
+  "close": "Cerrar",
+  "detail": {
+    "barcode": "Código de fábrica",
+    "min": "Mínimo por tienda",
+    "byStore": "Stock por tienda",
+    "noStores": "Todavía no hay tiendas.",
+    "movements": "Últimos movimientos",
+    "noMovements": "Todavía no se movió.",
+    "movementsError": "No se pudieron leer los movimientos.",
+    "retry": "Reintentar",
+    "more": "Ver más",
+    "left": "quedan {n}",
+    "system": "Sistema",
+    "document": "Documento",
+    "order": "Pedido",
+    "edit": "Editar",
+    "label": "Etiqueta",
+    "actionsIn": "Mover stock en {store}",
+    "notFound": "No existe el artículo {code}",
+    "notFoundDescription": "Puede ser un código de fábrica que falta cargar.",
+    "create": "Crear artículo"
+  },
+  "form": {
+    "newTitle": "Nuevo artículo",
+    "newDescription": "Después cargás su stock e imprimís la etiqueta.",
+    "editTitle": "Editar artículo",
+    "name": "Nombre",
+    "sku": "Código propio (SKU)",
+    "skuHint": "Corto: va en la etiqueta y no se cambia. Por ejemplo, COL-140.",
+    "price": "Precio",
+    "minStock": "Mínimo por tienda",
+    "minStockHint": "Con menos disponible, avisa.",
+    "barcode": "Código de barras de fábrica (opcional)",
+    "active": "A la venta",
+    "activeHint": "Al desactivarlo conserva su historia.",
+    "errors": {
+      "name": "Escribí el nombre.",
+      "sku": "Letras sin acento, números, punto o guion. Hasta 40.",
+      "price": "Escribí el precio en pesos.",
+      "minStock": "Tiene que ser un número entero."
+    },
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…"
+  },
+  "labels": {
+    "title": "Imprimir etiquetas",
+    "description": "Cada una lleva el nombre, el QR y el código de barras.",
+    "empty": "Buscá un artículo para elegir cuántas etiquetas imprimir.",
+    "oneOfEach": "Una de cada artículo",
+    "format": "Papel",
+    "formats": {
+      "sheet": ["Hoja A4", "3 por fila, para cortar"],
+      "roll": ["Etiquetadora", "60 × 40 mm, una por página"]
+    },
+    "scaleHint": "En la impresora, elegí escala 100 % (tamaño real).",
+    "print": "Imprimir",
+    "count": ["etiqueta", "etiquetas"],
+    "qr": "QR de {sku}",
+    "barcode": "Código de barras de {sku}"
+  },
+  "items": {
+    "search": "Agregar por nombre o código",
+    "none": "Ningún artículo coincide con “{query}”.",
+    "more": "Hay más: seguí escribiendo.",
+    "added": "Agregado: {name}",
+    "less": "Una unidad menos de {name}",
+    "remove": "Quitar {name}",
+    "plus": "Una unidad más de {name}",
+    "quantity": "Cantidad de {name}"
+  }
+}

@@ -1,5 +1,5 @@
 import { Clock, TriangleAlert } from "lucide-react"
-import type { Order, OrderStatus, Seller, Settings } from "@/api/types"
+import type { DocumentStatus, Order, OrderStatus, Seller, Settings } from "@/api/types"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import labels from "@/data/labels.json"
@@ -23,6 +23,7 @@ export function CatalogBadge({ outOfSync }: { outOfSync: number }) {
 const STATUS_DOT: Record<OrderStatus, string> = {
   pending: "bg-warning",
   confirmed: "bg-muted-foreground",
+  dispatched: "bg-edit",
   delivered: "bg-accept",
   cancelled: "",
 }
@@ -30,6 +31,13 @@ const STATUS_DOT: Record<OrderStatus, string> = {
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   if (status === "cancelled") return <Badge variant="neutral">{labels.orderStatus.cancelled}</Badge>
   return <Badge variant="outline"><Dot className={STATUS_DOT[status]} />{labels.orderStatus[status]}</Badge>
+}
+
+const DOCUMENT_DOT: Record<DocumentStatus, string> = { pending: "bg-warning", in_transit: "bg-edit", done: "bg-accept", cancelled: "" }
+
+export function DocumentStatusBadge({ status }: { status: DocumentStatus }) {
+  if (status === "cancelled") return <Badge variant="neutral">{labels.documentStatus.cancelled}</Badge>
+  return <Badge variant="outline"><Dot className={DOCUMENT_DOT[status]} />{labels.documentStatus[status]}</Badge>
 }
 
 /** Cuánto espera confirmación un pedido. En rojo cuando pasó el umbral de la configuración. */

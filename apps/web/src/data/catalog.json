@@ -1,100 +1,63 @@
 {
- "products": [
-  {
-   "sku": "COL-140",
-   "name": "Colchón Resortes Premium 140×190",
-   "price": 489900
-  },
-  {
-   "sku": "COL-160",
-   "name": "Colchón Espuma Alta Densidad 160×200",
-   "price": 612000
-  },
-  {
-   "sku": "SOM-140",
-   "name": "Sommier Clásico 140×190",
-   "price": 318400
-  },
-  {
-   "sku": "RES-140",
-   "name": "Respaldo tapizado 140",
-   "price": 172100
-  },
-  {
-   "sku": "SAB-QUE",
-   "name": "Juego de sábanas Queen 400 hilos",
-   "price": 96000
-  },
-  {
-   "sku": "PRO-IMP",
-   "name": "Protector impermeable 140×190",
-   "price": 42000
-  },
-  {
-   "sku": "ALM-VIS",
-   "name": "Almohada Viscoelástica",
-   "price": 38500
+  "fields": [
+    {
+      "id": "price",
+      "label": "Precio",
+      "description": "El precio de lista es distinto al de la master.",
+      "group": 1
+    },
+    {
+      "id": "salePrice",
+      "label": "Precio de oferta",
+      "description": "Falta la oferta de la master o tiene otro valor.",
+      "group": 1
+    },
+    {
+      "id": "availability",
+      "label": "Disponibilidad",
+      "description": "El producto figura sin stock o disponible al revés que en la master.",
+      "group": 1
+    },
+    {
+      "id": "missingProduct",
+      "label": "Producto faltante",
+      "description": "Un producto publicado en la master no está en el catálogo del vendedor.",
+      "group": 1
+    },
+    {
+      "id": "name",
+      "label": "Nombre",
+      "description": "El nombre del producto no coincide.",
+      "group": 2
+    },
+    {
+      "id": "category",
+      "label": "Categoría",
+      "description": "El producto está en otra categoría.",
+      "group": 2
+    },
+    {
+      "id": "variants",
+      "label": "Variantes",
+      "description": "Faltan o sobran variantes (medidas, modelos).",
+      "group": 2
+    },
+    {
+      "id": "mainImage",
+      "label": "Imagen principal",
+      "description": "La foto principal no es la de la master.",
+      "group": 3
+    },
+    {
+      "id": "description",
+      "label": "Descripción",
+      "description": "El texto del producto no coincide.",
+      "group": 3
+    }
+  ],
+  "groups": {
+    "1": "Precio y stock",
+    "2": "Nombre y categoría",
+    "3": "Imagen y descripción"
   }
- ],
- "fields": [
-  {
-   "id": "price",
-   "label": "Precio",
-   "description": "El precio de lista es distinto al de la master.",
-   "group": 1
-  },
-  {
-   "id": "salePrice",
-   "label": "Precio de oferta",
-   "description": "Falta la oferta de la master o tiene otro valor.",
-   "group": 1
-  },
-  {
-   "id": "availability",
-   "label": "Disponibilidad",
-   "description": "El producto figura sin stock o disponible al revés que en la master.",
-   "group": 1
-  },
-  {
-   "id": "missingProduct",
-   "label": "Producto faltante",
-   "description": "Un producto publicado en la master no está en el catálogo del vendedor.",
-   "group": 1
-  },
-  {
-   "id": "name",
-   "label": "Nombre",
-   "description": "El nombre del producto no coincide.",
-   "group": 2
-  },
-  {
-   "id": "category",
-   "label": "Categoría",
-   "description": "El producto está en otra categoría.",
-   "group": 2
-  },
-  {
-   "id": "variants",
-   "label": "Variantes",
-   "description": "Faltan o sobran variantes (medidas, modelos).",
-   "group": 2
-  },
-  {
-   "id": "mainImage",
-   "label": "Imagen principal",
-   "description": "La foto principal no es la de la master.",
-   "group": 3
-  },
-  {
-   "id": "description",
-   "label": "Descripción",
-   "description": "El texto del producto no coincide.",
-   "group": 3
-  }
- ],
- "groups": {
-  "1": "Precio y stock",
-  "2": "Nombre y categoría",
-  "3": "Imagen y descripción"
- }
 }

@@ -1,6 +1,6 @@
 # Gestor de pedidos en el KVM: https://pedidos.lsuarez-tools.com
 # Va en subdominio propio, sin prefijo /demos. Un dominio, dos contenedores:
-#   app  → la API: solo /health y /webhooks/* (Pedix). Sin basic auth: Pub/Sub no la sabría pasar.
+#   app  → la API: /api/* (con sesión), /health y /webhooks/* (Pedix, con JWT).
 #   web  → el front (todo lo demás); el ingreso lo pide la propia app.
 # El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
 services:
@@ -12,6 +12,8 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://gestor:${POSTGRES_PASSWORD}@db:5432/gestor
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-}
       PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-}
     networks: [proxy, interna]
@@ -30,7 +32,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
-      - traefik.http.routers.gestor-pedidos.rule=Host(`pedidos.lsuarez-tools.com`) && (Path(`/health`) || PathPrefix(`/webhooks`))
+      - traefik.http.routers.gestor-pedidos.rule=Host(`pedidos.lsuarez-tools.com`) && (Path(`/health`) || PathPrefix(`/webhooks`) || PathPrefix(`/api/`))
       # Le gana al front, que toma todo el dominio con prioridad 10.
       - traefik.http.routers.gestor-pedidos.priority=100
       - traefik.http.routers.gestor-pedidos.entrypoints=websecure
