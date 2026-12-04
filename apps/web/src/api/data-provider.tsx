@@ -5,7 +5,6 @@ import { createContext, type ReactNode, use, useCallback, useContext, useEffect,
 import { preload, setLatestVersion } from "./resource"
 
 interface DataState {
-  version: number
   /** Hay una lectura en curso (la pantalla sigue mostrando la anterior). */
   refreshing: boolean
   /** Última vez que se volvió a leer desde que se abrió la app; null si todavía no. */
@@ -13,7 +12,9 @@ interface DataState {
   refresh: () => void
 }
 
-const DataContext = createContext<DataState>({ version: 0, refreshing: false, refreshedAt: null, refresh: () => {} })
+/** Aparte del resto: que empiece o termine una lectura no redibuja a quienes solo leen datos. */
+const VersionContext = createContext(0)
+const DataContext = createContext<DataState>({ refreshing: false, refreshedAt: null, refresh: () => {} })
 
 let current: (() => void) | null = null
 /** Vuelve a leer desde afuera de React (después de guardar). */
@@ -52,17 +53,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
-  const value = useMemo(() => ({ version, refreshing, refreshedAt, refresh }), [version, refreshing, refreshedAt, refresh])
-  return <DataContext value={value}>{children}</DataContext>
+  const value = useMemo(() => ({ refreshing, refreshedAt, refresh }), [refreshing, refreshedAt, refresh])
+  return (
+    <VersionContext value={version}>
+      <DataContext value={value}>{children}</DataContext>
+    </VersionContext>
+  )
 }
 
 /** Lee un recurso de la API en la versión vigente (suspende hasta que llegue). */
 export function useData<T>(get: (version?: number) => Promise<T>): T {
   // `use` y no `useContext`: si suspende, React (en desarrollo) creería que cambió el orden de los hooks.
-  const { version } = use(DataContext)
+  const version = use(VersionContext)
   preload(version)
   return use(get(version))
 }
+
+/** Cambia con cada lectura: para volver a pedir algo que no es un recurso compartido. */
+export const useDataVersion = () => useContext(VersionContext)
 
 /** Estado de la lectura y la acción de volver a leer. */
 export const useDataRefresh = () => useContext(DataContext)

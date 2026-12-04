@@ -19,6 +19,9 @@ export interface OrderFilters {
 }
 
 export const ALL = "all"
+/** Qué se ve del pedido abierto: el detalle, el formulario o el remito (`?ver=`). */
+export const ORDER_MODES = ["ver", "editar", "remito"] as const
+export type OrderMode = (typeof ORDER_MODES)[number]
 export const STATUSES: OrderStatus[] = ["pending", "confirmed", "dispatched", "delivered", "cancelled"]
 export const STATUS_FILTERS: StatusFilter[] = ["open", "shortage", ...STATUSES, ALL]
 

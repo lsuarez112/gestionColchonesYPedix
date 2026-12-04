@@ -117,7 +117,7 @@ transform/opacity/filter, y sin clases `transition-*` en un elemento que anima M
 | Textos compartidos | `src/data/labels.json` (estados, medios de pago, períodos), `src/data/navigation.json` |
 | Dominio | `src/components/domain/`: `SellerAvatar`, `SellerDot`, `SellerName`, `sellerColor`, `ConnectionBadge`, `CatalogBadge`, `OrderStatusBadge`, `WaitChip`, `MissingValue`, `StatCard`, `Change`, `PageHeader`, `Section`, `ContentCard`, `CardLink`, `ChartLegend`, `BarList`, `EmptyState` |
 | Avisos | `src/lib/toast.ts` + `src/components/layout/notifications.tsx` |
-| DataTable (orden, búsqueda, filtros, columnas, paginación) | `src/components/data-table/` — ver más abajo |
+| DataTable (orden, búsqueda, filtros, columnas, carga por scroll) | `src/components/data-table/` — ver más abajo |
 | Gráficos BKlit | `src/components/charts/` (`bar-chart`, `bar`, `bar-x-axis`, `area-chart`, `area`, `x-axis`, `grid`, `tooltip`, `sparkline`) |
 | shadcn | `src/components/ui/` |
 
@@ -138,7 +138,8 @@ const columns: DataTableColumn<Order>[] = [
   initialSorting={[{ id: "createdAt", desc: true }]} onRowClick={o => abrir(o)} />
 ```
 
-`compact` = sin buscador ni paginación (tablas de 4–7 filas). `meta.title` da el nombre en el menú “Columnas”.
+Las filas entran de a 30 al bajar (`useScrollPages`, que también usan las tarjetas del teléfono). Pasar `data` y `columns` con
+`useMemo`: las filas solo se redibujan si cambian. `compact` = entera, sin buscador ni scroll propio (tablas de 4–7 filas). `meta.title` da el nombre en el menú “Columnas”.
 
 ## Módulos
 
@@ -149,7 +150,7 @@ Estado: pendiente · en curso · migrado · verificado
 | Fundación | — | `src/{app,api,lib,components}` | migrado | principal | — | Shell, tokens, datos, DataTable |
 | Componentes (referencia) | `/componentes` | `features/components` | migrado | agente | fundación | Solo en la maqueta; sale de producción |
 | Hoy | `/hoy` | `features/today` | migrado | principal | fundación | Dashboard: indicadores (contra ayer a esta hora), ventas 14 días, ventas por tienda, espera de los por confirmar, los que más esperan, alertas por vendedor y gravedad, precio y stock. Cada tarjeta lleva a su tabla filtrada |
-| Pedidos | `/pedidos` | `features/orders` | migrado | agente | fundación | DataTable + detalle en Sheet; `?pedido=`, `?estado=pending`; teléfono: tarjetas + “Cargar más” + filtros en Sheet. Columnas reutilizables: `createOrderColumns` |
+| Pedidos | `/pedidos` | `features/orders` | migrado | agente | fundación | DataTable con menú “…” + detalle en modal; `?pedido=`, `?ver=editar\|remito`, `?estado=pending`; teléfono: tarjetas + filtros en Sheet. Columnas reutilizables: `createOrderColumns` |
 | Alertas | `/alertas` | `features/alerts` | migrado | agente | fundación | Por vendedor / por producto, ignorar vs posponer, aviso por WhatsApp en cola. URL: `?vendedor=` `?sku=` `?tipo=1\|2\|3` `?estado=ignoradas` `?vista=producto\|vendedor` |
 | Vendedores | `/vendedores` | `features/sellers` | migrado | agente | fundación | Tarjeta por tienda (problemas primero) con sparkline y variación + tabla “El día por tienda” (salió de Hoy). `?periodo=` |
 | Ficha de vendedor | `/vendedores/:sellerId/:tab?` | `features/sellers` | migrado | agente | Pedidos | Tabs Resumen / Pedidos / Catálogo / Actividad / Tienda en la URL; la tienda embebida carga solo al tocar “Cargar la vista previa” |

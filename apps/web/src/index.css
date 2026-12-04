@@ -382,6 +382,17 @@
   }
 }
 
+/* Barras de scroll nativas (página, diálogos, menús) iguales a las del ScrollArea: una píldora fina, sin flechas
+   ni fondo. Firefox no tiene ::-webkit-scrollbar y usa las propiedades estándar, que en los demás lo anularían. */
+:root { --scrollbar-thumb: color-mix(in oklab, var(--muted-foreground) 45%, transparent); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--scrollbar-thumb) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+}
+
 /* Scroll de las tarjetas: el contenido se desvanece en el borde por donde sigue, así se nota
    que hay más sin mostrar una línea dura. Las variables las pone el ScrollArea de Base UI. */
 [data-slot="scroll-area-viewport"] {

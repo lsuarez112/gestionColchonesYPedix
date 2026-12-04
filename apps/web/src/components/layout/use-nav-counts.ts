@@ -3,14 +3,10 @@ import { offlineSellers, openAlerts } from "@/lib/metrics"
 import { isAdmin } from "@/lib/session"
 import { shortages } from "@/lib/stock"
 
-/** Contadores de la navegación y frescura de los datos, siempre a la vista. */
-export function useNavCounts() {
-  const alerts = useData(getAlerts)
-  const orders = useData(getOrders)
-  const products = useData(getProducts)
-  const documents = useData(getDocuments)
-  const sellers = useData(getSellers)
-  const { settings, users } = useData(getAccount)
+type Read<T extends () => Promise<unknown>> = Awaited<ReturnType<T>>
+type Data = [Read<typeof getAlerts>, Read<typeof getOrders>, Read<typeof getProducts>, Read<typeof getDocuments>, Read<typeof getSellers>, Read<typeof getAccount>]
+
+function count([alerts, orders, products, documents, sellers, { settings, users }]: Data) {
   const online = sellers.filter(s => s.connection === "ok")
   return {
     counts: {
@@ -26,4 +22,16 @@ export function useNavCounts() {
     minutesSinceRead: online.length ? Math.min(...online.map(s => s.minutesSinceRead)) : 0,
     offline: offlineSellers(sellers).length,
   }
+}
+
+let last: { data: Data; result: ReturnType<typeof count> } | undefined
+/** Lo piden varios contadores a la vez: se calcula una vez por lectura de datos. */
+function countOnce(data: Data) {
+  if (!last || data.some((d, i) => d !== last!.data[i])) last = { data, result: count(data) }
+  return last.result
+}
+
+/** Contadores de la navegación y frescura de los datos, siempre a la vista. */
+export function useNavCounts() {
+  return countOnce([useData(getAlerts), useData(getOrders), useData(getProducts), useData(getDocuments), useData(getSellers), useData(getAccount)])
 }

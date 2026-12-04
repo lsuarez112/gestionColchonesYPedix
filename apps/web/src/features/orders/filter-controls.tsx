@@ -1,6 +1,5 @@
-import { Search } from "lucide-react"
 import type { Seller } from "@/api/types"
-import { Input } from "@/components/ui/input"
+import { SearchField } from "@/components/domain/search-field"
 import labels from "@/data/labels.json"
 import copy from "./copy.json"
 import { ALL, STATUS_FILTERS, type OrderSort } from "./order-utils"
@@ -17,20 +16,6 @@ export const statusOptions: Option[] = STATUS_FILTERS.map(s => ({ value: s, labe
 
 export const sortOptions: Option[] = (Object.keys(copy.orderBy) as OrderSort[]).map(k => ({ value: k, label: copy.orderBy[k] }))
 
-export function OrderSearch({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
-  return (
-    <div className={className}>
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          placeholder={copy.search}
-          aria-label={copy.search}
-          className="pl-8 max-md:h-11"
-        />
-      </div>
-    </div>
-  )
+export function OrderSearch(props: { value: string; onChange: (v: string) => void; className?: string }) {
+  return <SearchField label={copy.search} {...props} />
 }

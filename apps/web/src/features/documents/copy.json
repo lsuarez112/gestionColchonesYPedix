@@ -18,7 +18,6 @@
   "allTypes": "Todos los tipos",
   "waiting": "Esperan una acción",
   "history": "Historial",
-  "loadMore": "Cargar más",
   "columns": { "number": "Documento", "route": "Tienda", "items": "Artículos", "status": "Estado", "by": "Cargó", "date": "Fecha" },
   "units": ["unidad", "unidades"],
   "open": "Abrir {number}",

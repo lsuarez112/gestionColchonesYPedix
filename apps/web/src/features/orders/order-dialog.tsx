@@ -23,7 +23,7 @@ import copy from "./copy.json"
 import { OrderForm } from "./order-form"
 import { OrderNote } from "./order-note"
 import { coveringStore, isOpen, nextStatus } from "./order-rules"
-import { TOUCH, useSave } from "./order-utils"
+import { TOUCH, useSave, type OrderMode } from "./order-utils"
 import { formatDeliveryDate, RemitoView } from "./remito"
 
 const t = copy.detail
@@ -48,11 +48,11 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   )
 }
 
-type Mode = "view" | "edit" | "remito"
-
 /** `open`: el pedido que se ve, "new" para cargar uno, o null (cerrado). */
-export function OrderDialog({ open, sellers, onSaved, onClose }: {
+export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, onSaved, onClose }: {
   open: Order | "new" | null
+  mode: OrderMode
+  onMode: (mode: OrderMode) => void
   sellers: Map<string, Seller>
   /** Recibe el pedido como quedó guardado. */
   onSaved: (order: Order) => void
@@ -60,15 +60,12 @@ export function OrderDialog({ open, sellers, onSaved, onClose }: {
 }) {
   // Se conserva lo último que se vio para que el contenido no desaparezca durante la animación de cierre.
   const [shown, setShown] = useState(open)
-  const [mode, setMode] = useState<Mode>("view")
-  if (open && open !== shown) {
-    const idOf = (v: Order | "new" | null) => (v === "new" ? v : v?.id)
-    if (idOf(open) !== idOf(shown)) setMode("view")
-    setShown(open)
-  }
+  const [mode, setShownMode] = useState(openMode)
+  if (open && open !== shown) setShown(open)
+  if (open && openMode !== mode) setShownMode(openMode)
   const order = shown === "new" ? null : shown
   const seller = order ? sellers.get(order.sellerId) : undefined
-  const form = shown === "new" || mode === "edit"
+  const form = shown === "new" || mode === "editar"
   const f = copy.form
 
   return (
@@ -85,18 +82,18 @@ export function OrderDialog({ open, sellers, onSaved, onClose }: {
       >
         <header className={cn("relative flex flex-col gap-1 border-b px-4 pt-4 pr-14 pb-3 sm:px-5", TOUCH)}>
           <div className="flex items-center gap-2">
-            {order && mode !== "view" && (
-              <Button variant="ghost" size="icon-sm" className="-my-2 -ml-2" aria-label={f.back} onClick={() => setMode("view")}>
+            {order && mode !== "ver" && (
+              <Button variant="ghost" size="icon-sm" className="-my-2 -ml-2" aria-label={f.back} onClick={() => setMode("ver")}>
                 <ArrowLeft />
               </Button>
             )}
             <DialogTitle className="text-lg font-semibold">
-              {!order ? f.newTitle : mode === "edit" ? f.editTitle : mode === "remito" ? copy.remito.title : t.title}
+              {!order ? f.newTitle : mode === "editar" ? f.editTitle : mode === "remito" ? copy.remito.title : t.title}
               {order && <span className="font-mono text-base font-medium"> {order.number}</span>}
             </DialogTitle>
           </div>
           <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]">
-            {!order ? f.newDescription : mode === "edit" ? f.editDescription : mode === "remito" ? copy.remito.description : (
+            {!order ? f.newDescription : mode === "editar" ? f.editDescription : mode === "remito" ? copy.remito.description : (
               <>
                 <span>{formatShortDate(order.createdAt)}</span>
                 {seller && <><span aria-hidden="true">·</span><SellerName seller={seller} className="text-foreground" /></>}
@@ -110,10 +107,10 @@ export function OrderDialog({ open, sellers, onSaved, onClose }: {
 
         {shown === "new" ? (
           <OrderForm onSaved={onSaved} onBack={onClose} />
-        ) : order && mode === "edit" ? (
-          <OrderForm order={order} onSaved={saved => { onSaved(saved); setMode("view") }} onBack={() => setMode("view")} />
+        ) : order && mode === "editar" ? (
+          <OrderForm order={order} onSaved={saved => { onSaved(saved); setMode("ver") }} onBack={() => setMode("ver")} />
         ) : order && mode === "remito" ? (
-          <RemitoView order={order} seller={seller} onSaved={onSaved} onBack={() => setMode("view")} />
+          <RemitoView order={order} seller={seller} onSaved={onSaved} onBack={() => setMode("ver")} />
         ) : (
           order && <Detail key={order.id} order={order} seller={seller} setMode={setMode} onSaved={onSaved} />
         )}
@@ -122,7 +119,7 @@ export function OrderDialog({ open, sellers, onSaved, onClose }: {
   )
 }
 
-function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Seller | undefined; setMode: (mode: Mode) => void; onSaved: (order: Order) => void }) {
+function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Seller | undefined; setMode: (mode: OrderMode) => void; onSaved: (order: Order) => void }) {
   const { settings, users } = useData(getAccount)
   const products = useData(getProducts)
   const stores = useData(getStores)
@@ -181,7 +178,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                   <StoreIcon />{fill(t.moveTo, { store: storeName(covering) })}
                 </Button>
               ) : otherStores.length > 0 && (
-                <Button variant="outline" className="text-foreground" onClick={() => setMode("edit")}><StoreIcon />{t.changeStore}</Button>
+                <Button variant="outline" className="text-foreground" onClick={() => setMode("editar")}><StoreIcon />{t.changeStore}</Button>
               )}
             </div>
           </div>
@@ -279,7 +276,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
         </div>
 
         <div className="flex flex-wrap gap-2 border-t pt-4">
-          {order.status !== "cancelled" && <Button variant="outline" onClick={() => setMode("edit")}><Pencil />{t.edit}</Button>}
+          {order.status !== "cancelled" && <Button variant="outline" onClick={() => setMode("editar")}><Pencil />{t.edit}</Button>}
           {open && (
             <Button variant="edit-soft" disabled={saving} onClick={() => run(() => updateOrder(order.id, { claimedBy: mine ? null : CURRENT_USER_ID }), mine ? t.releaseToast : t.claimToast)}>
               <User />{mine ? t.release : t.claim}

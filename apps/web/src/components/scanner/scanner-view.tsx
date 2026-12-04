@@ -44,7 +44,7 @@ function drawVisible(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
   return true
 }
 
-export function ScannerView({ onCode, identify = defaultIdentify, result, paused = false, className }: {
+export function ScannerView({ onCode, identify = defaultIdentify, result, paused = false, autoStart = true, className }: {
   /** Texto leído, tal cual. Interpretarlo con `parseCode`. Devolver `false` suena y vibra como error. */
   onCode: (text: string) => unknown
   /** Qué es lo leído: dos códigos con el mismo valor (QR y barras de un artículo) cuentan como uno. */
@@ -53,6 +53,8 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
   result?: { ok: boolean; text: string } | null
   /** Deja de leer sin apagar la cámara (por ejemplo, con un diálogo abierto encima). */
   paused?: boolean
+  /** Con `false`, la cámara espera a que la pidan con un botón. */
+  autoStart?: boolean
   className?: string
 }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -61,6 +63,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
   const track = useRef<MediaStreamTrack | null>(null)
   const seen = useRef(new Map<string, number>())
   const [camera, setCamera] = useState<CameraState>("starting")
+  const [wanted, setWanted] = useState(autoStart)
   const [attempt, setAttempt] = useState(0)
   const [readerFailed, setReaderFailed] = useState(false)
   const [photoError, setPhotoError] = useState("")
@@ -100,7 +103,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
 
   // La cámara se apaga al salir de la pantalla o minimizar la app.
   useEffect(() => {
-    if (!visible) return
+    if (!visible || !wanted) return
     let stopped = false
     let timer = 0
     let stream: MediaStream | undefined
@@ -162,7 +165,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
       setCamera("starting")
       setTorch(null)
     }
-  }, [visible, attempt])
+  }, [visible, wanted, attempt])
 
   const toggleTorch = () => {
     const next = !torch
@@ -196,7 +199,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="relative">
-        <div className={cn("relative w-full overflow-hidden rounded-xl bg-black ring-1 ring-foreground/10", camera === "unavailable" ? "h-24" : "h-[clamp(8.5rem,24svh,17rem)]")}>
+        {wanted && <div className={cn("relative w-full overflow-hidden rounded-xl bg-black ring-1 ring-foreground/10", camera === "unavailable" ? "h-24" : "h-[clamp(8.5rem,24svh,17rem)]")}>
           <video ref={video} muted playsInline aria-hidden="true" className={cn("size-full object-cover", camera !== "on" && "opacity-0")} />
           {camera === "on" ? (
             <div className="pointer-events-none absolute inset-3 rounded-lg ring-2 ring-white/70" aria-hidden="true" />
@@ -214,7 +217,7 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
               {torch ? <FlashlightOff /> : <Flashlight />}
             </Button>
           )}
-        </div>
+        </div>}
         <div role="status" className={cn("pointer-events-none flex justify-center", camera === "on" ? "absolute inset-x-5 bottom-5" : message && "mt-2")}>
           {message && (
             <m.p
@@ -239,6 +242,9 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
           <Keyboard className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input ref={codeInput} onInput={e => { if (e.currentTarget.value.length === 1) typingSince.current = e.timeStamp }} aria-label="Código" placeholder="Escribir o leer con pistola" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="done" className="h-11 bg-card pl-9 text-base md:text-base" />
         </div>
+        {!wanted && (
+          <Button type="button" variant="outline" size="icon" className="size-11 bg-card" aria-label="Usar la cámara" onClick={() => setWanted(true)}><Camera /></Button>
+        )}
         <label className="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border bg-card has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
           <ImageUp className="size-4" aria-hidden="true" />
           <input type="file" accept="image/*" capture="environment" aria-label="Leer desde una foto" className="absolute inset-0 cursor-pointer opacity-0" onChange={readPhoto} />

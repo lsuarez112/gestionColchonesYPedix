@@ -9,11 +9,19 @@ export function stockOf(product: Product, storeId: string | null) {
   return { onHand, reserved, available: onHand - reserved }
 }
 
+const indexes = new WeakMap<Product[], Map<string, Product>>()
+/** Artículo por SKU: el índice se arma una vez por lectura de datos. */
+function bySku(products: Product[], sku: string) {
+  let index = indexes.get(products)
+  if (!index) indexes.set(products, (index = new Map(products.map(p => [p.sku, p]))))
+  return index.get(sku)
+}
+
 /** Unidades que faltan en la tienda de un pedido para cumplirlo (lo disponible ya descuenta lo reservado, incluido este pedido). */
 export function shortages(order: Order, products: Product[]) {
   if (order.stockOut || order.status === "cancelled") return []
   return order.items.flatMap(item => {
-    const product = products.find(p => p.sku === item.sku)
+    const product = bySku(products, item.sku)
     const missing = product ? Math.min(item.quantity, -stockOf(product, order.storeId).available) : item.quantity
     return missing > 0 ? [{ sku: item.sku, name: item.name, missing }] : []
   })

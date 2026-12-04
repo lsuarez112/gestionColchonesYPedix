@@ -1,18 +1,19 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router"
-import { PackagePlus, Plus, Search, SearchX, Store } from "lucide-react"
+import { PackagePlus, Plus, SearchX, Store } from "lucide-react"
 import { getAccount, getDocuments, getProducts, getStores, useData, useDataRefresh, type DocumentType, type StockDocument } from "@/api"
 import { DataTable, type DataTableColumn } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
+import { SearchField } from "@/components/domain/search-field"
 import { DocumentStatusBadge } from "@/components/domain/status-badges"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import labels from "@/data/labels.json"
 import { Choice } from "@/components/domain/form-fields"
 import { PanelDialog, PanelHeader } from "@/features/stock/panel-dialog"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatShortDate } from "@/lib/format"
 import copy from "./copy.json"
@@ -20,7 +21,6 @@ import { DocumentForm } from "./document-form"
 import { DocumentPanel, Route, unitsOf } from "./document-panel"
 
 const ALL = "all"
-const PAGE = 15
 const TYPES = Object.keys(DOCUMENT_ICONS) as DocumentType[]
 const isWaiting = (d: StockDocument) => d.status === "pending" || d.status === "in_transit"
 
@@ -36,12 +36,14 @@ export default function Page() {
   /** Recién creado: se muestra aunque la lista todavía se esté releyendo. */
   const [created, setCreated] = useState<StockDocument | null>(null)
 
-  const storeName = (id: string | null) => stores.find(s => s.id === id)?.name ?? ""
-  const search = query.trim().toLowerCase()
-  const visible = documents
-    .filter(d => type === ALL || d.type === type)
-    .filter(d => !search || [d.number, storeName(d.fromStoreId), storeName(d.toStoreId), ...d.items.flatMap(i => [i.name, i.sku])].join(" ").toLowerCase().includes(search))
-    .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a))) // el resto ya viene del más nuevo al más viejo
+  const visible = useMemo(() => {
+    const storeName = (id: string | null) => stores.find(s => s.id === id)?.name ?? ""
+    const search = query.trim().toLowerCase()
+    return documents
+      .filter(d => type === ALL || d.type === type)
+      .filter(d => !search || [d.number, storeName(d.fromStoreId), storeName(d.toStoreId), ...d.items.flatMap(i => [i.name, i.sku])].join(" ").toLowerCase().includes(search))
+      .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a))) // el resto ya viene del más nuevo al más viejo
+  }, [documents, stores, type, query])
 
   const open = (document: StockDocument) => setParams({ documento: String(document.id) })
   const close = () => setParams({}, { replace: true })
@@ -97,10 +99,7 @@ export default function Page() {
 
   const toolbar = (
     <div className="flex flex-col gap-2 max-md:mb-3 md:flex-row">
-      <div className="relative md:w-72">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={copy.search} aria-label={copy.search} className="h-11 pl-8 md:h-8" />
-      </div>
+      <SearchField label={copy.search} value={query} onChange={setQuery} className="md:w-72" />
       <Choice
         label={copy.type}
         value={type}
@@ -140,7 +139,7 @@ export default function Page() {
       {isMobile && toolbar}
       {isMobile ? (
         visible.length
-          ? <DocumentCards key={`${type} ${search}`} documents={visible} onOpen={open} />
+          ? <DocumentCards documents={visible} onOpen={open} />
           : <div className="rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">{empty}</div>
       ) : (
         <DocumentTable toolbar={toolbar} documents={visible} onOpen={open} empty={empty} />
@@ -157,15 +156,14 @@ interface ListProps {
 
 /** Teléfono: primero lo que espera una acción, después el historial. */
 function DocumentCards({ documents, onOpen }: ListProps) {
-  const [shown, setShown] = useState(PAGE)
+  const [history, more] = useScrollPages(documents.filter(d => !isWaiting(d)))
   const groups = [
     { title: copy.waiting, rows: documents.filter(isWaiting) },
-    { title: copy.history, rows: documents.filter(d => !isWaiting(d)).slice(0, shown) },
+    { title: copy.history, rows: history },
   ].filter(g => g.rows.length)
-  const total = documents.filter(d => !isWaiting(d)).length
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="relative flex flex-col gap-5">
       {groups.map(group => (
         <section key={group.title}>
           <h2 className="mb-2 text-sm font-semibold">{group.title}</h2>
@@ -195,7 +193,7 @@ function DocumentCards({ documents, onOpen }: ListProps) {
           </ul>
         </section>
       ))}
-      {total > shown && <Button variant="outline" className="h-11" onClick={() => setShown(n => n + PAGE)}>{copy.loadMore}</Button>}
+      {more}
     </div>
   )
 }

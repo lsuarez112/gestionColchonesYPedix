@@ -100,9 +100,6 @@
     "empty": "Sin pedidos en este período",
     "emptyDescription": "Probá con un período más largo.",
     "emptyAction": "Ver 30 días",
-    "loadMore": "Cargar más",
-    "remaining": "quedan",
-    "noMore": "No hay más pedidos.",
     "emptyOffline": "No hay pedidos leídos en este período",
     "sales": "en ventas"
   },

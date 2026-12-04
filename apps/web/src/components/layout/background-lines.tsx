@@ -2,8 +2,8 @@ import BackgroundPaths from "@/components/kokonutui/background-paths"
 
 /**
  * Fondo de líneas de KokonutUI, fijo detrás de toda la app: no se mueve con el scroll y no
- * recibe el puntero. Va tenue a propósito (token --background-lines) y fluye lento; con
- * prefers-reduced-motion queda quieto, y se pausa cuando la pestaña no está visible.
+ * recibe el puntero. Va tenue a propósito (token --background-lines). Se dibuja al entrar y queda quieto:
+ * en movimiento ocupaba el procesador todo el tiempo, también con la app sin usar.
  */
 export function BackgroundLines() {
   return (
@@ -13,7 +13,7 @@ export function BackgroundLines() {
         count={36}
         spread={0.9}
         angle={-10}
-        speed={0.25}
+        speed={0}
         interactive={false}
       >
         {null}

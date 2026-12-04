@@ -1,18 +1,29 @@
 import * as React from "react"
 import { cn } from "cn"
+import { ScrollArea } from "@/components/ui/scroll-area"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  viewportClassName,
+  more,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** Para limitar el alto: va en el elemento que hace scroll. */
+  viewportClassName?: string
+  /** Marca de fin de lista (useScrollPages). */
+  more?: React.ReactNode
+}) {
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
-    </div>
+    <ScrollArea className="w-full" viewportClassName={viewportClassName}>
+      <div className="relative">
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+        {more}
+      </div>
+    </ScrollArea>
   )
 }
 

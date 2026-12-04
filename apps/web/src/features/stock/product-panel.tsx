@@ -2,19 +2,19 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { Pencil, Tags, type LucideIcon } from "lucide-react"
-import { getAccount, getDocuments, getOrders, request, useData, useDataRefresh, type DocumentType, type Movement, type Product, type Store } from "@/api"
+import { getAccount, getDocuments, getOrders, request, useData, useDataVersion, type DocumentType, type Movement, type Product, type Store } from "@/api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
 import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatCurrency, formatShortDate } from "@/lib/format"
 import { stockOf } from "@/lib/stock"
+import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { PanelBlock, PanelBody, PanelFooter, PanelHeader } from "./panel-dialog"
 
 const t = copy.detail
-const PAGE = 8
 
 export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
   product: Product
@@ -104,11 +104,11 @@ function Movements({ sku, stores }: { sku: string; stores: Store[] }) {
   const documents = useData(getDocuments)
   const orders = useData(getOrders)
   const { users } = useData(getAccount)
-  const { version } = useDataRefresh()
+  const version = useDataVersion()
   const [movements, setMovements] = useState<Movement[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [shown, setShown] = useState(PAGE)
+  const [visible, more] = useScrollPages(movements ?? [])
 
   useEffect(() => {
     let live = true
@@ -138,9 +138,9 @@ function Movements({ sku, stores }: { sku: string; stores: Store[] }) {
   }
 
   return (
-    <>
+    <div className="relative">
       <ul className="flex flex-col divide-y">
-        {movements.slice(0, shown).map(m => {
+        {visible.map(m => {
           const { label, to } = reason(m)
           return (
             <li key={m.id} className="flex items-start gap-3 py-2">
@@ -161,7 +161,7 @@ function Movements({ sku, stores }: { sku: string; stores: Store[] }) {
           )
         })}
       </ul>
-      {movements.length > shown && <Button variant="outline" className="h-11" onClick={() => setShown(n => n + PAGE * 3)}>{t.more}</Button>}
-    </>
+      {more}
+    </div>
   )
 }

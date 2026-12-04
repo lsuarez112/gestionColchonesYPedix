@@ -8,7 +8,7 @@ import { resource } from "./resource"
 import type { Account, Alert, Catalog, Order, Product, Seller, StockDocument, Store, User } from "./types"
 
 export type * from "./types"
-export { DataProvider, useData, useDataRefresh } from "./data-provider"
+export { DataProvider, useData, useDataRefresh, useDataVersion } from "./data-provider"
 export { ApiError, newRequestId, request } from "./client"
 
 export const getStores = resource(() => request<Store[]>("GET", "/stores"))

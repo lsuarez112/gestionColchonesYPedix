@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { Link, useNavigate } from "react-router"
 import { ArrowRight, ReceiptText } from "lucide-react"
 import { getProducts, useData } from "@/api"
@@ -15,15 +15,12 @@ import copy from "./copy.json"
 import { OfflineEmpty } from "./offline-empty"
 import { orderLink, ordersLink } from "./sellers-data"
 
-const PAGE = 10
-
 /** Pedidos del vendedor en el período. Reutiliza las columnas de Pedidos; abrir uno navega a /pedidos?pedido=. */
 export function OrdersTab({ seller, orders, sellers, settings, period }: { seller: Seller; orders: Order[]; sellers: Seller[]; settings: Settings; period: Period }) {
   const t = copy.orders
   const navigate = useNavigate()
   const products = useData(getProducts)
   const isMobile = useIsMobile()
-  const [shown, setShown] = useState(PAGE)
   const [from, to] = PERIOD_DAYS[period]
   const inPeriod = useMemo(
     () =>
@@ -65,7 +62,7 @@ export function OrdersTab({ seller, orders, sellers, settings, period }: { selle
     <div className="flex flex-col gap-3">
       {inPeriod.length > 0 && <p className="text-[0.8125rem] text-muted-foreground">{line}</p>}
       {isMobile ? (
-        <OrderCards orders={inPeriod} sellers={sellers} settings={settings} products={products} pageSize={PAGE} shown={shown} onShowMore={() => setShown(n => n + PAGE)} onOpen={open} empty={empty} />
+        <OrderCards orders={inPeriod} sellers={sellers} settings={settings} products={products} onOpen={open} empty={empty} />
       ) : (
         <DataTable
           label={fill(t.label, { name: seller.name })}

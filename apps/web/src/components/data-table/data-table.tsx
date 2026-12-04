@@ -1,7 +1,9 @@
 import { SearchX } from "lucide-react"
 import { EmptyState } from "@/components/domain/empty-state"
-import { useState, type ReactNode } from "react"
+import { SearchField } from "@/components/domain/search-field"
+import { memo, useState, type MouseEvent, type ReactNode } from "react"
 import {
+  FlexRender,
   useTable,
   type ColumnDef,
   type ColumnFiltersState,
@@ -11,7 +13,7 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table"
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, Settings2 } from "lucide-react"
+import { Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -21,9 +23,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { cn } from "@/lib/utils"
 import { features, type DataTableFeatures } from "./features"
 
@@ -47,14 +48,13 @@ export interface DataTableProps<TData extends RowData> {
   filters?: (table: DataTableInstance<TData>) => ReactNode
   initialSorting?: SortingState
   initialHidden?: ColumnVisibilityState
-  pageSize?: number
   /** La fila entera abre el detalle (critica.md: "fila entera clickeable"). */
   onRowClick?: (row: TData) => void
   /** Marca de fila (ej. tienda sin conexión). */
   rowClassName?: (row: Row<DataTableFeatures, TData>) => string | undefined
   /** Texto (se muestra como estado vacío chico) o un <EmptyState> propio con acción. */
   empty?: ReactNode
-  /** Sin buscador ni paginación: para tablas cortas (4 vendedores, 7 productos). */
+  /** Entera, sin buscador ni scroll propio: para tablas cortas (4 vendedores, 7 productos). */
   compact?: boolean
   labels?: Partial<typeof LABELS>
 }
@@ -62,15 +62,33 @@ export interface DataTableProps<TData extends RowData> {
 const LABELS = {
   columns: "Columnas",
   columnsTitle: "Mostrar columnas",
-  rowsPerPage: "Filas por página",
-  page: (n: number, of: number) => `Página ${n} de ${of}`,
   results: (n: number) => (n === 1 ? "1 resultado" : `${n} resultados`),
   noResults: "No hay resultados para este filtro.",
-  first: "Primera página",
-  previous: "Página anterior",
-  next: "Página siguiente",
-  last: "Última página",
 }
+
+const metaOf = (def: unknown) => (def as { meta?: DataTableColumnMeta }).meta
+
+interface BodyRowProps {
+  row: Row<DataTableFeatures, RowData>
+  className: string
+  /** Solo para comparar: si cambian, la fila se tiene que volver a dibujar. */
+  columns: unknown
+  visibility: unknown
+}
+
+/** Se redibuja solo si cambió su dato o las columnas: abrir un detalle o cargar más filas no toca las que ya están. */
+const BodyRow = memo(function BodyRow({ row, className }: BodyRowProps) {
+  return (
+    <TableRow className={className}>
+      {row.getVisibleCells().map(cell => (
+        <TableCell key={cell.id} className={cn("h-11 px-4", metaOf(cell.column.columnDef)?.className)}>
+          <FlexRender cell={cell} />
+        </TableCell>
+      ))}
+    </TableRow>
+  )
+  // TanStack crea las filas de nuevo al filtrar: lo que dice si cambió es su dato.
+}, (a, b) => a.row.original === b.row.original && a.className === b.className && a.columns === b.columns && a.visibility === b.visibility)
 
 export function DataTable<TData extends RowData>({
   columns,
@@ -80,7 +98,6 @@ export function DataTable<TData extends RowData>({
   filters,
   initialSorting = [],
   initialHidden = {},
-  pageSize = 10,
   onRowClick,
   rowClassName,
   empty,
@@ -92,25 +109,31 @@ export function DataTable<TData extends RowData>({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(initialHidden)
   const [globalFilter, setGlobalFilter] = useState("")
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: compact ? Number.MAX_SAFE_INTEGER : pageSize })
 
   const table = useTable({
     features,
     data,
     columns,
+    // Por dato y no por posición: al buscar u ordenar, las filas que siguen se reutilizan.
+    getRowId: (row, index) => String((row as { id?: unknown }).id ?? (row as { sku?: unknown }).sku ?? index),
     globalFilterFn: "includesString",
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setGlobalFilter,
-    onPaginationChange: setPagination,
-    state: { sorting, columnFilters, columnVisibility, globalFilter, pagination },
+    state: { sorting, columnFilters, columnVisibility, globalFilter },
   })
 
   const rows = table.getRowModel().rows
-  const total = table.getFilteredRowModel().rows.length
+  const [visible, more] = useScrollPages(rows, compact ? Infinity : undefined)
   const hideable = table.getAllColumns().filter(c => c.getCanHide())
-  const metaOf = (def: unknown) => (def as { meta?: DataTableColumnMeta }).meta
+  // Un solo escucha para todas las filas. Un menú o diálogo abierto desde una fila está fuera de la tabla en la
+  // página, así que lo que se toca ahí no la abre. Con teclado se entra por el botón o enlace de la primera celda.
+  const openRow = (event: MouseEvent) => {
+    const target = event.target as Element
+    const row = event.currentTarget.contains(target) && rows[target.closest("tr")!.sectionRowIndex]
+    if (row) onRowClick?.(row.original)
+  }
   const showToolbar = !!search || !!filters || (!compact && hideable.length > 0)
 
   return (
@@ -118,17 +141,7 @@ export function DataTable<TData extends RowData>({
       {showToolbar && (
         <div className="flex flex-wrap items-center gap-2">
           {search && (
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={globalFilter}
-                onChange={e => { setGlobalFilter(e.target.value); table.setPageIndex(0) }}
-                placeholder={search.placeholder}
-                aria-label={search.placeholder}
-                className="pl-8"
-              />
-            </div>
+            <SearchField label={search.placeholder} value={globalFilter} onChange={setGlobalFilter} className="w-full sm:w-64" />
           )}
           {filters?.(table)}
           {!compact && hideable.length > 0 && (
@@ -153,7 +166,12 @@ export function DataTable<TData extends RowData>({
       )}
 
       <div className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
-        <Table aria-label={label}>
+        <Table
+          aria-label={label}
+          // Escritorio: el encabezado queda fijo y el scroll es de la tabla. Teléfono: scroll de la página.
+          viewportClassName={compact ? undefined : "[--fade-start:0px]! md:max-h-[max(20rem,calc(100svh-19.5rem))]"}
+          more={more}
+        >
           <TableHeader>
             {table.getHeaderGroups().map(group => (
               <TableRow key={group.id} className="hover:bg-transparent">
@@ -162,7 +180,7 @@ export function DataTable<TData extends RowData>({
                   return (
                     <TableHead
                       key={h.id}
-                      className={cn("h-10 px-4 text-[0.8125rem] text-muted-foreground", metaOf(h.column.columnDef)?.className)}
+                      className={cn("h-10 px-4 text-[0.8125rem] text-muted-foreground", !compact && "sticky top-0 z-10 bg-card shadow-[inset_0_-1px_var(--border)]", metaOf(h.column.columnDef)?.className)}
                       aria-sort={s === "asc" ? "ascending" : s === "desc" ? "descending" : undefined}
                     >
                       {h.isPlaceholder ? null : <table.FlexRender header={h} />}
@@ -172,21 +190,16 @@ export function DataTable<TData extends RowData>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody onClick={onRowClick && openRow}>
             {rows.length ? (
-              rows.map(row => (
-                <TableRow
+              visible.map(row => (
+                <BodyRow
                   key={row.id}
+                  row={row as unknown as BodyRowProps["row"]}
                   className={cn(onRowClick && "cursor-pointer", rowClassName?.(row))}
-                  // Objetivo de clic grande; con teclado se entra por el botón o enlace de la primera celda.
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                >
-                  {row.getVisibleCells().map(cell => (
-                    <TableCell key={cell.id} className={cn("h-11 px-4", metaOf(cell.column.columnDef)?.className)}>
-                      <table.FlexRender cell={cell} />
-                    </TableCell>
-                  ))}
-                </TableRow>
+                  columns={columns}
+                  visibility={columnVisibility}
+                />
               ))
             ) : (
               <TableRow className="hover:bg-transparent">
@@ -199,29 +212,7 @@ export function DataTable<TData extends RowData>({
         </Table>
       </div>
 
-      {!compact && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <p className="flex-1 text-muted-foreground" role="status">{t.results(total)}</p>
-          <div className="flex items-center gap-2">
-            <span className="hidden text-muted-foreground sm:inline">{t.rowsPerPage}</span>
-            <Select value={String(pagination.pageSize)} onValueChange={v => table.setPageSize(Number(v))}>
-              <SelectTrigger size="sm" className="w-18" aria-label={t.rowsPerPage}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[10, 20, 50].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <span className="tabular-nums">{t.page(pagination.pageIndex + 1, Math.max(1, table.getPageCount()))}</span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" className="hidden lg:inline-flex" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()} aria-label={t.first}><ChevronsLeft /></Button>
-            <Button variant="outline" size="icon-sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} aria-label={t.previous}><ChevronLeft /></Button>
-            <Button variant="outline" size="icon-sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} aria-label={t.next}><ChevronRight /></Button>
-            <Button variant="outline" size="icon-sm" className="hidden lg:inline-flex" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()} aria-label={t.last}><ChevronsRight /></Button>
-          </div>
-        </div>
-      )}
+      {!compact && <p className="text-[0.8125rem] text-muted-foreground" role="status">{t.results(rows.length)}</p>}
     </div>
   )
 }

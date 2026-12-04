@@ -28,12 +28,13 @@
     "notes": "Observación",
     "number": "Pedido",
     "date": "Fecha",
-    "seller": "Vendedor",
     "customer": "Cliente",
-    "products": "Artículos",
+    "flags": "Avisos",
     "status": "Estado",
-    "total": "Total"
+    "total": "Total",
+    "actions": "Acciones"
   },
+  "actions": "Acciones del pedido {number}",
   "openOrder": "Ver el pedido",
   "notFound": "No encontramos el pedido {number}. Puede ser de hace más de 90 días.",
   "empty": {
@@ -50,10 +51,7 @@
     "filters": "Filtros",
     "filtersTitle": "Filtros",
     "clear": "Limpiar",
-    "apply": "Ver pedidos",
-    "loadMore": "Cargar más",
-    "remaining": "quedan",
-    "noMore": "No hay más pedidos."
+    "apply": "Ver pedidos"
   },
   "detail": {
     "title": "Pedido",

@@ -5,7 +5,7 @@ import { Card, CardFooter } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-type Body = "lines" | "list" | "chart" | "bars" | "donut" | "stat" | "table" | "form"
+type Body = "lines" | "list" | "chart" | "bars" | "stat" | "table"
 
 function BodySkeleton({ body, rows = 4 }: { body: Body; rows?: number }) {
   switch (body) {
@@ -24,15 +24,6 @@ function BodySkeleton({ body, rows = 4 }: { body: Body; rows?: number }) {
           {[30, 55, 40, 80, 65, 45].map((h, i) => (
             <Skeleton key={i} className="flex-1" style={{ height: `${h}%` }} />
           ))}
-        </div>
-      )
-    case "donut":
-      return (
-        <div className="flex flex-col items-center gap-5 @lg:flex-row">
-          <Skeleton className="size-48 shrink-0 rounded-full" />
-          <div className="flex w-full flex-1 flex-col gap-3">
-            {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-4 w-full" />)}
-          </div>
         </div>
       )
     case "list":
@@ -60,17 +51,6 @@ function BodySkeleton({ body, rows = 4 }: { body: Body; rows?: number }) {
               <Skeleton className="hidden h-3.5 w-24 sm:block" />
               <Skeleton className="h-5 w-20 rounded-full" />
               <Skeleton className="h-3.5 w-16" />
-            </div>
-          ))}
-        </div>
-      )
-    case "form":
-      return (
-        <div className="flex flex-col gap-5">
-          {Array.from({ length: rows }, (_, i) => (
-            <div key={i} className="flex flex-col gap-2">
-              <Skeleton className="h-3.5 w-32" />
-              <Skeleton className="h-9 w-full" />
             </div>
           ))}
         </div>
@@ -124,12 +104,53 @@ function HeaderSkeleton({ actions }: { actions?: ReactNode }) {
   )
 }
 
-const pill = (w: string) => <Skeleton className={cn("h-9 rounded-lg", w)} />
+/** Botón o campo: alto de dedo en el teléfono. */
+const pill = (w: string) => <Skeleton className={cn("h-11 rounded-lg md:h-8", w)} />
 const tabs = (n: number) => (
   <div className="mb-4 flex h-9 w-fit gap-1 rounded-lg bg-muted p-[3px]">
     {Array.from({ length: n }, (_, i) => <Skeleton key={i} className="h-full w-20 bg-background/60" />)}
   </div>
 )
+
+/** Pantalla de listado: filtros y tabla en escritorio, tarjetas en el teléfono. `columns` son los anchos de cada celda;
+ *  la que dice flex-1 lleva dos renglones. */
+function ListSkeleton({ columns, filters, mobileFilters, lines = 3 }: { columns: string[]; filters: string[]; mobileFilters: ReactNode; lines?: number }) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <div className="mb-3 flex gap-2">
+          {filters.map((w, i) => <Skeleton key={i} className={cn("h-8 rounded-lg", w)} />)}
+          <Skeleton className="ml-auto h-8 w-28 rounded-lg" />
+        </div>
+        <div className="divide-y rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
+          {Array.from({ length: 9 }, (_, row) => (
+            <div key={row} className={cn("flex items-center gap-8 px-4", row ? "h-13" : "h-10")}>
+              {columns.map((w, i) => (
+                <div key={i} className={cn("flex flex-col gap-1.5", w)}>
+                  <Skeleton className={cn("h-3.5", w === "flex-1" ? "w-40" : "w-full", !row && "h-3 opacity-60")} />
+                  {row > 0 && w === "flex-1" && <Skeleton className="h-2.5 w-24" />}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="md:hidden">
+        <div className="mb-3 flex flex-col gap-2">{mobileFilters}</div>
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="flex gap-4 rounded-xl bg-panel p-3.5 shadow-card ring-1 ring-foreground/10">
+              <div className="flex flex-1 flex-col gap-2.5">
+                {Array.from({ length: lines }, (_, l) => <Skeleton key={l} className={cn("h-3.5", ["w-1/3", "w-3/4", "w-1/2"][l % 3])} />)}
+              </div>
+              <Skeleton className="h-5 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
 
 /** Contenedor común: anuncia la carga una vez y oculta las formas a los lectores de pantalla. */
 function Loading({ children }: { children: ReactNode }) {
@@ -164,17 +185,17 @@ function KpisSkeleton() {
 export function TodaySkeleton() {
   return (
     <Loading>
-      <HeaderSkeleton />
+      <HeaderSkeleton actions={pill("w-32")} />
       <KpisSkeleton />
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <CardSkeleton body="list" rows={2} description={false} />
+        <CardSkeleton body="list" rows={2} description={false} />
+      </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <CardSkeleton body="donut" className="lg:col-span-3" />
+        <CardSkeleton body="list" rows={3} description={false} className="lg:col-span-3" />
         <CardSkeleton body="bars" className="lg:col-span-2" />
       </div>
       <CardSkeleton body="chart" className="mt-4" />
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <CardSkeleton body="list" rows={5} />
-        <CardSkeleton body="list" rows={3} />
-      </div>
     </Loading>
   )
 }
@@ -195,9 +216,13 @@ export function AlertsSkeleton() {
 export function OrdersSkeleton() {
   return (
     <Loading>
-      <HeaderSkeleton actions={pill("w-52")} />
-      <div className="mb-4 flex flex-wrap gap-2">{pill("w-64")}{pill("w-40")}{pill("w-40")}</div>
-      <CardSkeleton body="table" rows={8} description={false} />
+      <HeaderSkeleton actions={<div className="hidden md:block">{pill("w-32")}</div>} />
+      <ListSkeleton
+        columns={["w-14", "w-20", "flex-1", "w-24", "w-24", "w-20", "w-5"]}
+        filters={["w-64", "w-40", "w-24", "w-44"]}
+        mobileFilters={<div className="flex gap-2">{pill("flex-1")}{pill("w-24")}</div>}
+        lines={4}
+      />
     </Loading>
   )
 }
@@ -205,10 +230,12 @@ export function OrdersSkeleton() {
 export function SellersSkeleton() {
   return (
     <Loading>
-      <HeaderSkeleton actions={pill("w-52")} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {Array.from({ length: 4 }, (_, i) => <CardSkeleton key={i} body="lines" rows={3} />)}
+      <HeaderSkeleton actions={pill("w-40")} />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => <CardSkeleton key={i} body="lines" rows={6} className={cn(i > 1 && "max-md:hidden")} />)}
       </div>
+      <Skeleton className="mt-8 mb-4 h-4 w-36" />
+      <CardSkeleton body="table" rows={4} description={false} footer={false} />
     </Loading>
   )
 }
@@ -234,13 +261,12 @@ export function ReportsSkeleton() {
     <Loading>
       <HeaderSkeleton actions={pill("w-28")} />
       {tabs(2)}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => <CardSkeleton key={i} size="sm" />)}
-      </div>
+      <KpisSkeleton />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <CardSkeleton body="list" rows={4} />
         <CardSkeleton body="chart" />
       </div>
+      <CardSkeleton body="chart" className="mt-4" />
     </Loading>
   )
 }
@@ -249,22 +275,47 @@ export function SettingsSkeleton() {
   return (
     <Loading>
       <HeaderSkeleton />
-      {tabs(5)}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardSkeleton body="form" rows={3} />
-        <CardSkeleton body="form" rows={3} />
+      {tabs(4)}
+      <div className="flex flex-col gap-4">
+        <CardSkeleton body="list" rows={3} footer={false} />
+        <CardSkeleton body="list" rows={1} description={false} footer={false} />
       </div>
     </Loading>
   )
 }
 
-export function GenericSkeleton() {
+export function StockSkeleton() {
   return (
     <Loading>
-      <HeaderSkeleton />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardSkeleton />
-        <CardSkeleton />
+      <HeaderSkeleton actions={<div className="flex gap-2">{pill("w-24")}{pill("w-28")}</div>} />
+      <ListSkeleton columns={["flex-1", "w-20", "w-14", "w-14", "w-14", "w-20"]} filters={["w-64", "w-36", "w-56"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}{pill("w-full")}</>} lines={2} />
+    </Loading>
+  )
+}
+
+export function DocumentsSkeleton() {
+  return (
+    <Loading>
+      <HeaderSkeleton actions={pill("w-24")} />
+      <ListSkeleton columns={["w-32", "w-20", "flex-1", "w-44", "w-20"]} filters={["w-72", "w-36"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}</>} />
+    </Loading>
+  )
+}
+
+export function ScanSkeleton() {
+  return (
+    <Loading>
+      <div className="mx-auto grid max-w-5xl gap-3 lg:grid-cols-[24rem_1fr] lg:gap-6">
+        <div className="-mt-3 flex flex-col gap-2 md:mt-0">
+          <div className="grid grid-cols-5 gap-1">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+          <div className="flex gap-2"><Skeleton className="h-11 flex-1 rounded-lg" /><Skeleton className="size-11 rounded-lg" /></div>
+          <Skeleton className="h-[clamp(8.5rem,24svh,17rem)] rounded-xl md:h-28" />
+        </div>
+        <div className="flex flex-col items-center gap-3 py-12">
+          <Skeleton className="h-20 w-36 rounded-xl" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-56" />
+        </div>
       </div>
     </Loading>
   )

@@ -28,6 +28,16 @@
     "details": "Ficha",
     "label": "Etiqueta"
   },
+  "desktop": {
+    "emptyTitle": "Leé o buscá un artículo",
+    "empty": "Con una pistola lectora, escribiendo el código o por nombre.",
+    "search": "Buscar artículo por nombre",
+    "none": "Ningún artículo con ese nombre o código.",
+    "title": "Pensada para el celular",
+    "qr": "QR para abrir Escanear en el celular",
+    "scanQr": "Apuntá la cámara a este QR y escaneá al lado de la mercadería.",
+    "openThere": "Abrila ahí para escanear con la cámara al lado de la mercadería."
+  },
   "unknown": {
     "title": "Código sin cargar",
     "result": "Código sin cargar",

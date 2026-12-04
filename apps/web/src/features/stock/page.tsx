@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
-import { PackagePlus, Plus, Search, SearchX, Tags } from "lucide-react"
+import { PackagePlus, Plus, SearchX, Tags } from "lucide-react"
 import { getProducts, getStores, useData, useDataRefresh, type Product } from "@/api"
 import { DataTableColumnHeader } from "@/components/data-table/column-header"
 import { DataTable, type DataTableColumn } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
+import { SearchField } from "@/components/domain/search-field"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { findProduct } from "@/lib/codes"
@@ -31,7 +31,8 @@ type Row = Product & ReturnType<typeof stockOf> & ReturnType<typeof stockProblem
 
 export default function Page() {
   const products = useData(getProducts)
-  const stores = useData(getStores).filter(s => s.active)
+  const allStores = useData(getStores)
+  const stores = useMemo(() => allStores.filter(s => s.active), [allStores])
   const { refreshing } = useDataRefresh()
   const [myStore, setMyStore] = useMyStore()
   const isMobile = useIsMobile()
@@ -46,20 +47,23 @@ export default function Page() {
   const [saved, setSaved] = useState<Product | null>(null)
 
   const storeId = everyStore ? null : myStore
-  const scope = storeId ? [storeId] : stores.map(s => s.id)
-  const rows: Row[] = products
-    .map(p => ({ ...p, ...stockOf(p, storeId), ...stockProblem(p, scope) }))
-    .sort((a, b) => b.missing - a.missing || Number(b.low) - Number(a.low) || a.name.localeCompare(b.name, "es"))
-  const groups: Record<Filter, Row[]> = {
-    all: rows.filter(p => p.active || p.missing),
-    short: rows.filter(p => p.missing),
-    low: rows.filter(p => p.low && !p.missing),
-    inactive: rows.filter(p => !p.active),
-  }
+  const { rows, groups } = useMemo(() => {
+    const scope = storeId ? [storeId] : stores.map(s => s.id)
+    const rows: Row[] = products
+      .map(p => ({ ...p, ...stockOf(p, storeId), ...stockProblem(p, scope) }))
+      .sort((a, b) => b.missing - a.missing || Number(b.low) - Number(a.low) || a.name.localeCompare(b.name, "es"))
+    const groups: Record<Filter, Row[]> = {
+      all: rows.filter(p => p.active || p.missing),
+      short: rows.filter(p => p.missing),
+      low: rows.filter(p => p.low && !p.missing),
+      inactive: rows.filter(p => !p.active),
+    }
+    return { rows, groups }
+  }, [products, stores, storeId])
   /** Con una tienda elegida, lo que falta en las demás no se ve en la lista. */
   const elsewhere = storeId ? products.filter(p => stockProblem(p, stores.map(s => s.id).filter(id => id !== storeId)).missing).length : 0
   // Buscando, aparece también lo dado de baja.
-  const visible = searchProducts(query.trim() && filter === "all" ? rows : groups[filter], query)
+  const visible = useMemo(() => searchProducts(query.trim() && filter === "all" ? rows : groups[filter], query), [rows, groups, filter, query])
 
   // El detalle vive en la URL: ?articulo=SKU (o código de fábrica). Alta: ?nuevo=1&codigo=…
   const code = params.get("articulo")
@@ -125,10 +129,7 @@ export default function Page() {
 
   const toolbar = (
     <div className="flex flex-col gap-2 max-md:mb-3 md:flex-row">
-      <div className="relative md:w-64">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={copy.search} aria-label={copy.search} className="h-11 pl-8 md:h-8" />
-      </div>
+      <SearchField label={copy.search} value={query} onChange={setQuery} className="md:w-64" />
       {stores.length > 1 && (
         <Choice
           label={copy.store}
@@ -248,5 +249,5 @@ function ProductTable({ toolbar, rows, onOpen, empty }: ListProps & { toolbar: R
     // `onOpen` solo depende de setParams, que es estable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return <DataTable label={copy.title} columns={columns} data={rows} pageSize={20} filters={() => toolbar} onRowClick={onOpen} empty={empty} />
+  return <DataTable label={copy.title} columns={columns} data={rows} filters={() => toolbar} onRowClick={onOpen} empty={empty} />
 }

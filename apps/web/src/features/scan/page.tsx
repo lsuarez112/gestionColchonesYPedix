@@ -15,6 +15,7 @@ import { fill } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
 import { isAdmin } from "@/lib/session"
 import copy from "./copy.json"
+import { DesktopTools } from "./desktop-tools"
 import { DraftView } from "./draft-view"
 import { addUnit, pending, unsaved, type Picked } from "./lines"
 import { NotFound, type Say } from "./parts"
@@ -24,6 +25,9 @@ import { newDraft, useScanSession, type Draft, type Mode } from "./use-scan-sess
 
 const MODES = Object.keys(copy.modes) as Mode[]
 const PARAM = { product: "articulo", order: "pedido", document: "documento" } as const
+
+/** Celular o tablet: se apunta con la cámara. */
+const TOUCH = window.matchMedia("(pointer: coarse)").matches
 
 export default function ScanPage() {
   const products = useData(getProducts)
@@ -179,7 +183,8 @@ export default function ScanPage() {
             )
           })}
         </ToggleGroup>
-        <ScannerView onCode={onCode} identify={text => identify(products, text)} result={result} paused={!!label || !!creating} className="flex-col-reverse" />
+        <ScannerView onCode={onCode} identify={text => identify(products, text)} result={result} paused={!!label || !!creating} autoStart={TOUCH} className="flex-col-reverse" />
+        {!TOUCH && <DesktopTools products={products} storeId={myStore} onPick={onCode} />}
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -211,7 +216,7 @@ export default function ScanPage() {
         {target?.kind === "order" && !order && <NotFound key={target.id} title={copy.order.notFoundTitle} description={copy.order.notFound} onClose={close} />}
         {doc && <DocumentView key={doc.id} doc={doc} {...pickProps} />}
         {target?.kind === "document" && !doc && <NotFound key={target.id} title={copy.document.notFoundTitle} description={copy.order.notFound} onClose={close} />}
-        {!target && mode === "consult" && <EmptyState icon={ScanLine} title={copy.consult.emptyTitle} description={copy.consult.empty} />}
+        {!target && mode === "consult" && <EmptyState icon={ScanLine} title={TOUCH ? copy.consult.emptyTitle : copy.desktop.emptyTitle} description={TOUCH ? copy.consult.empty : copy.desktop.empty} />}
         {mode !== "consult" && (
           <DraftView
             key={mode}

@@ -21,10 +21,9 @@ import copy from "./copy.json"
 import { OrderSearch, sellerOptions, sortOptions, statusOptions } from "./filter-controls"
 import { OrderCards } from "./order-cards"
 import { OrderDialog } from "./order-dialog"
-import { ALL, filterOrders, sortOrders, STATUS_FILTERS, usesPeriod, type OrderSort, type StatusFilter } from "./order-utils"
+import { ALL, filterOrders, sortOrders, STATUS_FILTERS, usesPeriod, ORDER_MODES, type OrderMode, type OrderSort, type StatusFilter } from "./order-utils"
 
 const PERIODS = Object.keys(labels.period) as Period[]
-const PAGE = 10
 
 type SortingState = { id: string; desc: boolean }[]
 const SORTING: Record<OrderSort, SortingState> = {
@@ -57,7 +56,6 @@ export default function Page() {
   const [status, setStatus] = useState<StatusFilter>(presetStatus ?? (presetPeriod ? ALL : "open"))
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<OrderSort>(params.get("orden") === "espera" ? "wait" : "recent")
-  const [shown, setShown] = useState(PAGE)
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const bySeller = useMemo(() => new Map(sellers.map(s => [s.id, s])), [sellers])
@@ -68,7 +66,7 @@ export default function Page() {
   )
   const sortedForCards = useMemo(() => sortOrders(visible, sort), [visible, sort])
 
-  // El detalle vive en la URL: ?pedido=%230384
+  // El detalle vive en la URL: ?pedido=%230384, y ver=editar|remito lo abre ahí.
   const openNumber = params.get("pedido")
   const creating = params.has("nuevo")
   // Lo recién guardado se ve enseguida, sin esperar la relectura.
@@ -79,9 +77,17 @@ export default function Page() {
       const next = new URLSearchParams(prev)
       next.delete("pedido")
       next.delete("nuevo")
+      next.delete("ver")
       if (key) next.set(key, value)
       return next
     }, { replace })
+  const setMode = (mode: OrderMode) =>
+    setParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (mode === "ver") next.delete("ver")
+      else next.set("ver", mode)
+      return next
+    }, { replace: true })
   const open = (order: Order) => go("pedido", order.number)
   const create = () => go("nuevo")
   const saved = (order: Order) => {
@@ -96,15 +102,14 @@ export default function Page() {
     [sellers, settings, products],
   )
 
-  const change = <T,>(set: (v: T) => void) => (value: T) => { set(value); setShown(PAGE) }
   const activeFilters = Number(sellerId !== ALL) + Number(status !== "open") + Number(sort !== "recent")
-  const clear = () => { setSellerId(ALL); setStatus("open"); setSort("recent"); setShown(PAGE) }
+  const clear = () => { setSellerId(ALL); setStatus("open"); setSort("recent") }
   // Vacío por filtros: la acción limpia también la búsqueda (el período se deja, es la vista elegida).
   const filtered = query !== "" || sellerId !== ALL || status !== "open"
   const emptyState = !orders.length ? (
     <EmptyState icon={ReceiptText} title={copy.empty.noneTitle} description={copy.empty.noneDescription} action={{ label: copy.new, icon: Plus, onClick: create }} />
   ) : !filtered ? (
-    <EmptyState size="sm" tone="success" icon={PackageCheck} title={copy.empty.openTitle} description={copy.empty.openDescription} action={{ label: copy.empty.seeAll, onClick: () => change(setStatus)(ALL) }} />
+    <EmptyState size="sm" tone="success" icon={PackageCheck} title={copy.empty.openTitle} description={copy.empty.openDescription} action={{ label: copy.empty.seeAll, onClick: () => setStatus(ALL) }} />
   ) : (
     <EmptyState
       size="sm"
@@ -129,17 +134,17 @@ export default function Page() {
       variant="outline"
       spacing={0}
       value={[period]}
-      onValueChange={v => { if (v[0]) change(setPeriod)(v[0] as Period) }}
+      onValueChange={v => { if (v[0]) setPeriod(v[0] as Period) }}
       aria-label={copy.periodLabel}
     >
       {PERIODS.map(p => <ToggleGroupItem key={p} value={p} className="max-md:h-11 max-md:flex-1">{labels.period[p]}</ToggleGroupItem>)}
     </ToggleGroup>
   )
 
-  const filterSelects = (className?: string, sortValue: OrderSort | "" = sort, onSort: (v: OrderSort) => void = change(setSort)) => (
+  const filterSelects = (className?: string, sortValue: OrderSort | "" = sort, onSort: (v: OrderSort) => void = setSort) => (
     <>
-      <Choice label={copy.sellerLabel} value={sellerId} onChange={change(setSellerId)} options={sellerOptions(sellers)} className={className} />
-      <Choice label={copy.statusLabel} value={status} onChange={v => change(setStatus)(v as StatusFilter)} options={statusOptions} className={className} />
+      <Choice label={copy.sellerLabel} value={sellerId} onChange={setSellerId} options={sellerOptions(sellers)} className={className} />
+      <Choice label={copy.statusLabel} value={status} onChange={v => setStatus(v as StatusFilter)} options={statusOptions} className={className} />
       <Choice
         label={copy.orderLabel}
         value={sortValue}
@@ -159,7 +164,7 @@ export default function Page() {
       {isMobile ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <OrderSearch value={query} onChange={change(setQuery)} className="min-w-0 flex-1" />
+            <OrderSearch value={query} onChange={setQuery} className="min-w-0 flex-1" />
             <Button variant="outline" className="h-11" onClick={() => setFiltersOpen(true)}>
               <SlidersHorizontal />
               {copy.mobile.filters}
@@ -171,9 +176,6 @@ export default function Page() {
             sellers={sellers}
             settings={settings}
             products={products}
-            pageSize={PAGE}
-            shown={shown}
-            onShowMore={() => setShown(n => n + PAGE)}
             onOpen={open}
             empty={emptyState}
           />
@@ -205,7 +207,7 @@ export default function Page() {
           empty={emptyState}
           filters={(table: DataTableInstance<Order>) => (
             <>
-              <OrderSearch value={query} onChange={change(setQuery)} className="w-full sm:w-64" />
+              <OrderSearch value={query} onChange={setQuery} className="w-full sm:w-64" />
               {filterSelects(
                 undefined,
                 sortOfTable(table.state.sorting),
@@ -216,7 +218,7 @@ export default function Page() {
         />
       )}
 
-      <OrderDialog open={creating ? "new" : openOrder} sellers={bySeller} onSaved={saved} onClose={() => go(null)} />
+      <OrderDialog open={creating ? "new" : openOrder} mode={ORDER_MODES.find(m => m === params.get("ver")) ?? "ver"} onMode={setMode} sellers={bySeller} onSaved={saved} onClose={() => go(null)} />
     </>
   )
 }
