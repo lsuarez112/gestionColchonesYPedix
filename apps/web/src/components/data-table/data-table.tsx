@@ -13,24 +13,13 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table"
-import { Settings2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { cn } from "@/lib/utils"
 import { features, type DataTableFeatures } from "./features"
 
-/** `meta.title` da el nombre de la columna en el menú "Columnas"; `meta.className` se aplica a th y td. */
+/** `meta.className` se aplica a th y td. */
 export interface DataTableColumnMeta {
-  title?: string
   className?: string
 }
 
@@ -47,7 +36,8 @@ export interface DataTableProps<TData extends RowData> {
   /** Filtros propios del módulo (selects, toggles) junto a la búsqueda. Reciben la tabla. */
   filters?: (table: DataTableInstance<TData>) => ReactNode
   initialSorting?: SortingState
-  initialHidden?: ColumnVisibilityState
+  /** Columnas que no se ven y solo sirven para ordenar o filtrar. */
+  hidden?: ColumnVisibilityState
   /** La fila entera abre el detalle (critica.md: "fila entera clickeable"). */
   onRowClick?: (row: TData) => void
   /** Marca de fila (ej. tienda sin conexión). */
@@ -59,9 +49,9 @@ export interface DataTableProps<TData extends RowData> {
   labels?: Partial<typeof LABELS>
 }
 
+const NONE: ColumnVisibilityState = {}
+
 const LABELS = {
-  columns: "Columnas",
-  columnsTitle: "Mostrar columnas",
   results: (n: number) => (n === 1 ? "1 resultado" : `${n} resultados`),
   noResults: "No hay resultados para este filtro.",
 }
@@ -73,7 +63,6 @@ interface BodyRowProps {
   className: string
   /** Solo para comparar: si cambian, la fila se tiene que volver a dibujar. */
   columns: unknown
-  visibility: unknown
 }
 
 /** Se redibuja solo si cambió su dato o las columnas: abrir un detalle o cargar más filas no toca las que ya están. */
@@ -88,7 +77,7 @@ const BodyRow = memo(function BodyRow({ row, className }: BodyRowProps) {
     </TableRow>
   )
   // TanStack crea las filas de nuevo al filtrar: lo que dice si cambió es su dato.
-}, (a, b) => a.row.original === b.row.original && a.className === b.className && a.columns === b.columns && a.visibility === b.visibility)
+}, (a, b) => a.row.original === b.row.original && a.className === b.className && a.columns === b.columns)
 
 export function DataTable<TData extends RowData>({
   columns,
@@ -97,7 +86,7 @@ export function DataTable<TData extends RowData>({
   search,
   filters,
   initialSorting = [],
-  initialHidden = {},
+  hidden = NONE,
   onRowClick,
   rowClassName,
   empty,
@@ -107,7 +96,6 @@ export function DataTable<TData extends RowData>({
   const t = { ...LABELS, ...labels }
   const [sorting, setSorting] = useState<SortingState>(initialSorting)
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(initialHidden)
   const [globalFilter, setGlobalFilter] = useState("")
 
   const table = useTable({
@@ -119,14 +107,12 @@ export function DataTable<TData extends RowData>({
     globalFilterFn: "includesString",
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
-    onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setGlobalFilter,
-    state: { sorting, columnFilters, columnVisibility, globalFilter },
+    state: { sorting, columnFilters, columnVisibility: hidden, globalFilter },
   })
 
   const rows = table.getRowModel().rows
   const [visible, more] = useScrollPages(rows, compact ? Infinity : undefined)
-  const hideable = table.getAllColumns().filter(c => c.getCanHide())
   // Un solo escucha para todas las filas. Un menú o diálogo abierto desde una fila está fuera de la tabla en la
   // página, así que lo que se toca ahí no la abre. Con teclado se entra por el botón o enlace de la primera celda.
   const openRow = (event: MouseEvent) => {
@@ -134,7 +120,7 @@ export function DataTable<TData extends RowData>({
     const row = event.currentTarget.contains(target) && rows[target.closest("tr")!.sectionRowIndex]
     if (row) onRowClick?.(row.original)
   }
-  const showToolbar = !!search || !!filters || (!compact && hideable.length > 0)
+  const showToolbar = !!search || !!filters
 
   return (
     <div className="flex flex-col gap-3">
@@ -144,24 +130,6 @@ export function DataTable<TData extends RowData>({
             <SearchField label={search.placeholder} value={globalFilter} onChange={setGlobalFilter} className="w-full sm:w-64" />
           )}
           {filters?.(table)}
-          {!compact && hideable.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto hidden md:inline-flex" />}>
-                <Settings2 />
-                {t.columns}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t.columnsTitle}</DropdownMenuLabel>
-                  {hideable.map(c => (
-                    <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={v => c.toggleVisibility(!!v)}>
-                      {metaOf(c.columnDef)?.title ?? c.id}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
         </div>
       )}
 
@@ -198,7 +166,6 @@ export function DataTable<TData extends RowData>({
                   row={row as unknown as BodyRowProps["row"]}
                   className={cn(onRowClick && "cursor-pointer", rowClassName?.(row))}
                   columns={columns}
-                  visibility={columnVisibility}
                 />
               ))
             ) : (

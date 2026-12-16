@@ -12,7 +12,16 @@ export type NewOrder = Pick<Order,
   & Partial<Pick<Order, "storeId" | "deliveryDate" | "deliverySlot" | "notes">>
   & { requestId: string }
 
-export const createOrder = (order: NewOrder) => mutate<Order>("POST", "/orders", order)
+/** Los que creó esta pestaña: de esos no se avisa (components/layout/order-alerts.tsx). */
+const own = new Set<string>()
+export const markOwnOrder = (number: string) => void own.add(number)
+export const isOwnOrder = (number: string) => own.has(number)
+
+export async function createOrder(order: NewOrder) {
+  const created = await mutate<Order>("POST", "/orders", order)
+  markOwnOrder(created.number)
+  return created
+}
 export const updateOrder = (id: number, patch: OrderPatch) => mutate<Order>("PATCH", `/orders/${id}`, patch)
 /** Pasar a "dispatched" o "delivered" descuenta el stock físico; cancelar lo libera o lo devuelve. */
 export const setOrderStatus = (id: number, status: OrderStatus) => mutate<Order>("POST", `/orders/${id}/status`, { status })

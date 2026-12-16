@@ -120,6 +120,7 @@
     "title": "Primeros pasos",
     "description": "Con esto queda listo para trabajar.",
     "admin": "Lo carga un administrador.",
+    "noPermission": "Lo carga alguien con permiso.",
     "steps": {
       "store": {
         "title": "Crear una tienda",

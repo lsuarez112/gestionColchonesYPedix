@@ -24,7 +24,7 @@ export default function Page() {
   const { settings } = useData(getAccount)
   const [period, setPeriod] = usePeriod()
 
-  const sorted = useMemo(() => sortByAttention(sellers, orders), [sellers, orders])
+  const sorted = useMemo(() => sortByAttention(sellers.filter(s => s.active), orders), [sellers, orders])
   const total = getStats(orders, null, period).sales
   const isMobile = useIsMobile()
   const useRail = sorted.length > RAIL_FROM || (isMobile && sorted.length > 2)
@@ -32,7 +32,7 @@ export default function Page() {
     <SellerCard key={seller.id} seller={seller} orders={orders} period={period} total={total} stores={storeNames(seller, stores)} />
   ))
 
-  if (!sellers.length)
+  if (!sorted.length)
     return (
       <>
         <PageHeader title={copy.title} />

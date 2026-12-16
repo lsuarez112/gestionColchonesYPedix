@@ -10,15 +10,16 @@ import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { useSave } from "./order-utils"
+import { can } from "@/lib/permissions"
 
 const t = copy.note
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
 /**
- * Observación interna de un pedido, editable al toque: el botón crece hasta el formulario (morph popover).
- * `cell` para la tabla (chip chico); `block` para el detalle (ocupa el ancho).
+ * Observación interna de un pedido, editable al toque: el botón, del ancho del detalle, crece hasta el
+ * formulario (morph popover).
  */
-export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; variant?: "cell" | "block"; onSaved?: (order: Order) => void }) {
+export function OrderNote({ order, onSaved }: { order: Order; onSaved: (order: Order) => void }) {
   const note = order.notes ?? ""
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(note)
@@ -26,7 +27,7 @@ export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; 
 
   const write = async (text: string) => {
     const saved = await attempt(() => updateOrder(order.id, { notes: text || null }))
-    if (saved) onSaved?.(saved)
+    if (saved) onSaved(saved)
     return saved
   }
   const save = async () => {
@@ -47,32 +48,30 @@ export function OrderNote({ order, variant = "cell", onSaved }: { order: Order; 
     }
   }
 
-  const block = variant === "block"
+  // Solo lectura: la nota se ve, sin poder cambiarla.
+  if (!can("orders", "edit")) {
+    return <p className={cn("text-[0.8125rem]", note ? "wrap-anywhere whitespace-pre-wrap" : "text-muted-foreground")}>{note || t.none}</p>
+  }
   return (
-    // En la tabla, la fila abre el detalle al tocarla: los clicks del popover (que llegan por el árbol de React) no suben.
-    <span className={cn("inline-flex", block && "flex w-full")} onClick={e => e.stopPropagation()}>
+    <span className="flex w-full">
       <MorphPopover
         open={open}
         onOpenChange={next => {
           if (next) setDraft(note)
           setOpen(next)
         }}
-        width={block ? 360 : 320}
+        width="max(20rem, var(--anchor-width))"
         title={`${t.title} ${order.number}`}
         icon={<StickyNote />}
         triggerLabel={note ? `${t.edit}: ${note}` : `${t.add} ${order.number}`}
         triggerClassName={cn(
-          "inline-flex min-w-0 items-center gap-1.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-3.5 [&_svg]:shrink-0",
-          block
-            ? "min-h-11 w-full items-start rounded-lg border border-dashed px-3 py-2.5 text-[0.8125rem] hover:bg-muted/60"
-            : "h-7 max-w-48 rounded-full px-2.5 text-xs ring-1 ring-foreground/10 ring-inset hover:bg-muted",
-          note ? "text-foreground" : "text-muted-foreground",
-          block && note && "border-solid bg-muted/40",
+          "inline-flex min-h-11 w-full min-w-0 items-start gap-1.5 rounded-lg border px-3 py-2.5 text-left text-[0.8125rem] outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0",
+          note ? "bg-muted/40 text-foreground" : "border-dashed text-muted-foreground",
         )}
         trigger={
           <>
-            {note ? <StickyNote className={cn("text-muted-foreground", block && "mt-0.5")} /> : <Plus className={cn(block && "mt-0.5")} />}
-            <span className={cn(block ? "whitespace-pre-wrap" : "truncate")}>{note || (block ? t.addLong : t.add)}</span>
+            {note ? <StickyNote className="text-muted-foreground" /> : <Plus />}
+            <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{note || t.addLong}</span>
           </>
         }
       >

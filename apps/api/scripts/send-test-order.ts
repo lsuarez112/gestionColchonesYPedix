@@ -14,7 +14,7 @@ if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) {
 
 const id = Number(process.argv[2] ?? Math.floor(Date.now() / 1000));
 const veces = Number(process.argv[3] ?? 1);
-const cuerpo = JSON.stringify(armarPush({ messageId: `msg-prueba-${id}`, afterData: { ...pedidoDeEjemplo, id } }));
+const cuerpo = JSON.stringify(armarPush({ messageId: `msg-prueba-${id}`, afterData: { ...pedidoDeEjemplo, id, created: new Date().toISOString() } }));
 
 for (let i = 1; i <= veces; i++) {
   const inicio = performance.now();

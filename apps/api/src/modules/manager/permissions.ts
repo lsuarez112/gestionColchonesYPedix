@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { ApiError } from "./http.ts";
+
+/**
+ * Permisos por módulo y por usuario. Cada usuario tiene, por módulo, "none", "view" o "edit"; lo que no figura es
+ * "none". El administrador puede todo, sin importar lo guardado. Configuración (usuarios y tiendas) sigue siendo solo
+ * de administradores. La misma lista vive en apps/web/src/lib/permissions.ts.
+ */
+export const MODULES = ["orders", "stock", "prices", "documents", "sellers", "reports"] as const;
+export const LEVELS = ["none", "view", "edit"] as const;
+
+export type Module = (typeof MODULES)[number];
+export type Level = (typeof LEVELS)[number];
+export type Permissions = Partial<Record<Module, Level>>;
+
+const RANK: Record<Level, number> = { none: 0, view: 1, edit: 2 };
+
+/** Reportes solo se miran: no tiene "edit". */
+const VIEW_ONLY: readonly Module[] = ["reports"];
+
+export const permissionsSchema = z
+  .partialRecord(z.enum(MODULES), z.enum(LEVELS))
+  .transform((p) => {
+    const clean: Permissions = {};
+    for (const m of MODULES) {
+      const level = p[m] === "edit" && VIEW_ONLY.includes(m) ? "view" : p[m];
+      if (level && level !== "none") clean[m] = level;
+    }
+    return clean;
+  });
+
+type Subject = { role: "admin" | "operations"; permissions: Permissions };
+
+export function can(user: Subject, module: Module, level: Exclude<Level, "none"> = "view"): boolean {
+  if (user.role === "admin") return true;
+  return RANK[user.permissions[module] ?? "none"] >= RANK[level];
+}
+
+/** Un requisito: [módulo, nivel]. Una lista de requisitos se cumple con cualquiera de ellos. */
+export type Requirement = readonly [Module, Exclude<Level, "none">];
+
+export function assertCan(user: Subject, ...anyOf: readonly Requirement[]) {
+  if (anyOf.some(([m, l]) => can(user, m, l))) return;
+  throw new ApiError(403, "forbidden", "Tu usuario no tiene permiso para esto. Pedíselo a un administrador.");
+}

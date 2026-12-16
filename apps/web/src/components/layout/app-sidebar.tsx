@@ -28,7 +28,7 @@ import { initials } from "@/lib/format"
 import { signOut } from "@/lib/session"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
-import { NAV, NAV_ICONS, navItemForPath, type NavItem } from "./navigation"
+import { canOpen, NAV, NAV_ICONS, navItemForPath, type NavItem } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
 export function AppSidebar() {
@@ -54,7 +54,7 @@ export function AppSidebar() {
             <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {(group.items as NavItem[]).map(item => {
+                {(group.items as NavItem[]).filter(canOpen).map(item => {
                   const Icon = NAV_ICONS[item.icon]
                   return (
                     <SidebarMenuItem key={item.path}>

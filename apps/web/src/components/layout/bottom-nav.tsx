@@ -3,11 +3,9 @@ import { Link, useLocation } from "react-router"
 import { Ellipsis } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import { NAV, NAV_ICONS, NAV_ITEMS, navItemForPath } from "./navigation"
+import { canOpen, NAV, NAV_ICONS, NAV_ITEMS, navItemForPath } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
-/** Contadores de lo que está en "Más": sin esto, un registro por aprobar o un traslado no se ven. */
-const MORE_COUNTS = NAV_ITEMS.flatMap(i => (!i.bottomNav && i.count ? [i.count] : []))
 
 /** Teléfono: las páginas de trabajo al pulgar, con Escanear al centro; el resto, en "Más" (abre el menú). */
 export function BottomNav() {
@@ -15,11 +13,13 @@ export function BottomNav() {
   const { setOpenMobile } = useSidebar()
   const active = navItemForPath(pathname)
   const inMore = !!active && !active.bottomNav
+  /** Contadores de lo que está en "Más": sin esto, un registro por aprobar o un traslado no se ven. */
+  const moreCounts = NAV_ITEMS.flatMap(i => (!i.bottomNav && i.count && canOpen(i) ? [i.count] : []))
   const base = "relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.6875rem] font-medium text-muted-foreground"
 
   return (
     <nav aria-label={NAV.mainPagesLabel} className="pb-safe fixed inset-x-0 bottom-0 z-20 flex gap-1 border-t bg-background/85 px-2 pt-1 backdrop-blur-md md:hidden">
-      {NAV_ITEMS.filter(i => i.bottomNav).map(item => {
+      {NAV_ITEMS.filter(i => i.bottomNav && canOpen(i)).map(item => {
         const Icon = NAV_ICONS[item.icon]
         const current = active?.path === item.path
         return (
@@ -44,7 +44,7 @@ export function BottomNav() {
         <Ellipsis className="size-5" />
         {NAV.more}
         <Suspense fallback={null}>
-          <CountBadge counts={MORE_COUNTS} />
+          <CountBadge counts={moreCounts} />
         </Suspense>
       </button>
     </nav>

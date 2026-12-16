@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Importacion } from "./inbox.ts";
 
 /*
  * Tipos del contacto con Pedix. La plataforma avisa que sus APIs pueden cambiar, así que los
@@ -92,10 +93,21 @@ export type EventoPedix = {
   errorDeLectura: string | null;
 };
 
+/** Qué pasó con un evento:
+ *   created    pedido nuevo.
+ *   updated    el pedido ya existía y se actualizó.
+ *   duplicate  reentrega de un mensaje ya recibido: no se hizo nada.
+ *   outdated   el pedido ya tiene datos más nuevos: solo se guardó el evento.
+ *   failed     no se pudo leer el pedido: se guardó el crudo con el motivo (`error`).
+ */
+export type Recepcion =
+  | { result: "created" | "updated" | "duplicate" | "outdated"; gestor: Importacion }
+  | { result: "failed"; error: string };
+
 /**
  * Destino de los eventos recibidos. El webhook solo valida y entrega; la persistencia
  * idempotente (Fase 2) implementa esta interfaz.
  */
 export interface DestinoEventos {
-  recibir(evento: EventoPedix): Promise<void>;
+  recibir(evento: EventoPedix): Promise<Recepcion>;
 }

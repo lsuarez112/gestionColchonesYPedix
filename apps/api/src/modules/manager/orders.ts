@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, gte, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, notInArray, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { salesOrderItems, salesOrders, sellerStores, stores } from "../../db/schema.ts";
+import { salesOrderItems, salesOrders, sellers, sellerStores, stores } from "../../db/schema.ts";
 import { ApiError, daysAgo, idParam, invalid, lines, name, notFound, optionalText, padNumber, parse, price, slugId } from "./http.ts";
 import { applyMovements, lockProducts, negative, stockLevels, type Line } from "./stock.ts";
 
@@ -95,6 +95,16 @@ export const createOrder = (db: Db, { items, ...input }: NewOrder) =>
       );
     if (existing) return getOrder(tx, existing.id);
 
+    // "share": si lo están desactivando, espera y lo encuentra ya desactivado.
+    const [seller] = await tx
+      .select({ name: sellers.name, active: sellers.active })
+      .from(sellers)
+      .where(eq(sellers.id, input.sellerId))
+      .for("share");
+    if (seller?.active === false) {
+      throw new ApiError(409, "seller_inactive", `${seller.name} está desactivado y no recibe pedidos nuevos.`);
+    }
+
     const storeId = input.storeId ?? (await chooseStore(tx, input.sellerId, items));
     const [order] = await tx
       .insert(salesOrders)
@@ -151,6 +161,19 @@ export const setOrderStatus = (db: Db, id: number, status: Status, userId: strin
     return getOrder(tx, id);
   });
 
+/**
+ * Cancela los pedidos del vendedor cuya mercadería todavía no salió, y dice cuántos. Solo libera reservas: los ya
+ * despachados siguen su curso, porque cancelarlos devolvería al stock algo que está en la calle.
+ */
+export async function cancelUnshipped(tx: Db, sellerId: string) {
+  const cancelled = await tx
+    .update(salesOrders)
+    .set({ status: "cancelled" })
+    .where(and(eq(salesOrders.sellerId, sellerId), inArray(salesOrders.status, ["pending", "confirmed"])))
+    .returning({ id: salesOrders.id });
+  return cancelled.length;
+}
+
 const issueRemito = (db: Db, id: number) =>
   db.transaction(async (tx) => {
     const order = await lockOrder(tx, id);
@@ -161,13 +184,16 @@ const issueRemito = (db: Db, id: number) =>
   });
 
 export function orderRoutes(app: FastifyInstance, db: Db) {
-  app.get("/orders", () =>
+  const view = { config: { can: [["orders", "view"], ["reports", "view"]] } } as const;
+  const edit = { config: { can: [["orders", "edit"]] } } as const;
+
+  app.get("/orders", view, () =>
     listOrders(db, or(notInArray(salesOrders.status, ["delivered", "cancelled"]), gte(salesOrders.createdAt, daysAgo(90)))),
   );
-  app.post("/orders", (req) => createOrder(db, parse(newOrder, req.body)));
-  app.patch("/orders/:id", (req) => updateOrder(db, parse(idParam, req.params).id, parse(orderChanges, req.body)));
-  app.post("/orders/:id/status", (req) =>
+  app.post("/orders", edit, (req) => createOrder(db, parse(newOrder, req.body)));
+  app.patch("/orders/:id", edit, (req) => updateOrder(db, parse(idParam, req.params).id, parse(orderChanges, req.body)));
+  app.post("/orders/:id/status", edit, (req) =>
     setOrderStatus(db, parse(idParam, req.params).id, parse(statusBody, req.body).status, req.user.id),
   );
-  app.post("/orders/:id/remito", (req) => issueRemito(db, parse(idParam, req.params).id));
+  app.post("/orders/:id/remito", edit, (req) => issueRemito(db, parse(idParam, req.params).id));
 }

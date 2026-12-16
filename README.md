@@ -1,7 +1,8 @@
 # Gestor de pedidos
 
 Pedidos y stock de varias tiendas, pensado para el celular: escanear artículos, preparar pedidos, trasladar mercadería
-e imprimir etiquetas con QR. Pedix todavía no está vinculado (el webhook ya recibe y guarda).
+e imprimir etiquetas con QR. Los pedidos de Pedix entran por un solo webhook, para una o varias cuentas: cada una se
+vincula a su vendedor en Configuración → Pedix. Falta que Pedix confirme los datos del JWT.
 
 Producción: `https://pedidos.lsuarez-tools.com`
 
@@ -27,7 +28,7 @@ pnpm dev:web                              # en otra terminal: la app en http://l
 Desde el celular, en la misma red: `pnpm dev:web --host`. Sin HTTPS el navegador no abre la cámara en vivo; se puede
 leer desde una foto o escribir el código. Para empezar de cero, borrar `apps/api/.data`.
 
-Mandar un pedido de prueba (con la API corriendo y `SKIP_JWT_VERIFY=true`; queda en la bandeja de Pedix, no en el gestor):
+Mandar un pedido de prueba (con la API corriendo y `SKIP_JWT_VERIFY=true`; entra al vendedor que tenga la cuenta `establecimiento-de-prueba`):
 
 ```bash
 pnpm --filter @gestor/api send-test-order          # un pedido nuevo
@@ -51,6 +52,7 @@ pnpm typecheck
 | `POSTGRES_PASSWORD` | Servidor | Contraseña de la base. Solo letras y números. |
 | `PUBSUB_AUDIENCE` | Ambos | Audience del JWT acordado con Pedix. |
 | `PUBSUB_SERVICE_ACCOUNT_EMAIL` | Ambos | Service account de Pedix que firma el JWT. |
+| `WEBHOOK_TEST_TOKEN` | Servidor (opcional) | Acepta pedidos de prueba con `Authorization: Bearer <token>` (Postman). 32+ letras o números. Vacía: apagado. |
 | `SKIP_JWT_VERIFY` | Solo PC | Acepta pedidos sin JWT. Con `NODE_ENV=production` la app no arranca si está en `true`. |
 
 Si faltan `PUBSUB_AUDIENCE` o `PUBSUB_SERVICE_ACCOUNT_EMAIL`, la app arranca pero el webhook rechaza
@@ -80,7 +82,9 @@ Una sola vez:
 2. En el KVM, crear la carpeta de apps: `sudo install -d -o deploy -g deploy /srv/apps`
 3. En GitHub, cargar los Secrets del repo: `KVM_HOST`, `KVM_USER`, `KVM_SSH_KEY`, `KVM_KNOWN_HOSTS`
    (los mismos que en las demos), `POSTGRES_PASSWORD`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
-4. Cuando Pedix los confirme: `PUBSUB_AUDIENCE` y `PUBSUB_SERVICE_ACCOUNT_EMAIL`, y volver a correr el workflow.
+4. Para probar el webhook desde Postman antes de tener a Pedix: secret `WEBHOOK_TEST_TOKEN` (`openssl rand -hex 24`).
+   En la colección, `baseUrl` = `https://pedidos.lsuarez-tools.com` y `webhookToken` = ese valor. Borrarlo después.
+5. Cuando Pedix los confirme: `PUBSUB_AUDIENCE` y `PUBSUB_SERVICE_ACCOUNT_EMAIL`, y volver a correr el workflow.
 
 Verificar:
 

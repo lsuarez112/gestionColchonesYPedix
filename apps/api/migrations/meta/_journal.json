@@ -15,6 +15,41 @@
       "when": 1796337111830,
       "tag": "0001_gestor_pedidos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796661637251,
+      "tag": "0002_permisos_por_modulo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797273760780,
+      "tag": "0003_pedix_multicuenta",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797274669224,
+      "tag": "0004_color_de_vendedor",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797279887122,
+      "tag": "0005_vendedor_activo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797280396056,
+      "tag": "0006_catalogo",
+      "breakpoints": true
     }
   ]
 }

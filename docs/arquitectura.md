@@ -5,7 +5,7 @@ Gestor de pedidos y stock para varias tiendas. Se usa sobre todo desde el celula
 ```mermaid
 flowchart LR
   phone["Celular / PC<br/>PWA en React"] -->|HTTPS| traefik["Traefik<br/>pedidos.lsuarez-tools.com"]
-  pedix["Pedix (Pub/Sub)"] -.->|"a futuro"| traefik
+  pedix["Cuentas de Pedix (Pub/Sub)"] -->|"un solo webhook"| traefik
   subgraph KVM["KVM de Hostinger · docker compose"]
     traefik -->|"todo lo demás"| web["web<br/>nginx + estáticos"]
     traefik -->|"/api, /health, /webhooks"| app["app<br/>Fastify + Drizzle"]
@@ -26,7 +26,7 @@ apps/
 │  │  ├─ seed.ts              Datos de muestra (solo en la PC)
 │  │  └─ modules/
 │  │     ├─ manager/          El gestor: auth, catalog, orders, documents, stock
-│  │     └─ pedix/            Webhook de Pedix: guarda lo que llega, todavía sin vincular
+│  │     └─ pedix/            Webhook de Pedix: guarda lo que llega y lo pasa al vendedor de cada cuenta
 │  ├─ migrations/             SQL generado por Drizzle; se aplica solo al arrancar
 │  └─ test/                   Vitest con un Postgres embebido (PGlite)
 └─ web/                       Front: React 19, Vite, Tailwind, shadcn, KokonutUI
@@ -84,12 +84,20 @@ código de fábrica de cada artículo también sirve.
 ## Usuarios y secretos
 
 - El registro es abierto, pero nadie entra hasta que un administrador lo aprueba en Configuración → Usuarios.
-- Todos ven todo. Solo los administradores manejan usuarios, tiendas y vendedores.
+- Permisos por módulo y por usuario (Pedidos, Stock, Precios, Documentos, Vendedores, Reportes): sin acceso, ver o
+  editar. Los elige un administrador en Configuración → Usuarios; al aprobar un registro, empieza sin ninguno. La API
+  los exige en cada ruta (`modules/manager/permissions.ts`) y el front esconde el menú y los botones
+  (`lib/permissions.ts`). El administrador puede todo; usuarios y tiendas siguen siendo solo suyos.
 - En el repo no hay credenciales: en producción salen de los Secrets de GitHub y en la PC, de `apps/api/.env` (ignorado por git).
 
-## Vincular Pedix, más adelante
+## Pedix, con una o varias cuentas
 
-1. Guardar en cada vendedor su cuenta de Pedix (`establishmentId`) y relacionar los productos de Pedix con los SKU.
-2. Al recibir un evento, el webhook llama a `createOrder` (`modules/manager/orders.ts`) con `source: "pedix"` y el número
-   de Pedix. Reserva stock igual que un pedido cargado a mano, y una reentrega no lo duplica.
-3. Con el catálogo recuperado vuelve la pantalla de Alertas (`features/alerts`), que hoy está sin enlazar.
+Un solo webhook recibe los pedidos de todas las cuentas. `modules/pedix/orders.repository.ts` guarda el mensaje y
+`modules/pedix/inbox.ts` lo pasa al gestor con `createOrder`:
+
+1. `establishmentId` del mensaje → vendedor con esa cuenta (Configuración → Pedix).
+2. `productId` (y presentación) → SKU, por el vínculo de esa cuenta o por código igual.
+3. Si falta algo, el pedido espera en "Pedidos de Pedix por resolver" (pantalla Pedidos) y entra al completarlo.
+
+Pendiente: aplicar al gestor los cambios y cancelaciones que mande Pedix (falta confirmar sus `eventType`), leer el
+catálogo de cada cuenta y, con eso, recuperar la pantalla de Alertas (`features/alerts`), que hoy está sin enlazar.

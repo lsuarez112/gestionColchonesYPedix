@@ -6,11 +6,14 @@
   "save": "Guardar",
   "saving": "Guardando…",
   "edit": "Editar {name}",
+  "keep": "No, volver",
+  "removing": "Borrando…",
+  "removed": "Borraste {name}",
   "inactive": "Desactivada",
   "users": {
     "tab": "Usuarios",
     "pendingTitle": "Esperan tu aprobación",
-    "pendingDescription": "Al aprobar, la persona puede ver y cargar pedidos y stock.",
+    "pendingDescription": "Al aprobar, elegís qué partes de la app puede usar.",
     "approve": "Aprobar",
     "approveLabel": "Aprobar a {name}",
     "approved": "{name} ya puede ingresar",
@@ -28,6 +31,7 @@
     "lastSeen": "Último acceso: {when}",
     "neverSeen": "Todavía no entró",
     "dialog": {
+      "userTab": "Usuario y contraseña",
       "active": "Puede ingresar",
       "activeHint": "Si lo apagás, se cierra su sesión en todos sus equipos.",
       "admin": "Administrador",
@@ -43,6 +47,21 @@
       "saved": "Cambios guardados"
     }
   },
+  "permissions": {
+    "title": "Gestión de Permisos",
+    "adminNote": "Un administrador puede todo, sin importar esto.",
+    "noneShort": "Sin acceso a ningún módulo",
+    "levels": { "none": "Nada", "view": "Ver", "edit": "Editar" },
+    "summary": { "view": "ve", "edit": "edita" },
+    "modules": {
+      "orders": { "title": "Pedidos", "hint": "Cargar, preparar, despachar y entregar pedidos." },
+      "stock": { "title": "Stock", "hint": "Artículos y cantidades por tienda. Editar: dar de alta y cambiar artículos." },
+      "prices": { "title": "Precios", "hint": "El precio de lista de cada artículo. Quien carga pedidos lo ve igual." },
+      "documents": { "title": "Documentos", "hint": "Ingresos, salidas, conteos y traslados, también desde Escanear." },
+      "sellers": { "title": "Vendedores", "hint": "Su actividad. Editar: dar de alta y cambiar vendedores." },
+      "reports": { "title": "Reportes", "hint": "Ventas por período y exportar." }
+    }
+  },
   "stores": {
     "tab": "Tiendas",
     "title": "Tiendas",
@@ -54,7 +73,10 @@
     "name": "Nombre",
     "address": "Dirección",
     "active": "Activa",
-    "activeHint": "Apagada, no se ofrece para cargar stock ni pedidos. No se borra nada."
+    "activeHint": "Apagada, no se ofrece para cargar stock ni pedidos. No se borra nada.",
+    "remove": "Borrar tienda",
+    "removeQuestion": "¿Borrar {name}?",
+    "removeText": "No se puede deshacer. Solo se borra si nunca tuvo pedidos ni documentos de stock."
   },
   "sellers": {
     "tab": "Vendedores",
@@ -75,13 +97,59 @@
     "moveUp": "Subir {name}",
     "then": ", después ",
     "color": "Color en los gráficos",
-    "colorLabel": "Color {n}",
+    "openPicker": "Elegir el color",
+    "remove": "Borrar vendedor",
+    "removeQuestion": "¿Borrar a {name}?",
+    "removeText": "No se puede deshacer. Solo se borra si nunca tuvo pedidos; si tuvo, se desactiva.",
     "zone": "Zona",
-    "contactName": "Persona de contacto",
+    "contactName": "Contacto",
+    "data": "Datos",
+    "links": "Enlaces",
+    "active": "Activo",
+    "inactive": "Desactivado",
+    "activeHint": "Apagado, no recibe pedidos nuevos. Su historial queda.",
+    "activeNoAccess": "Desactivarlo cancela pedidos: hace falta el permiso de editar Pedidos.",
+    "willCancel": ["Al guardar se cancela 1 pedido que todavía no salió. No se puede deshacer.", "Al guardar se cancelan {count} pedidos que todavía no salieron. No se puede deshacer."],
+    "willCancelNone": "No tiene pedidos para cancelar. Los que ya salieron siguen su curso.",
+    "deactivateAndCancel": ["Desactivar y cancelar 1 pedido", "Desactivar y cancelar {count} pedidos"],
+    "deactivated": "Desactivaste a {name}",
+    "cancelled": ["Se canceló 1 pedido.", "Se cancelaron {count} pedidos."],
     "phone": "WhatsApp",
-    "phoneHint": "Con código de área, sin 0 ni 15.",
-    "storeUrl": "Enlace de su tienda en Pedix",
-    "adminUrl": "Enlace de su administración en Pedix"
+    "phonePlaceholder": "351 555 0142",
+    "storeUrl": "Su tienda en Pedix",
+    "adminUrl": "Su administración en Pedix"
+  },
+  "pedix": {
+    "tab": "Pedix",
+    "title": "Cuentas de Pedix",
+    "description": "Todas las cuentas avisan al mismo lugar. El identificador decide a qué vendedor va cada pedido.",
+    "linked": "Vinculada",
+    "unlinked": "Sin vincular",
+    "noAccount": "Sin cuenta de Pedix: solo recibe pedidos cargados a mano.",
+    "empty": "Todavía no hay vendedores",
+    "emptyDescription": "Cargá el primero y después vinculá su cuenta.",
+    "goToSellers": "Ir a Vendedores",
+    "dialogTitle": "Cuenta de Pedix de {name}",
+    "field": "Identificador de la cuenta",
+    "fieldHint": "Es el establishmentId que informa Pedix. Vacío, este vendedor no recibe pedidos de Pedix.",
+    "detected": "Ya llegaron pedidos de estas cuentas sin vendedor. Tocá la que corresponda:",
+    "links": "Artículos vinculados",
+    "linksDescription": "Productos de Pedix con un código distinto al del gestor. Al quitar un vínculo, los próximos pedidos lo vuelven a pedir.",
+    "unlink": "Quitar",
+    "unlinkLabel": "Quitar el vínculo de {name}",
+    "unlinkDone": "Vínculo quitado",
+    "noSeller": "cuenta sin vendedor"
+  },
+  "alerts": {
+    "title": "Avisos de pedidos nuevos",
+    "description": "Con la app abierta. Vale solo para este equipo.",
+    "sound": "Sonido",
+    "soundHint": "Un timbre cuando entra un pedido.",
+    "system": "Notificación del sistema",
+    "systemHint": "Aunque estés en otra pestaña o programa.",
+    "denied": "El navegador las tiene bloqueadas. Se cambia en los permisos del sitio, al lado de la dirección.",
+    "unsupported": "Este navegador no las permite. En iPhone, agregá la app a la pantalla de inicio.",
+    "test": "Probar sonido"
   },
   "account": {
     "tab": "Mi cuenta",

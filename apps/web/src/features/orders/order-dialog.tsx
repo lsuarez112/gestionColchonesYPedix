@@ -1,21 +1,25 @@
 // Detalle de un pedido en un modal centrado (en el teléfono sube desde abajo). Dentro del mismo diálogo
-// se carga uno nuevo, se edita o se emite el remito, sin apilar modales.
+// se carga uno nuevo o se emite el remito, sin apilar modales. Editar es una página aparte (edit-page.tsx).
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
-import { ArrowLeft, ArrowRight, Ban, Check, ExternalLink, FileText, MessageCircle, Pencil, Phone, Store as StoreIcon, TriangleAlert, Truck, User, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Ban, Check, Ellipsis, ExternalLink, FileText, MessageCircle, Pencil, Phone, Store as StoreIcon, TriangleAlert, Truck, User, X } from "lucide-react"
 import { CURRENT_USER_ID, getAccount, getDocuments, getProducts, getStores, useData } from "@/api"
 import type { Order, Seller } from "@/api/types"
 import { SellerName } from "@/components/domain/seller-avatar"
 import { DocumentStatusBadge, OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
+import { TruncatedText } from "@/components/domain/truncated-text"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import labels from "@/data/labels.json"
 import { FormError, PanelBlock } from "@/features/stock/panel-dialog"
 import { fill, formatCurrency, formatDuration, formatPhone, formatShortDate, whatsappUrl } from "@/lib/format"
 import { waitMinutes } from "@/lib/metrics"
 import { setOrderStatus, updateOrder } from "@/lib/orders"
+import { can } from "@/lib/permissions"
 import { shortages, stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
@@ -23,10 +27,12 @@ import copy from "./copy.json"
 import { OrderForm } from "./order-form"
 import { OrderNote } from "./order-note"
 import { coveringStore, isOpen, nextStatus } from "./order-rules"
-import { TOUCH, useSave, type OrderMode } from "./order-utils"
+import { editLink, TOUCH, useSave, type OrderMode } from "./order-utils"
 import { formatDeliveryDate, RemitoView } from "./remito"
 
 const t = copy.detail
+/** Artículos con faltante que se nombran en el aviso. */
+const MISSING_SHOWN = 3
 
 /** Mensaje al vendedor a partir de la plantilla de Configuración. */
 const buildNotice = (template: string, order: Order, seller: Seller) =>
@@ -43,7 +49,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr] items-baseline gap-3">
       <dt className="text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+      <dd className="min-w-0">{children}</dd>
     </div>
   )
 }
@@ -65,7 +71,7 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
   if (open && openMode !== mode) setShownMode(openMode)
   const order = shown === "new" ? null : shown
   const seller = order ? sellers.get(order.sellerId) : undefined
-  const form = shown === "new" || mode === "editar"
+  const form = shown === "new"
   const f = copy.form
 
   return (
@@ -88,15 +94,15 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
               </Button>
             )}
             <DialogTitle className="text-lg font-semibold">
-              {!order ? f.newTitle : mode === "editar" ? f.editTitle : mode === "remito" ? copy.remito.title : t.title}
+              {!order ? f.newTitle : mode === "remito" ? copy.remito.title : t.title}
               {order && <span className="font-mono text-base font-medium"> {order.number}</span>}
             </DialogTitle>
           </div>
           <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]">
-            {!order ? f.newDescription : mode === "editar" ? f.editDescription : mode === "remito" ? copy.remito.description : (
+            {!order ? f.newDescription : mode === "remito" ? copy.remito.description : (
               <>
                 <span>{formatShortDate(order.createdAt)}</span>
-                {seller && <><span aria-hidden="true">·</span><SellerName seller={seller} className="text-foreground" /></>}
+                {seller && <><span aria-hidden="true">·</span><SellerName seller={seller} className="max-w-full text-foreground" /></>}
               </>
             )}
           </DialogDescription>
@@ -107,8 +113,6 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
 
         {shown === "new" ? (
           <OrderForm onSaved={onSaved} onBack={onClose} />
-        ) : order && mode === "editar" ? (
-          <OrderForm order={order} onSaved={saved => { onSaved(saved); setMode("ver") }} onBack={() => setMode("ver")} />
         ) : order && mode === "remito" ? (
           <RemitoView order={order} seller={seller} onSaved={onSaved} onBack={() => setMode("ver")} />
         ) : (
@@ -126,12 +130,14 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
   const documents = useData(getDocuments)
   const { saving, error, save } = useSave()
   const [cancelling, setCancelling] = useState(false)
+  const editable = can("orders", "edit")
 
   const open = isOpen(order)
   const mine = order.claimedBy === CURRENT_USER_ID
   const storeName = (id: string) => stores.find(s => s.id === id)?.name ?? id
   const store = storeName(order.storeId)
   const missing = shortages(order, products)
+  const hidden = missing.length - MISSING_SHOWN
   const transfers = documents.filter(d => d.orderId === order.id)
   const next = nextStatus(order)
   const drops = !order.stockOut && (next === "dispatched" || next === "delivered")
@@ -151,34 +157,73 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
     onSaved(saved)
   }
   const step = next as keyof typeof t.steps | null
+  const canEdit = editable && order.status !== "cancelled"
+  const canNotify = order.source === "pedix" && !!seller?.phone && order.status === "pending"
+  // PENDIENTE: confirmar con Pedix la ruta real del detalle de un pedido.
+  const pedixUrl = order.source === "pedix" && seller?.adminUrl && order.externalRef ? `${seller.adminUrl}/pedidos/${encodeURIComponent(order.externalRef)}` : null
 
   return (
     <>
       <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:px-5", TOUCH)}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <OrderStatusBadge status={order.status} />
-          {order.status === "pending" && <WaitChip order={order} settings={settings} />}
-          {order.claimedBy && <Badge variant="neutral"><User />{mine ? t.claimedByYou : `${t.claimedBy} ${users.find(u => u.id === order.claimedBy)?.name ?? ""}`}</Badge>}
-          {order.remito && <Badge variant="neutral"><FileText />{fill(t.remitoIssued, { number: order.remito.number, date: formatShortDate(order.remito.issuedAt) })}</Badge>}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <OrderStatusBadge status={order.status} />
+            {order.status === "pending" && <WaitChip order={order} settings={settings} />}
+            {order.claimedBy && <Badge variant="neutral"><User />{mine ? t.claimedByYou : `${t.claimedBy} ${users.find(u => u.id === order.claimedBy)?.name ?? ""}`}</Badge>}
+            {order.remito && <Badge variant="neutral"><FileText />{fill(t.remitoIssued, { number: order.remito.number, date: formatShortDate(order.remito.issuedAt) })}</Badge>}
+          </div>
+          {(canEdit || canNotify || pedixUrl) && (
+            <DropdownMenu>
+              {/* Centrado con la primera fila de avisos, sin hacerla más alta. */}
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="-my-1.5 -mr-1.5 max-md:-my-3 max-md:-mr-3 max-md:size-11" disabled={saving} aria-label={fill(copy.actions, { number: order.number })} />}>
+                <Ellipsis />
+              </DropdownMenuTrigger>
+              {/* Confirmar la cancelación se queda con el foco: si no, el menú lo devuelve a su botón. */}
+              <DropdownMenuContent align="end" className="w-52 max-md:[&_[role=menuitem]]:min-h-11" finalFocus={!cancelling}>
+                {canEdit && <DropdownMenuItem render={<Link to={editLink(order.id)} />}><Pencil />{t.edit}</DropdownMenuItem>}
+                {editable && open && (
+                  <DropdownMenuItem onClick={() => run(() => updateOrder(order.id, { claimedBy: mine ? null : CURRENT_USER_ID }), mine ? t.releaseToast : t.claimToast)}>
+                    <User />{mine ? t.release : t.claim}
+                  </DropdownMenuItem>
+                )}
+                {canNotify && (
+                  <DropdownMenuItem render={<a href={whatsappUrl(seller.phone, buildNotice(settings.orderTemplate, order, seller))} target="_blank" rel="noopener noreferrer" />}>
+                    <MessageCircle />{t.notify}
+                  </DropdownMenuItem>
+                )}
+                {pedixUrl && <DropdownMenuItem render={<a href={pedixUrl} target="_blank" rel="noopener noreferrer" />}><ExternalLink />{t.openInPedix}</DropdownMenuItem>}
+                {canEdit && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => setCancelling(true)}><Ban />{copy.cancelOrder.label}</DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         {missing.length > 0 && (
           <div className="flex flex-col gap-2.5 rounded-lg bg-warning-soft p-3 text-warning-ink">
             <p className="flex gap-2.5 text-[0.8125rem]">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>
+              <span className="min-w-0 wrap-anywhere">
                 <b className="block font-medium">{fill(t.shortageTitle, { store })}</b>
-                {missing.map(m => `${fill(t.missing[m.missing === 1 ? 0 : 1], { count: m.missing })} ${m.name}`).join(" · ")}
+                {[
+                  ...missing.slice(0, MISSING_SHOWN).map(m => `${fill(t.missing[m.missing === 1 ? 0 : 1], { count: m.missing })} ${m.name}`),
+                  // El resto se ve en la lista de artículos, cada uno con lo que le falta.
+                  ...(hidden > 0 ? [fill(t.moreMissing[hidden === 1 ? 0 : 1], { count: hidden })] : []),
+                ].join(" · ")}
               </span>
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="warning" nativeButton={false} render={<Link to={`/documentos?nuevo=transfer&pedido=${order.id}`} />}><Truck />{t.askTransfer}</Button>
-              {covering ? (
+              {can("documents", "edit") && <Button variant="warning" nativeButton={false} render={<Link to={`/documentos?nuevo=transfer&pedido=${order.id}`} />}><Truck />{t.askTransfer}</Button>}
+              {!editable ? null : covering ? (
                 <Button variant="outline" className="text-foreground" disabled={saving} onClick={() => run(() => updateOrder(order.id, { storeId: covering }), fill(t.moved, { store: storeName(covering) }))}>
                   <StoreIcon />{fill(t.moveTo, { store: storeName(covering) })}
                 </Button>
               ) : otherStores.length > 0 && (
-                <Button variant="outline" className="text-foreground" onClick={() => setMode("editar")}><StoreIcon />{t.changeStore}</Button>
+                <Button variant="outline" className="text-foreground" nativeButton={false} render={<Link to={editLink(order.id)} />}><StoreIcon />{t.changeStore}</Button>
               )}
             </div>
           </div>
@@ -205,55 +250,60 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
         )}
 
         <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-          <PanelBlock title={t.products}>
-            <ul className="flex flex-col gap-2.5">
-              {order.items.map(item => {
-                const lack = missing.find(m => m.sku === item.sku)?.missing
-                return (
-                  <li key={item.sku} className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <b className="font-semibold tabular-nums">{item.quantity}</b> × {item.name}
-                      <span className="block text-xs text-muted-foreground">
-                        <span className="font-mono">{item.sku}</span> · {formatCurrency(item.price)} c/u
-                      </span>
-                      {open && !order.stockOut && (
-                        <span className={cn("flex items-center gap-1 text-xs", lack ? "font-medium text-warning-ink" : "text-accept-ink")}>
-                          {lack ? <TriangleAlert className="size-3" /> : <Check className="size-3" />}
-                          {lack ? fill(t.missing[lack === 1 ? 0 : 1], { count: lack }) : t.onHand}
+          <PanelBlock title={`${t.products} (${order.items.length})`}>
+            {/* Con muchos artículos hace scroll solo la lista: el total y la entrega quedan a la vista. */}
+            <ScrollArea viewportClassName="max-h-[min(20rem,45dvh)]">
+              <ul className="flex flex-col gap-2.5 pr-3">
+                {order.items.map(item => {
+                  const lack = missing.find(m => m.sku === item.sku)?.missing
+                  return (
+                    <li key={item.sku} className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 wrap-anywhere">
+                        <b className="font-semibold tabular-nums">{item.quantity}</b> × {item.name}
+                        <span className="block text-xs text-muted-foreground">
+                          <span className="font-mono">{item.sku}</span> · {formatCurrency(item.price)} c/u
                         </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
-                  </li>
-                )
-              })}
-            </ul>
+                        {open && !order.stockOut && (
+                          <span className={cn("flex items-center gap-1 text-xs", lack ? "font-medium text-warning-ink" : "text-accept-ink")}>
+                            {lack ? <TriangleAlert className="size-3" /> : <Check className="size-3" />}
+                            {lack ? fill(t.missing[lack === 1 ? 0 : 1], { count: lack }) : t.onHand}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </ScrollArea>
             <Separator />
-            <p className="flex items-baseline justify-between gap-3 font-medium">
+            <p className="flex items-baseline justify-between gap-3 pr-3 font-medium">
               <span>{t.total}</span>
               <span className="tabular-nums">{formatCurrency(order.total)}</span>
             </p>
           </PanelBlock>
 
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
             <PanelBlock title={t.delivery}>
               <dl className="flex flex-col gap-1.5">
-                <Row term={t.store}>{store}</Row>
+                <Row term={t.store}><TruncatedText text={store} /></Row>
                 <Row term={t.delivery}>{labels.deliveryMethod[order.deliveryMethod]}</Row>
                 {order.customerAddress && (
                   <Row term={t.address}>
-                    <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.customerAddress)}`} target="_blank" rel="noopener noreferrer" className="underline decoration-foreground/30 underline-offset-4 max-md:inline-block max-md:py-1">
-                      {order.customerAddress}
-                    </a>
+                    <TruncatedText
+                      text={order.customerAddress}
+                      render={<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.customerAddress)}`} target="_blank" rel="noopener noreferrer" />}
+                      className="w-fit underline decoration-foreground/30 underline-offset-4 max-md:py-1"
+                    />
                   </Row>
                 )}
                 <Row term={t.date}>{order.deliveryDate ? formatDeliveryDate(order.deliveryDate) : <span className="text-muted-foreground">{t.noDate}</span>}</Row>
-                {order.deliverySlot && <Row term={t.slot}>{order.deliverySlot}</Row>}
+                {order.deliverySlot && <Row term={t.slot}><TruncatedText text={order.deliverySlot} /></Row>}
                 <Row term={t.payment}>{labels.paymentMethod[order.paymentMethod]}</Row>
               </dl>
             </PanelBlock>
             <PanelBlock title={t.customer}>
-              <p>{order.customerName}</p>
+              <TruncatedText text={order.customerName} />
               {order.customerPhone && (
                 <span className="flex flex-wrap gap-2">
                   <Button variant="outline" nativeButton={false} render={<a href={`tel:+${order.customerPhone}`} />}>
@@ -269,34 +319,12 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                 </span>
               )}
             </PanelBlock>
-            <PanelBlock title={copy.note.title}>
-              <OrderNote order={order} variant="block" onSaved={onSaved} />
-            </PanelBlock>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t pt-4">
-          {order.status !== "cancelled" && <Button variant="outline" onClick={() => setMode("editar")}><Pencil />{t.edit}</Button>}
-          {open && (
-            <Button variant="edit-soft" disabled={saving} onClick={() => run(() => updateOrder(order.id, { claimedBy: mine ? null : CURRENT_USER_ID }), mine ? t.releaseToast : t.claimToast)}>
-              <User />{mine ? t.release : t.claim}
-            </Button>
-          )}
-          {order.source === "pedix" && seller?.phone && order.status === "pending" && (
-            <Button variant="accept-soft" nativeButton={false} render={<a href={whatsappUrl(seller.phone, buildNotice(settings.orderTemplate, order, seller))} target="_blank" rel="noopener noreferrer" />}>
-              <MessageCircle />{t.notify}
-            </Button>
-          )}
-          {/* PENDIENTE: confirmar con Pedix la ruta real del detalle de un pedido. */}
-          {order.source === "pedix" && seller?.adminUrl && order.externalRef && (
-            <Button variant="outline" nativeButton={false} render={<a href={`${seller.adminUrl}/pedidos/${encodeURIComponent(order.externalRef)}`} target="_blank" rel="noopener noreferrer" />}>
-              {t.openInPedix}<ExternalLink />
-            </Button>
-          )}
-          {order.status !== "cancelled" && !cancelling && (
-            <Button variant="delete-soft" className="sm:ml-auto" onClick={() => setCancelling(true)}><Ban />{copy.cancelOrder.label}</Button>
-          )}
-        </div>
+        <PanelBlock title={copy.note.title}>
+          <OrderNote order={order} onSaved={onSaved} />
+        </PanelBlock>
       </div>
 
       <footer className={cn("flex flex-col gap-2.5 border-t px-4 py-3 sm:px-5", TOUCH)}>
@@ -315,14 +343,14 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
           />
         ) : (
           <>
-            {step && (
+            {editable && step && (
               <p className="text-[0.8125rem] text-muted-foreground text-pretty">
                 {fill(drops ? t.stock.drops : order.stockOut ? t.stock.out : t.stock.reserved, { store })}
               </p>
             )}
             <div className="flex gap-2 sm:justify-end">
               <Button variant="outline" className={cn(!step && "max-sm:flex-1")} onClick={() => setMode("remito")}><FileText />{t.remito}</Button>
-              {step && (
+              {editable && step && (
                 <Button variant="primary" className="px-4 max-sm:flex-1" disabled={saving} onClick={() => run(() => setOrderStatus(order.id, step), t.done[step])}>
                   {step === "dispatched" ? <Truck /> : <Check />}{t.steps[step]}
                 </Button>

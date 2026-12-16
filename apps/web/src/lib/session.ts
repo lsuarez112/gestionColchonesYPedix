@@ -22,6 +22,7 @@ export async function loadSession(): Promise<User | null> {
 
 /** Solo dentro del shell, donde siempre hay sesión. */
 export const isAdmin = () => current?.role === "admin"
+export const currentUser = () => current
 
 export const signIn = async (email: string, password: string) => setUser(await request<User>("POST", "/auth/login", { email, password }))
 export const register = (data: { name: string; email: string; password: string }) => request<void>("POST", "/auth/register", data)

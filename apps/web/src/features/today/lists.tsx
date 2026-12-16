@@ -173,14 +173,14 @@ export function TaskCard({ title, items, to, linkLabel }: { title: string; items
 export const orderTitle = (order: Order) => <><span className="font-mono text-[0.8125rem] text-muted-foreground">{order.number}</span> {order.customerName}</>
 
 /* ---------- Primeros pasos ---------- */
-export function SetupCard({ steps }: { steps: { id: keyof typeof copy.setup.steps; done: boolean; to: string; adminOnly?: boolean }[] }) {
+export function SetupCard({ steps }: { steps: { id: keyof typeof copy.setup.steps; done: boolean; to: string; adminOnly?: boolean; allowed?: boolean }[] }) {
   const t = copy.setup
   const next = steps.find(s => !s.done)
   return (
     <ContentCard title={t.title} description={t.description} bodyClassName="max-h-none">
       <ol className="flex flex-col gap-1">
-        {steps.map(({ id, done, to, adminOnly }, i) => {
-          const blocked = !done && adminOnly && !isAdmin()
+        {steps.map(({ id, done, to, adminOnly, allowed = true }, i) => {
+          const blocked = !done && ((adminOnly && !isAdmin()) || !allowed)
           const row = (
             <>
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums", done ? "bg-accept-soft text-accept-ink" : next?.id === id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
@@ -188,7 +188,7 @@ export function SetupCard({ steps }: { steps: { id: keyof typeof copy.setup.step
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={cn("text-sm font-medium", done && "text-muted-foreground")}>{t.steps[id].title}</span>
-                {!done && <span className="text-xs text-muted-foreground text-pretty">{t.steps[id].description} {blocked && t.admin}</span>}
+                {!done && <span className="text-xs text-muted-foreground text-pretty">{t.steps[id].description} {blocked && (adminOnly ? t.admin : t.noPermission)}</span>}
               </span>
             </>
           )

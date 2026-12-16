@@ -14,15 +14,16 @@ export class ApiError extends Error {
 const reviveDates = (key: string, value: unknown) =>
   key.endsWith("At") && typeof value === "string" ? new Date(value) : value
 
-/** Pide a la API y devuelve la respuesta con las fechas convertidas. Los errores traen un `message` para mostrar. */
-export async function request<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
+/** Pide a la API y devuelve la respuesta con las fechas convertidas. Un `Blob` (una foto) viaja tal cual. Los errores traen un `message` para mostrar. */
+export async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const file = body instanceof Blob
   let res: Response
   let text: string
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { "Content-Type": file ? body.type : "application/json" },
+      body: body === undefined || file ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     })
     text = await res.text()

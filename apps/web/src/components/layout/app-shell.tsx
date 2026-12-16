@@ -8,6 +8,7 @@ import { AppSidebar } from "./app-sidebar"
 import { BackgroundLines } from "./background-lines"
 import { BottomNav } from "./bottom-nav"
 import { NAV, navItemForPath } from "./navigation"
+import { OrderAlerts } from "./order-alerts"
 import { TopBar } from "./top-bar"
 
 export function AppShell() {
@@ -22,6 +23,7 @@ export function AppShell() {
     <>
       <BackgroundLines />
       <DataProvider>
+        <OrderAlerts />
         <SidebarProvider>
           <AppSidebar />
           {/* Transparente: deja ver el fondo de líneas detrás del contenido */}

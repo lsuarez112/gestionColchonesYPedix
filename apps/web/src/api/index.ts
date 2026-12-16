@@ -5,17 +5,26 @@ import catalogJson from "@/data/catalog.json"
 import { request } from "./client"
 import { refreshData } from "./data-provider"
 import { resource } from "./resource"
-import type { Account, Alert, Catalog, Order, Product, Seller, StockDocument, Store, User } from "./types"
+import { can } from "@/lib/permissions"
+import type { Account, Alert, Catalog, Category, Order, PedixInbox, PedixProductLink, Product, Seller, StockDocument, Store, User } from "./types"
 
 export type * from "./types"
-export { DataProvider, useData, useDataRefresh, useDataVersion } from "./data-provider"
+export { DataProvider, refreshData, useData, useDataRefresh, useDataVersion } from "./data-provider"
 export { ApiError, newRequestId, request } from "./client"
 
 export const getStores = resource(() => request<Store[]>("GET", "/stores"))
 export const getSellers = resource(() => request<Seller[]>("GET", "/sellers"))
 export const getProducts = resource(() => request<Product[]>("GET", "/products"))
-export const getOrders = resource(() => request<Order[]>("GET", "/orders"))
-export const getDocuments = resource(() => request<StockDocument[]>("GET", "/documents"))
+export const getCategories = resource(() => request<Category[]>("GET", "/categories"))
+// Sin permiso no se piden (la API daría 403): las pantallas que los cruzan ven una lista vacía.
+const NO_ORDERS: Order[] = []
+const NO_DOCUMENTS: StockDocument[] = []
+export const getOrders = resource(async () => (can("orders") || can("reports") ? request<Order[]>("GET", "/orders") : NO_ORDERS))
+export const getDocuments = resource(async () => (can("documents") ? request<StockDocument[]>("GET", "/documents") : NO_DOCUMENTS))
+const NO_INBOX: PedixInbox = { orders: [], unreadable: [] }
+const NO_LINKS: PedixProductLink[] = []
+export const getPedixInbox = resource(async () => (can("orders") ? request<PedixInbox>("GET", "/pedix/inbox") : NO_INBOX))
+export const getPedixLinks = resource(async () => (can("orders") ? request<PedixProductLink[]>("GET", "/pedix/links") : NO_LINKS))
 export const getUsers = resource(() => request<User[]>("GET", "/users"))
 
 // PENDIENTE (Pedix): las alertas comparan el catálogo de cada vendedor con el master; sin vincular, no hay.
@@ -26,7 +35,7 @@ export const getCatalog = resource(async () => ({ ...(catalogJson as unknown as 
 export const getAccount = resource(async () => ({ ...accountJson, activity: [], users: await getUsers() }) as Account)
 
 /** Guarda en la API y vuelve a leer los datos, también si falló: un 409 suele ser que otro lo cambió antes. */
-export async function mutate<T>(method: "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
+export async function mutate<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   try {
     return await request<T>(method, path, body)
   } finally {

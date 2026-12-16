@@ -16,6 +16,7 @@ import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { TOUCH, useSave } from "./order-utils"
+import { can } from "@/lib/permissions"
 
 const t = copy.remito
 const LONG = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" })
@@ -126,7 +127,7 @@ export function RemitoView({ order, seller, onSaved, onBack }: { order: Order; s
         <Button variant="ghost" onClick={onBack}>{t.back}</Button>
         {order.remito ? (
           <Button variant="primary" className="max-sm:flex-1" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>
-        ) : (
+        ) : can("orders", "edit") && (
           <Button variant="primary" className="max-sm:flex-1" disabled={saving} onClick={issue}><FileText />{t.issue}</Button>
         )}
       </footer>

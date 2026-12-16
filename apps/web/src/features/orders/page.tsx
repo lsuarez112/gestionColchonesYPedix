@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { useEffect, useMemo, useState } from "react"
+import { Navigate, useNavigationType, useSearchParams } from "react-router"
 import { FilterX, PackageCheck, Plus, ReceiptText, SearchX, SlidersHorizontal } from "lucide-react"
 import { getAccount, getOrders, getProducts, getSellers, useData } from "@/api"
 import type { Order } from "@/api/types"
@@ -21,7 +21,9 @@ import copy from "./copy.json"
 import { OrderSearch, sellerOptions, sortOptions, statusOptions } from "./filter-controls"
 import { OrderCards } from "./order-cards"
 import { OrderDialog } from "./order-dialog"
-import { ALL, filterOrders, sortOrders, STATUS_FILTERS, usesPeriod, ORDER_MODES, type OrderMode, type OrderSort, type StatusFilter } from "./order-utils"
+import { ALL, editLink, filterOrders, listMemory, sortOrders, STATUS_FILTERS, usesPeriod, ORDER_MODES, type OrderMode, type OrderSort, type StatusFilter } from "./order-utils"
+import { PedixInbox } from "./pedix-inbox"
+import { can } from "@/lib/permissions"
 
 const PERIODS = Object.keys(labels.period) as Period[]
 
@@ -46,17 +48,20 @@ export default function Page() {
   const isMobile = useIsMobile()
   const [params, setParams] = useSearchParams()
 
+  // Al volver atrás (de editar un pedido) se recupera la lista como estaba.
+  const [back] = useState(useNavigationType() === "POP" ? listMemory.view : undefined)
   // Arranca en lo que falta hacer. Otras pantallas enlazan con ?estado=, ?periodo=today|d7|d30 (todos los estados),
   // ?vendedor=<id> y ?orden=espera.
   const presetStatus = STATUS_FILTERS.find(s => s === params.get("estado"))
   const presetPeriod = PERIODS.find(p => p === params.get("periodo"))
   const presetSeller = sellers.find(s => s.id === params.get("vendedor"))?.id
-  const [period, setPeriod] = useState<Period>(presetPeriod ?? "d30")
-  const [sellerId, setSellerId] = useState(presetSeller ?? ALL)
-  const [status, setStatus] = useState<StatusFilter>(presetStatus ?? (presetPeriod ? ALL : "open"))
-  const [query, setQuery] = useState("")
-  const [sort, setSort] = useState<OrderSort>(params.get("orden") === "espera" ? "wait" : "recent")
+  const [period, setPeriod] = useState<Period>(back?.period ?? presetPeriod ?? "d30")
+  const [sellerId, setSellerId] = useState(back?.sellerId ?? presetSeller ?? ALL)
+  const [status, setStatus] = useState<StatusFilter>(back?.status ?? presetStatus ?? (presetPeriod ? ALL : "open"))
+  const [query, setQuery] = useState(back?.query ?? "")
+  const [sort, setSort] = useState<OrderSort>(back?.sort ?? (params.get("orden") === "espera" ? "wait" : "recent"))
   const [filtersOpen, setFiltersOpen] = useState(false)
+  useEffect(() => { listMemory.view = { period, sellerId, status, query, sort } }, [period, sellerId, status, query, sort])
 
   const bySeller = useMemo(() => new Map(sellers.map(s => [s.id, s])), [sellers])
   const short = useMemo(() => new Set(orders.filter(o => shortages(o, products).length).map(o => o.id)), [orders, products])
@@ -66,12 +71,13 @@ export default function Page() {
   )
   const sortedForCards = useMemo(() => sortOrders(visible, sort), [visible, sort])
 
-  // El detalle vive en la URL: ?pedido=%230384, y ver=editar|remito lo abre ahí.
+  // El detalle vive en la URL: ?pedido=%230384, y ver=remito abre el remito.
   const openNumber = params.get("pedido")
-  const creating = params.has("nuevo")
+  const editable = can("orders", "edit")
+  const creating = params.has("nuevo") && editable
   // Lo recién guardado se ve enseguida, sin esperar la relectura.
-  const [fresh, setFresh] = useState<{ order: Order; readWith: Order[] } | null>(null)
-  const openOrder = (fresh?.readWith === orders && fresh.order.number === openNumber ? fresh.order : orders.find(o => o.number === openNumber)) ?? null
+  const [fresh, setFresh] = useState(listMemory.saved)
+  const openOrder = (fresh && fresh.readWith === orders && fresh.order.number === openNumber ? fresh.order : orders.find(o => o.number === openNumber)) ?? null
   const go = (key: "pedido" | "nuevo" | null, value = "1", replace = false) =>
     setParams(prev => {
       const next = new URLSearchParams(prev)
@@ -102,12 +108,15 @@ export default function Page() {
     [sellers, settings, products],
   )
 
+  // Los enlaces de antes (?ver=editar) siguen andando.
+  if (openOrder && params.get("ver") === "editar" && editable) return <Navigate to={editLink(openOrder.id)} replace />
+
   const activeFilters = Number(sellerId !== ALL) + Number(status !== "open") + Number(sort !== "recent")
   const clear = () => { setSellerId(ALL); setStatus("open"); setSort("recent") }
   // Vacío por filtros: la acción limpia también la búsqueda (el período se deja, es la vista elegida).
   const filtered = query !== "" || sellerId !== ALL || status !== "open"
   const emptyState = !orders.length ? (
-    <EmptyState icon={ReceiptText} title={copy.empty.noneTitle} description={copy.empty.noneDescription} action={{ label: copy.new, icon: Plus, onClick: create }} />
+    <EmptyState icon={ReceiptText} title={copy.empty.noneTitle} description={copy.empty.noneDescription} action={editable ? { label: copy.new, icon: Plus, onClick: create } : undefined} />
   ) : !filtered ? (
     <EmptyState size="sm" tone="success" icon={PackageCheck} title={copy.empty.openTitle} description={copy.empty.openDescription} action={{ label: copy.empty.seeAll, onClick: () => setStatus(ALL) }} />
   ) : (
@@ -157,9 +166,11 @@ export default function Page() {
 
   return (
     <>
-      <PageHeader title={copy.title} description={summary} actions={<>{periodToggle}<Button variant="primary" className="max-md:hidden" onClick={create}><Plus />{copy.new}</Button></>} />
+      <PageHeader title={copy.title} description={summary} actions={<>{periodToggle}{editable && <Button variant="primary" className="max-md:hidden" onClick={create}><Plus />{copy.new}</Button>}</>} />
 
       {openNumber && !openOrder && <p role="status" className="mb-4 rounded-lg bg-warning-soft px-3 py-2.5 text-sm text-warning-ink">{fill(copy.notFound, { number: openNumber })}</p>}
+
+      <PedixInbox />
 
       {isMobile ? (
         <div className="flex flex-col gap-3">
@@ -192,17 +203,19 @@ export default function Page() {
             </SheetContent>
           </Sheet>
           {/* Al alcance del pulgar, por encima de la barra inferior. */}
-          <Button variant="primary" className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 h-12 rounded-full px-5 shadow-raised" onClick={create}>
-            <Plus />{copy.new}
-          </Button>
+          {editable && (
+            <Button variant="primary" className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 h-12 rounded-full px-5 shadow-raised" onClick={create}>
+              <Plus />{copy.new}
+            </Button>
+          )}
         </div>
       ) : (
         <DataTable
           label={copy.title}
           columns={columns}
           data={visible}
-          initialSorting={SORTING.recent}
-          initialHidden={HIDDEN_ORDER_COLUMNS}
+          initialSorting={SORTING[sort]}
+          hidden={HIDDEN_ORDER_COLUMNS}
           onRowClick={open}
           empty={emptyState}
           filters={(table: DataTableInstance<Order>) => (

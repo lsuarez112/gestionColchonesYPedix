@@ -6,17 +6,19 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { fill, whatsappUrl } from "@/lib/format"
 import { setOrderStatus } from "@/lib/orders"
+import { can } from "@/lib/permissions"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { nextStatus } from "./order-rules"
+import { editLink, orderLink } from "./order-utils"
 
 const t = copy.detail
 
 /** Menú "…" de un pedido en la tabla: lo de todos los días sin abrir el detalle. Cancelar pide confirmación y queda ahí. */
 export function OrderActions({ order, seller }: { order: Order; seller?: Seller }) {
   const [saving, setSaving] = useState(false)
-  const step = nextStatus(order) as keyof typeof t.steps | null
-  const to = (view: string) => `/pedidos?pedido=${encodeURIComponent(order.number)}&ver=${view}`
+  const editable = can("orders", "edit")
+  const step = editable ? (nextStatus(order) as keyof typeof t.steps | null) : null
 
   const advance = async () => {
     setSaving(true)
@@ -41,8 +43,8 @@ export function OrderActions({ order, seller }: { order: Order; seller?: Seller 
             <DropdownMenuSeparator />
           </>
         )}
-        {order.status !== "cancelled" && <DropdownMenuItem render={<Link to={to("editar")} />}><Pencil />{t.edit}</DropdownMenuItem>}
-        <DropdownMenuItem render={<Link to={to("remito")} />}><FileText />{t.remito}</DropdownMenuItem>
+        {editable && order.status !== "cancelled" && <DropdownMenuItem render={<Link to={editLink(order.id)} />}><Pencil />{t.edit}</DropdownMenuItem>}
+        <DropdownMenuItem render={<Link to={`${orderLink(order.number)}&ver=remito`} />}><FileText />{t.remito}</DropdownMenuItem>
         {order.customerPhone && (
           <DropdownMenuItem render={<a href={whatsappUrl(order.customerPhone, fill(t.customerMessage, { name: order.customerName.split(" ")[0], seller: seller?.name ?? "", order: order.number }))} target="_blank" rel="noopener noreferrer" />}>
             <MessageCircle />{t.whatsappCustomer}

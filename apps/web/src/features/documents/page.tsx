@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router"
 import { PackagePlus, Plus, SearchX, Store } from "lucide-react"
-import { getAccount, getDocuments, getProducts, getStores, useData, useDataRefresh, type DocumentType, type StockDocument } from "@/api"
+import { getDocuments, getProducts, getStores, useData, useDataRefresh, type DocumentType, type StockDocument } from "@/api"
 import { DataTable, type DataTableColumn } from "@/components/data-table/data-table"
 import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
@@ -19,6 +19,7 @@ import { formatShortDate } from "@/lib/format"
 import copy from "./copy.json"
 import { DocumentForm } from "./document-form"
 import { DocumentPanel, Route, unitsOf } from "./document-panel"
+import { can } from "@/lib/permissions"
 
 const ALL = "all"
 const TYPES = Object.keys(DOCUMENT_ICONS) as DocumentType[]
@@ -50,7 +51,8 @@ export default function Page() {
   const start = (next: DocumentType) => setParams({ nuevo: next })
 
   // Alta: ?nuevo=entry|exit|count|transfer
-  const newType = TYPES.find(x => x === params.get("nuevo"))
+  const editable = can("documents", "edit")
+  const newType = editable ? TYPES.find(x => x === params.get("nuevo")) : undefined
   if (newType && stores.some(s => s.active) && products.length) {
     return (
       <DocumentForm
@@ -76,9 +78,9 @@ export default function Page() {
   const first = !stores.some(s => s.active) ? (
     <EmptyState icon={Store} title={copy.empty.storesTitle} description={copy.empty.storesDescription} action={{ label: copy.empty.storesAction, to: "/configuracion" }} />
   ) : !products.length ? (
-    <EmptyState icon={PackagePlus} title={copy.empty.productsTitle} description={copy.empty.productsDescription} action={{ label: copy.empty.productsAction, to: "/stock?nuevo=1" }} />
+    <EmptyState icon={PackagePlus} title={copy.empty.productsTitle} description={copy.empty.productsDescription} action={can("stock", "edit") ? { label: copy.empty.productsAction, to: "/stock?nuevo=1" } : undefined} />
   ) : !documents.length ? (
-    <EmptyState icon={PackagePlus} title={copy.empty.firstTitle} description={copy.empty.firstDescription} action={{ label: copy.empty.firstAction, icon: Plus, onClick: () => start("entry") }} />
+    <EmptyState icon={PackagePlus} title={copy.empty.firstTitle} description={copy.empty.firstDescription} action={editable ? { label: copy.empty.firstAction, icon: Plus, onClick: () => start("entry") } : undefined} />
   ) : null
   if (first) return <><PageHeader title={copy.title} />{first}{dialog}</>
 
@@ -115,7 +117,7 @@ export default function Page() {
       <PageHeader
         title={copy.title}
         description={waiting.join(" · ") || copy.summary.none}
-        actions={
+        actions={editable && (
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="primary" className="h-11 md:h-8" />}><Plus />{copy.new}</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
@@ -133,7 +135,7 @@ export default function Page() {
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-        }
+        )}
       />
 
       {isMobile && toolbar}
@@ -198,34 +200,28 @@ function DocumentCards({ documents, onOpen }: ListProps) {
   )
 }
 
-function Author({ id }: { id: string }) {
-  return useData(getAccount).users.find(u => u.id === id)?.name
-}
-
 function DocumentTable({ toolbar, documents, onOpen, empty }: ListProps & { toolbar: ReactNode; empty: ReactNode }) {
   const columns = useMemo<DataTableColumn<StockDocument>[]>(() => [
     {
       accessorKey: "number",
       header: copy.columns.number,
-      enableHiding: false,
       cell: ({ row: { original: d } }) => (
         <button type="button" className="rounded text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={copy.open.replace("{number}", d.number)} onClick={e => { e.stopPropagation(); onOpen(d) }}>
           <span className="font-medium">{labels.documentType[d.type]}</span> <span className="font-mono text-muted-foreground">{d.number}</span>
         </button>
       ),
     },
-    { id: "status", meta: { title: copy.columns.status }, header: copy.columns.status, cell: ({ row }) => <DocumentStatusBadge status={row.original.status} /> },
-    { id: "route", meta: { title: copy.columns.route }, header: copy.columns.route, cell: ({ row }) => <Route document={row.original} /> },
+    { id: "status", header: copy.columns.status, cell: ({ row }) => <DocumentStatusBadge status={row.original.status} /> },
+    { id: "route", header: copy.columns.route, cell: ({ row }) => <Route document={row.original} /> },
     {
       id: "items",
-      meta: { title: copy.columns.items, className: "max-w-56 truncate" },
+      meta: { className: "max-w-56 truncate" },
       header: copy.columns.items,
       cell: ({ row: { original: d } }) => <>{unitsOf(d)} <span className="text-muted-foreground">· {d.items.map(i => i.name).join(", ")}</span></>,
     },
-    { id: "by", meta: { title: copy.columns.by }, header: copy.columns.by, cell: ({ row }) => <Author id={row.original.createdBy} /> },
-    { accessorKey: "createdAt", meta: { title: copy.columns.date }, header: copy.columns.date, cell: ({ row }) => formatShortDate(row.original.createdAt) },
+    { accessorKey: "createdAt", header: copy.columns.date, cell: ({ row }) => formatShortDate(row.original.createdAt) },
     // `onOpen` solo depende de setParams, que es estable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [])
-  return <DataTable label={copy.title} columns={columns} data={documents} initialHidden={{ by: false }} filters={() => toolbar} onRowClick={onOpen} empty={empty} />
+  return <DataTable label={copy.title} columns={columns} data={documents} filters={() => toolbar} onRowClick={onOpen} empty={empty} />
 }

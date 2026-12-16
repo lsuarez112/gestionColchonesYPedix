@@ -15,6 +15,8 @@ const esquema = z
     PUBSUB_AUDIENCE: z.preprocess(vacioComoAusente, z.string().optional()),
     PUBSUB_SERVICE_ACCOUNT_EMAIL: z.preprocess(vacioComoAusente, z.email().optional()),
     SKIP_JWT_VERIFY: flag,
+    /** Token fijo para pedidos de prueba (Postman). Vacía: apagado. */
+    WEBHOOK_TEST_TOKEN: z.preprocess(vacioComoAusente, z.string().regex(/^[A-Za-z0-9]{32,}$/, "32 letras o números como mínimo").optional()),
     /** Obligatoria en producción. Sin ella se usa PGlite (Postgres embebido). */
     DATABASE_URL: z.preprocess(vacioComoAusente, z.url({ protocol: /^postgres(ql)?$/ }).optional()),
     /** Carpeta de PGlite, o "memory". */

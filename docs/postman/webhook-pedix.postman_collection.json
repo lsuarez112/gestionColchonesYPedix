@@ -1,0 +1,725 @@
+{
+  "info": {
+    "name": "Gestor de pedidos · Webhook Pedix",
+    "description": "Simula los push de Google Pub/Sub con pedidos de Pedix. En la PC: `baseUrl` = http://127.0.0.1:3000 y SKIP_JWT_VERIFY=true en apps/api/.env (`webhookToken` puede quedar vacío). En el servidor: `baseUrl` = https://pedidos.lsuarez-tools.com y `webhookToken` = el secret WEBHOOK_TEST_TOKEN.\n\nEl Body de cada pedido es el `afterData` legible: se edita directo y el script Pre-request lo codifica en base64. La variable `establishmentId` es la cuenta de Pedix: decide a qué vendedor va el pedido (Configuración → Pedix). Para probar otra cuenta, cambiala. `gestor.status` en la respuesta dice si el pedido se creó (`imported`) o qué falta (`unresolved`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "webhookToken",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "establishmentId",
+      "value": "establecimiento-de-prueba"
+    },
+    {
+      "key": "eventType",
+      "value": "prueba"
+    },
+    {
+      "key": "pedidoId",
+      "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "sellerId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. API en marcha",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: la API responde\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "1. Pedido nuevo con envío",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// El Body es el pedido (afterData) legible. Acá se arma el sobre que manda Google Pub/Sub.",
+              "pm.collectionVariables.set(\"pedidoId\", String(Date.now()));",
+              "const pedido = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "const datos = { accountDetails: {}, beforeData: null, afterData: pedido, integration: {} };",
+              "const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))); // UTF-8 → base64",
+              "const messageId = `msg-postman-${Date.now()}`;",
+              "pm.collectionVariables.set(\"messageId\", messageId);",
+              "",
+              "pm.request.body.update({",
+              "  mode: \"raw\",",
+              "  raw: JSON.stringify({",
+              "    message: {",
+              "      data: base64,",
+              "      messageId,",
+              "      publishTime: new Date().toISOString(),",
+              "      attributes: {",
+              "        provider: \"pedix\",",
+              "        eventType: pm.collectionVariables.get(\"eventType\"),",
+              "        topic: \"orders\",",
+              "        documentId: String(pedido.id ?? \"\"),",
+              "        establishmentId: String(pedido.establishmentId ?? \"\"),",
+              "      },",
+              "    },",
+              "    subscription: \"projects/prueba/subscriptions/prueba\",",
+              "  }),",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: pedido recibido\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"result: created\", () => pm.expect(pm.response.json().result).to.eql(\"created\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Cada envío genera un número de pedido nuevo. Esperado: 200 con `result: \"created\"`.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{pedidoId}},\n  \"created\": \"{{$isoTimestamp}}\",\n  \"establishmentId\": \"{{establishmentId}}\",\n  \"totalAmount\": 531900,\n  \"deliveryCost\": 8000,\n  \"finalAmount\": 539900,\n  \"paymentMethod\": \"MERCADOPAGO\",\n  \"isDelivery\": true,\n  \"coupon\": {\n    \"discount\": 0\n  },\n  \"observations\": \"Tocar timbre\",\n  \"personalInformation\": {\n    \"name\": \"Cliente De Prueba\",\n    \"phone\": \"5493510000000\",\n    \"address\": \"Calle Falsa 123\"\n  },\n  \"cartItems\": [\n    {\n      \"id\": \"item-1\",\n      \"productId\": \"COL-140\",\n      \"productName\": \"Colchón Resortes Premium 140×190\",\n      \"price\": 489900,\n      \"qty\": 1,\n      \"details\": \"\",\n      \"observations\": \"\",\n      \"selectedOptions\": [\n        {\n          \"option\": {\n            \"id\": \"opt-1\"\n          },\n          \"items\": [\n            {\n              \"id\": \"it-1\",\n              \"name\": \"Funda\",\n              \"price\": 0,\n              \"quantity\": 1\n            }\n          ]\n        }\n      ],\n      \"selectedPresentation\": null\n    },\n    {\n      \"id\": \"item-2\",\n      \"productId\": \"PRO-IMP\",\n      \"productName\": \"Protector impermeable 140×190\",\n      \"price\": 42000,\n      \"qty\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Reentrega del mismo mensaje",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// El Body es el pedido (afterData) legible. Acá se arma el sobre que manda Google Pub/Sub.",
+              "if (!pm.collectionVariables.get(\"pedidoId\")) throw new Error(\"Primero mandá el request 1\");",
+              "const pedido = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "const datos = { accountDetails: {}, beforeData: null, afterData: pedido, integration: {} };",
+              "const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))); // UTF-8 → base64",
+              "const messageId = pm.collectionVariables.get(\"messageId\");",
+              "pm.collectionVariables.set(\"messageId\", messageId);",
+              "",
+              "pm.request.body.update({",
+              "  mode: \"raw\",",
+              "  raw: JSON.stringify({",
+              "    message: {",
+              "      data: base64,",
+              "      messageId,",
+              "      publishTime: new Date().toISOString(),",
+              "      attributes: {",
+              "        provider: \"pedix\",",
+              "        eventType: pm.collectionVariables.get(\"eventType\"),",
+              "        topic: \"orders\",",
+              "        documentId: String(pedido.id ?? \"\"),",
+              "        establishmentId: String(pedido.establishmentId ?? \"\"),",
+              "      },",
+              "    },",
+              "    subscription: \"projects/prueba/subscriptions/prueba\",",
+              "  }),",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: reentrega aceptada\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"result: duplicate\", () => pm.expect(pm.response.json().result).to.eql(\"duplicate\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Repite el messageId del último envío, como hace Pub/Sub al reintentar. Esperado: 200 con `result: \"duplicate\"`, sin duplicar.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{pedidoId}},\n  \"created\": \"{{$isoTimestamp}}\",\n  \"establishmentId\": \"{{establishmentId}}\",\n  \"totalAmount\": 531900,\n  \"deliveryCost\": 8000,\n  \"finalAmount\": 539900,\n  \"paymentMethod\": \"MERCADOPAGO\",\n  \"isDelivery\": true,\n  \"coupon\": {\n    \"discount\": 0\n  },\n  \"observations\": \"Tocar timbre\",\n  \"personalInformation\": {\n    \"name\": \"Cliente De Prueba\",\n    \"phone\": \"5493510000000\",\n    \"address\": \"Calle Falsa 123\"\n  },\n  \"cartItems\": [\n    {\n      \"id\": \"item-1\",\n      \"productId\": \"COL-140\",\n      \"productName\": \"Colchón Resortes Premium 140×190\",\n      \"price\": 489900,\n      \"qty\": 1,\n      \"details\": \"\",\n      \"observations\": \"\",\n      \"selectedOptions\": [\n        {\n          \"option\": {\n            \"id\": \"opt-1\"\n          },\n          \"items\": [\n            {\n              \"id\": \"it-1\",\n              \"name\": \"Funda\",\n              \"price\": 0,\n              \"quantity\": 1\n            }\n          ]\n        }\n      ],\n      \"selectedPresentation\": null\n    },\n    {\n      \"id\": \"item-2\",\n      \"productId\": \"PRO-IMP\",\n      \"productName\": \"Protector impermeable 140×190\",\n      \"price\": 42000,\n      \"qty\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Mismo pedido, modificado",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// El Body es el pedido (afterData) legible. Acá se arma el sobre que manda Google Pub/Sub.",
+              "if (!pm.collectionVariables.get(\"pedidoId\")) throw new Error(\"Primero mandá el request 1\");",
+              "const pedido = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "const datos = { accountDetails: {}, beforeData: null, afterData: pedido, integration: {} };",
+              "const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))); // UTF-8 → base64",
+              "const messageId = `msg-postman-${Date.now()}`;",
+              "pm.collectionVariables.set(\"messageId\", messageId);",
+              "",
+              "pm.request.body.update({",
+              "  mode: \"raw\",",
+              "  raw: JSON.stringify({",
+              "    message: {",
+              "      data: base64,",
+              "      messageId,",
+              "      publishTime: new Date().toISOString(),",
+              "      attributes: {",
+              "        provider: \"pedix\",",
+              "        eventType: pm.collectionVariables.get(\"eventType\"),",
+              "        topic: \"orders\",",
+              "        documentId: String(pedido.id ?? \"\"),",
+              "        establishmentId: String(pedido.establishmentId ?? \"\"),",
+              "      },",
+              "    },",
+              "    subscription: \"projects/prueba/subscriptions/prueba\",",
+              "  }),",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: cambio recibido\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"result: updated\", () => pm.expect(pm.response.json().result).to.eql(\"updated\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Mismo número de pedido con un mensaje nuevo: cambia la cantidad del protector a 2. Esperado: 200 con `result: \"updated\"` y el pedido actualizado.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{pedidoId}},\n  \"created\": \"{{$isoTimestamp}}\",\n  \"establishmentId\": \"{{establishmentId}}\",\n  \"totalAmount\": 573900,\n  \"deliveryCost\": 8000,\n  \"finalAmount\": 581900,\n  \"paymentMethod\": \"MERCADOPAGO\",\n  \"isDelivery\": true,\n  \"coupon\": {\n    \"discount\": 0\n  },\n  \"observations\": \"Tocar timbre\",\n  \"personalInformation\": {\n    \"name\": \"Cliente De Prueba\",\n    \"phone\": \"5493510000000\",\n    \"address\": \"Calle Falsa 123\"\n  },\n  \"cartItems\": [\n    {\n      \"id\": \"item-1\",\n      \"productId\": \"COL-140\",\n      \"productName\": \"Colchón Resortes Premium 140×190\",\n      \"price\": 489900,\n      \"qty\": 1,\n      \"details\": \"\",\n      \"observations\": \"\",\n      \"selectedOptions\": [\n        {\n          \"option\": {\n            \"id\": \"opt-1\"\n          },\n          \"items\": [\n            {\n              \"id\": \"it-1\",\n              \"name\": \"Funda\",\n              \"price\": 0,\n              \"quantity\": 1\n            }\n          ]\n        }\n      ],\n      \"selectedPresentation\": null\n    },\n    {\n      \"id\": \"item-2\",\n      \"productId\": \"PRO-IMP\",\n      \"productName\": \"Protector impermeable 140×190\",\n      \"price\": 42000,\n      \"qty\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Pedido con retiro, efectivo y cupón",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// El Body es el pedido (afterData) legible. Acá se arma el sobre que manda Google Pub/Sub.",
+              "pm.collectionVariables.set(\"pedidoId\", String(Date.now()));",
+              "const pedido = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "const datos = { accountDetails: {}, beforeData: null, afterData: pedido, integration: {} };",
+              "const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))); // UTF-8 → base64",
+              "const messageId = `msg-postman-${Date.now()}`;",
+              "pm.collectionVariables.set(\"messageId\", messageId);",
+              "",
+              "pm.request.body.update({",
+              "  mode: \"raw\",",
+              "  raw: JSON.stringify({",
+              "    message: {",
+              "      data: base64,",
+              "      messageId,",
+              "      publishTime: new Date().toISOString(),",
+              "      attributes: {",
+              "        provider: \"pedix\",",
+              "        eventType: pm.collectionVariables.get(\"eventType\"),",
+              "        topic: \"orders\",",
+              "        documentId: String(pedido.id ?? \"\"),",
+              "        establishmentId: String(pedido.establishmentId ?? \"\"),",
+              "      },",
+              "    },",
+              "    subscription: \"projects/prueba/subscriptions/prueba\",",
+              "  }),",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: pedido recibido\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"result: created\", () => pm.expect(pm.response.json().result).to.eql(\"created\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Sin envío ni dirección, con descuento. Esperado: 200 con `result: \"created\"`.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{pedidoId}},\n  \"created\": \"{{$isoTimestamp}}\",\n  \"establishmentId\": \"{{establishmentId}}\",\n  \"totalAmount\": 84000,\n  \"deliveryCost\": 0,\n  \"finalAmount\": 79000,\n  \"paymentMethod\": \"CASH\",\n  \"isDelivery\": false,\n  \"coupon\": {\n    \"discount\": 5000\n  },\n  \"observations\": \"Pasa a retirar a la tarde\",\n  \"personalInformation\": {\n    \"name\": \"Cliente Retiro\",\n    \"phone\": \"5493510000001\",\n    \"address\": null\n  },\n  \"cartItems\": [\n    {\n      \"id\": \"item-1\",\n      \"productId\": \"PRO-IMP\",\n      \"productName\": \"Protector impermeable 140×190\",\n      \"price\": 42000,\n      \"qty\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Pedido ilegible (sin id)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// El Body es el pedido (afterData) legible. Acá se arma el sobre que manda Google Pub/Sub.",
+              "",
+              "const pedido = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "const datos = { accountDetails: {}, beforeData: null, afterData: pedido, integration: {} };",
+              "const base64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))); // UTF-8 → base64",
+              "const messageId = `msg-postman-${Date.now()}`;",
+              "pm.collectionVariables.set(\"messageId\", messageId);",
+              "",
+              "pm.request.body.update({",
+              "  mode: \"raw\",",
+              "  raw: JSON.stringify({",
+              "    message: {",
+              "      data: base64,",
+              "      messageId,",
+              "      publishTime: new Date().toISOString(),",
+              "      attributes: {",
+              "        provider: \"pedix\",",
+              "        eventType: pm.collectionVariables.get(\"eventType\"),",
+              "        topic: \"orders\",",
+              "        documentId: String(pedido.id ?? \"\"),",
+              "        establishmentId: String(pedido.establishmentId ?? \"\"),",
+              "      },",
+              "    },",
+              "    subscription: \"projects/prueba/subscriptions/prueba\",",
+              "  }),",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200: se guarda como fallido\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"result: failed\", () => pm.expect(pm.response.json().result).to.eql(\"failed\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Le falta el id. Esperado: 200 con `result: \"failed\"` igual, y el evento queda `failed` con el motivo y el contenido original.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"establishmentId\": \"{{establishmentId}}\",\n  \"totalAmount\": 1000,\n  \"cartItems\": []\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Cuerpo que no es de Pub/Sub",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400: cuerpo inválido\", () => {",
+              "  if (pm.response.code === 401) {",
+              "    pm.expect.fail(\"401: poné SKIP_JWT_VERIFY=true en apps/api/.env y reiniciá la API\");",
+              "  }",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "description": "Se envía tal cual, sin sobre. Esperado: 400.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"hola\": \"mundo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/webhooks/pedix",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "webhooks",
+            "pedix"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{webhookToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Gestor: pedido visible en la app",
+      "description": "Carga un pedido a mano en el gestor, sin pasar por el webhook. A y B se mandan una vez; C, cada vez que quieras un pedido nuevo.",
+      "item": [
+        {
+          "name": "A. Ingresar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200: sesión iniciada\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Usa adminEmail y adminPassword de las variables de la colección. Postman guarda la cookie de sesión.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "B. Elegir vendedor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200: lista de vendedores\", () => pm.response.to.have.status(200));",
+                  "const vendedores = pm.response.json();",
+                  "pm.test(\"hay al menos un vendedor\", () => pm.expect(vendedores).to.not.be.empty);",
+                  "// Toma el primero. Para usar otro, cambiar sellerId en las variables después de este paso.",
+                  "pm.collectionVariables.set(\"sellerId\", vendedores[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sellers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sellers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "C. Crear pedido ahora",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200: pedido creado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"entra como nuevo (pending)\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Cada clic crea un pedido con la hora actual, en estado \"Por confirmar\". Reserva stock de verdad en la base local.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{$guid}}\",\n  \"sellerId\": \"{{sellerId}}\",\n  \"customerName\": \"Cliente De Prueba\",\n  \"customerPhone\": \"5493510000000\",\n  \"customerAddress\": \"Calle Falsa 123\",\n  \"deliveryMethod\": \"delivery\",\n  \"paymentMethod\": \"mercado_pago\",\n  \"notes\": \"Prueba desde Postman\",\n  \"items\": [\n    {\n      \"sku\": \"COL-140\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"PRO-IMP\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

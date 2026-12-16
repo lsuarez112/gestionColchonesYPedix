@@ -26,7 +26,8 @@ export interface MorphPopoverProps {
   side?: "bottom" | "top"
   /** Esquina fija: la del botón. */
   align?: "start" | "end"
-  width?: number
+  /** En px, o una medida CSS (`var(--anchor-width)` es el ancho del botón). */
+  width?: number | string
   open?: boolean
   onOpenChange?: (open: boolean) => void
   className?: string

@@ -1,4 +1,27 @@
 {
+  "pedix": {
+    "title": "Pedidos de Pedix por resolver",
+    "description": "Llegaron, pero todavía no reservan stock ni están en la lista de abajo.",
+    "order": "Pedido {number} · {customer}",
+    "noCustomer": "sin nombre",
+    "linkAccount": "Vincular cuenta",
+    "linkProducts": "Vincular artículos",
+    "retry": "Reintentar",
+    "dismiss": "Descartar",
+    "dismissTitle": "Descartar el pedido {number}",
+    "dismissDescription": "No va a entrar al gestor, aunque Pedix lo vuelva a mandar.",
+    "dismissed": "Pedido descartado",
+    "imported": "Pedido {number} creado",
+    "dialogTitle": "Artículos del pedido {number}",
+    "dialogDescription": "Elegí a qué artículo del gestor corresponde cada uno. Queda guardado para los próximos pedidos de esta cuenta.",
+    "save": "Vincular y crear pedido",
+    "change": "Cambiar",
+    "choose": "Elegí un artículo para cada producto.",
+    "unreadable": [
+      "{count} mensaje de Pedix no se pudo leer en los últimos 7 días. El contenido quedó guardado.",
+      "{count} mensajes de Pedix no se pudieron leer en los últimos 7 días. El contenido quedó guardado."
+    ]
+  },
   "title": "Pedidos",
   "new": "Nuevo pedido",
   "summary": {
@@ -25,7 +48,6 @@
   },
   "sortedByColumn": "Ordenado por columna",
   "columns": {
-    "notes": "Observación",
     "number": "Pedido",
     "date": "Fecha",
     "customer": "Cliente",
@@ -69,7 +91,7 @@
     "claimedBy": "Lo tomó",
     "openInPedix": "Abrir en Pedix",
     "notify": "Avisar al vendedor",
-    "claim": "Lo tomo",
+    "claim": "Tomar",
     "release": "Soltar",
     "claimToast": "Tomaste el pedido",
     "releaseToast": "Soltaste el pedido",
@@ -82,6 +104,7 @@
     "whatsappCustomer": "Escribirle",
     "customerMessage": "Hola, {name}. Te escribimos de {seller} por tu pedido {order}.",
     "onHand": "Hay stock",
+    "moreMissing": ["y {count} artículo más", "y {count} artículos más"],
     "missing": ["Falta {count}", "Faltan {count}"],
     "shortageTitle": "No alcanza el stock de {store}",
     "askTransfer": "Crear traslado",
@@ -116,7 +139,8 @@
     "cancel": "Cancelar",
     "saved": "Observación guardada",
     "removed": "Observación borrada",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "none": "Sin observaciones"
   },
   "cancelOrder": {
     "label": "Cancelar pedido",
@@ -131,6 +155,11 @@
   "form": {
     "editTitle": "Editar pedido",
     "editDescription": "Los cambios los ve todo el equipo.",
+    "notFound": {
+      "title": "No encontramos ese pedido",
+      "description": "Puede ser de hace más de 90 días.",
+      "action": "Ver los pedidos"
+    },
     "newTitle": "Nuevo pedido",
     "newDescription": "Al guardarlo, el stock queda reservado.",
     "back": "Volver",

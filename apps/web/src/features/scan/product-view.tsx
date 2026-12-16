@@ -15,6 +15,7 @@ import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { CloseButton, StoreSelect, type Say } from "./parts"
+import { can } from "@/lib/permissions"
 
 const t = copy.consult
 const MAX_MATCHES = 6
@@ -51,11 +52,11 @@ export function ProductView({ product, storeId, onStore, onAction, onLabel, onCl
       </dl>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        {(Object.keys(DOCUMENT_ICONS) as DocumentType[]).map(type => {
+        {can("documents", "edit") && (Object.keys(DOCUMENT_ICONS) as DocumentType[]).map(type => {
           const Icon = DOCUMENT_ICONS[type]
           return <Button key={type} variant="secondary" className={action} onClick={() => onAction(type)}><Icon />{copy.modes[type]}</Button>
         })}
-        <Button variant="secondary" className={action} nativeButton={false} render={<Link to={`/stock?articulo=${encodeURIComponent(product.sku)}`} />}><FileText />{t.details}</Button>
+        {can("stock") && <Button variant="secondary" className={action} nativeButton={false} render={<Link to={`/stock?articulo=${encodeURIComponent(product.sku)}`} />}><FileText />{t.details}</Button>}
         <Button variant="secondary" className={action} onClick={onLabel}><Tag />{t.label}</Button>
       </div>
 
@@ -102,10 +103,13 @@ export function UnknownCode({ code, onCreate, onAssigned, onClose, say }: { code
 
   return (
     <ContentCard title={copy.unknown.title} description={<span className="font-mono break-all">{code}</span>} headerAction={<CloseButton onClick={onClose} />} bodyClassName="max-h-none">
-      <Button variant="primary" className="h-12 w-full text-base" onClick={onCreate}>
-        <Plus />{copy.unknown.create}
-      </Button>
-      {candidates.length > 0 && (
+      {!can("stock", "edit") && <p className="text-[0.8125rem] text-muted-foreground">{copy.unknown.noPermission}</p>}
+      {can("stock", "edit") && (
+        <Button variant="primary" className="h-12 w-full text-base" onClick={onCreate}>
+          <Plus />{copy.unknown.create}
+        </Button>
+      )}
+      {can("stock", "edit") && candidates.length > 0 && (
         <>
           <p className="mt-4 mb-2 text-[0.8125rem] text-muted-foreground">{copy.unknown.assign}</p>
           <Input value={query} onChange={e => setQuery(e.target.value)} placeholder={copy.unknown.search} aria-label={copy.unknown.search} className="h-11 md:text-base" />

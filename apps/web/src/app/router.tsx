@@ -1,10 +1,13 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from "react"
 import { createBrowserRouter, Navigate, redirect } from "react-router"
 import {
-  AlertsSkeleton, DocumentsSkeleton, OrdersSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
+  AlertsSkeleton, CatalogSkeleton, DocumentsSkeleton, OrderEditSkeleton, OrdersSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
   StockSkeleton, TodaySkeleton,
 } from "@/components/domain/skeletons"
+import type { Module } from "@/api"
 import { AppShell } from "@/components/layout/app-shell"
+import { NAV_ITEMS } from "@/components/layout/navigation"
+import { RequireModule } from "@/components/layout/no-access"
 import { RouteError } from "@/components/layout/route-error"
 import { loadSession } from "@/lib/session"
 
@@ -15,6 +18,11 @@ const page = (load: () => Promise<{ default: ComponentType }>, fallback: ReactNo
   const Page = lazy(load)
   return <Suspense fallback={fallback}><Page /></Suspense>
 }
+
+/** Pantalla de un módulo con permiso: sin acceso muestra el aviso en vez de la pantalla. */
+const guarded = (module: Module, path: string, element: ReactNode) => (
+  <RequireModule module={module} title={NAV_ITEMS.find(i => i.path === path)?.title ?? ""}>{element}</RequireModule>
+)
 
 // Sin sesión, cualquier pantalla del shell manda a /ingresar recordando a dónde se iba (?volver=).
 async function requireSession({ request }: { request: Request }) {
@@ -42,13 +50,15 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/hoy" replace /> },
       { path: "hoy", element: page(() => import("@/features/today/page"), <TodaySkeleton />) },
       { path: "alertas", element: page(() => import("@/features/alerts/page"), <AlertsSkeleton />) },
-      { path: "pedidos", element: page(() => import("@/features/orders/page"), <OrdersSkeleton />) },
+      { path: "pedidos", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/page"), <OrdersSkeleton />)) },
+      { path: "pedidos/:orderId/editar", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/edit-page"), <OrderEditSkeleton />)) },
       { path: "escanear", element: page(() => import("@/features/scan/page"), <ScanSkeleton />) },
-      { path: "stock", element: page(() => import("@/features/stock/page"), <StockSkeleton />) },
-      { path: "documentos", element: page(() => import("@/features/documents/page"), <DocumentsSkeleton />) },
-      { path: "vendedores", element: page(() => import("@/features/sellers/page"), <SellersSkeleton />) },
-      { path: "vendedores/:sellerId/:tab?", element: page(() => import("@/features/sellers/detail-page"), <SellerDetailSkeleton />) },
-      { path: "reportes", element: page(() => import("@/features/reports/page"), <ReportsSkeleton />) },
+      { path: "stock", element: guarded("stock", "/stock", page(() => import("@/features/stock/page"), <StockSkeleton />)) },
+      { path: "catalogo", element: guarded("stock", "/catalogo", page(() => import("@/features/catalog/page"), <CatalogSkeleton />)) },
+      { path: "documentos", element: guarded("documents", "/documentos", page(() => import("@/features/documents/page"), <DocumentsSkeleton />)) },
+      { path: "vendedores", element: guarded("sellers", "/vendedores", page(() => import("@/features/sellers/page"), <SellersSkeleton />)) },
+      { path: "vendedores/:sellerId/:tab?", element: guarded("sellers", "/vendedores", page(() => import("@/features/sellers/detail-page"), <SellerDetailSkeleton />)) },
+      { path: "reportes", element: guarded("reports", "/reportes", page(() => import("@/features/reports/page"), <ReportsSkeleton />)) },
       { path: "configuracion", element: page(() => import("@/features/settings/page"), <SettingsSkeleton />) },
       { path: "componentes", element: page(() => import("@/features/components/page")) },
       { path: "*", element: <Navigate to="/hoy" replace /> },

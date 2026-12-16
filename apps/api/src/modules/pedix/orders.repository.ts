@@ -1,7 +1,8 @@
-import { eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { orderItems, orders, pedixEvents } from "../../db/schema.ts";
-import type { DestinoEventos, EventoPedix, PedidoPedix } from "./types.ts";
+import { importOrder } from "./inbox.ts";
+import type { DestinoEventos, EventoPedix, PedidoPedix, Recepcion } from "./types.ts";
 
 /**
  * Persistencia idempotente de los eventos de Pedix (Pub/Sub entrega al menos una vez).
@@ -12,11 +13,14 @@ import type { DestinoEventos, EventoPedix, PedidoPedix } from "./types.ts";
  *  2. Si el pedido se pudo leer, se inserta o actualiza por (tienda, número de Pedix). Un evento
  *     publicado antes que el último aplicado no pisa los datos más nuevos.
  *  3. Si no se pudo leer, el evento queda `failed` con el motivo, listo para reprocesar.
+ *
+ * Con eso confirmado, el pedido se pasa al gestor en otra transacción (inbox.ts). Si ese paso falla, el webhook
+ * responde 500 y la próxima entrega, aunque sea repetida, lo vuelve a intentar.
  */
 export function crearRepositorioPedidos(db: Db): DestinoEventos {
   return {
     async recibir(evento) {
-      await db.transaction(async (tx) => {
+      const guardado = await db.transaction(async (tx): Promise<Guardado> => {
         const problema = motivoDeRechazo(evento);
 
         const nuevos = await tx
@@ -27,13 +31,15 @@ export function crearRepositorioPedidos(db: Db): DestinoEventos {
             establishmentId: evento.establishmentId,
             documentId: evento.documentId,
             payload: evento.crudo,
-            status: problema ? "failed" : "pending",
+            status: problema ? "failed" : "processed",
             error: problema,
           })
           .onConflictDoNothing({ target: pedixEvents.messageId })
           .returning({ id: pedixEvents.id });
 
-        if (nuevos.length === 0 || problema || !evento.pedido) return;
+        // Primero el motivo: un mensaje ilegible sigue siéndolo cuando se repite.
+        if (problema !== null || !evento.pedido) return { result: "failed", error: problema ?? "evento sin pedido" };
+        if (nuevos.length === 0) return { result: "duplicate" };
 
         const pedido = evento.pedido;
         const publicado = aFecha(publishTime(evento.crudo));
@@ -67,18 +73,30 @@ export function crearRepositorioPedidos(db: Db): DestinoEventos {
               ? or(isNull(orders.publishedAt), lte(orders.publishedAt, publicado))
               : isNull(orders.publishedAt),
           })
-          .returning({ id: orders.id });
+          // xmax es 0 en una fila recién insertada y distinto de 0 si se actualizó.
+          .returning({ id: orders.id, nuevo: sql<boolean>`(xmax = 0)` });
 
-        const orderId = aplicados[0]?.id;
-        if (orderId === undefined) return; // evento viejo: el pedido ya tiene datos más nuevos
+        const aplicado = aplicados[0];
+        if (!aplicado) return { result: "outdated" };
+        const orderId = aplicado.id;
 
         await tx.delete(orderItems).where(eq(orderItems.orderId, orderId));
         const items = itemsDe(pedido, orderId);
         if (items.length > 0) await tx.insert(orderItems).values(items);
+        return { result: aplicado.nuevo ? "created" : "updated" };
       });
+      if (guardado.result === "failed") return guardado;
+
+      const [pedido] = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.establishmentId, evento.establishmentId!), eq(orders.pedixOrderId, String(evento.pedido!.id))));
+      return { ...guardado, gestor: await importOrder(db, pedido!.id) };
     },
   };
 }
+
+type Guardado = { result: "created" | "updated" | "duplicate" | "outdated" } | { result: "failed"; error: string };
 
 function motivoDeRechazo(evento: EventoPedix): string | null {
   if (evento.errorDeLectura) return evento.errorDeLectura;
@@ -122,7 +140,3 @@ export function aFecha(valor: unknown): Date | null {
   }
   return fecha && !Number.isNaN(fecha.getTime()) ? fecha : null;
 }
-
-/** Eventos que quedaron sin procesar o con error, para el worker y para diagnóstico. */
-export const eventosPorEstado = (db: Db, estado: "pending" | "failed") =>
-  db.select().from(pedixEvents).where(eq(pedixEvents.status, estado)).orderBy(pedixEvents.receivedAt);

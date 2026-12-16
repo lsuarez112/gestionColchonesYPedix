@@ -243,8 +243,7 @@ function SellerTable({ rows, total, period }: { rows: Row[]; total: Summary; per
     {
       id: "seller",
       accessorFn: r => r.seller.name,
-      enableHiding: false,
-      meta: { title: t.seller, className: "whitespace-nowrap" },
+      meta: { className: "whitespace-nowrap" },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t.seller} />,
       cell: ({ row }) => {
         const { seller } = row.original
@@ -290,7 +289,7 @@ function numeric(id: string, title: string, value: (r: Row) => number, cell: (r:
     id,
     accessorFn: value,
     sortDescFirst: true,
-    meta: { title, className: "text-right whitespace-nowrap tabular-nums" },
+    meta: { className: "text-right whitespace-nowrap tabular-nums" },
     header: ({ column }) => <DataTableColumnHeader column={column} title={title} numeric />,
     cell: ({ row }) => cell(row.original),
   }

@@ -10,18 +10,21 @@ import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
 let db: Db;
 let cerrar: () => Promise<void>;
 let enviar: (push: unknown, authorization?: string) => Promise<number>;
+/** Cuerpo de la última respuesta. */
+let respuesta: Record<string, unknown>;
 
 async function montar(verificar = sinVerificacion) {
   const app = await crearApp({ verificar, destino: crearRepositorioPedidos(db) });
-  enviar = async (push, authorization) =>
-    (
-      await app.inject({
-        method: "POST",
-        url: "/webhooks/pedix",
-        payload: push as object,
-        headers: authorization ? { authorization } : {},
-      })
-    ).statusCode;
+  enviar = async (push, authorization) => {
+    const r = await app.inject({
+      method: "POST",
+      url: "/webhooks/pedix",
+      payload: push as object,
+      headers: authorization ? { authorization } : {},
+    });
+    respuesta = r.json();
+    return r.statusCode;
+  };
 }
 
 const contar = async () => ({
@@ -39,10 +42,11 @@ afterEach(() => cerrar());
 describe("persistencia idempotente", () => {
   it("guarda el pedido, sus items y el payload crudo", async () => {
     const push = armarPush({ messageId: "m-1" });
-    expect(await enviar(push)).toBe(204);
+    expect(await enviar(push)).toBe(200);
+    expect(respuesta).toMatchObject({ result: "created", messageId: "m-1", pedixOrderId: "1043" });
 
     const [evento] = await db.select().from(pedixEvents);
-    expect(evento).toMatchObject({ messageId: "m-1", status: "pending", error: null, documentId: "1043" });
+    expect(evento).toMatchObject({ messageId: "m-1", status: "processed", error: null, documentId: "1043" });
     expect(evento!.payload).toEqual(push);
 
     const [pedido] = await db.select().from(orders);
@@ -70,14 +74,15 @@ describe("persistencia idempotente", () => {
 
   it("el mismo mensaje entregado 3 veces deja 1 evento y 1 pedido", async () => {
     const push = armarPush({ messageId: "m-1" });
-    for (let i = 0; i < 3; i++) expect(await enviar(push)).toBe(204);
+    for (let i = 0; i < 3; i++) expect(await enviar(push)).toBe(200);
+    expect(respuesta.result).toBe("duplicate");
     expect(await contar()).toEqual({ eventos: 1, pedidos: 1, items: 2 });
   });
 
   it("entregas simultáneas del mismo mensaje tampoco duplican", async () => {
     const push = armarPush({ messageId: "m-1" });
     const codigos = await Promise.all([enviar(push), enviar(push), enviar(push)]);
-    expect(codigos).toEqual([204, 204, 204]);
+    expect(codigos).toEqual([200, 200, 200]);
     expect(await contar()).toEqual({ eventos: 1, pedidos: 1, items: 2 });
   });
 
@@ -92,6 +97,7 @@ describe("persistencia idempotente", () => {
 
     await enviar(primero);
     await enviar(segundo);
+    expect(respuesta.result).toBe("updated");
 
     expect(await contar()).toEqual({ eventos: 2, pedidos: 1, items: 1 });
     expect((await db.select().from(orders))[0]!.finalAmount).toBe(500000);
@@ -104,7 +110,8 @@ describe("persistencia idempotente", () => {
     viejo.message.publishTime = "2026-11-18T15:00:00.000Z";
 
     await enviar(nuevo);
-    expect(await enviar(viejo)).toBe(204);
+    expect(await enviar(viejo)).toBe(200);
+    expect(respuesta.result).toBe("outdated");
 
     expect(await contar()).toEqual({ eventos: 2, pedidos: 1, items: 2 });
     expect((await db.select().from(orders))[0]!.finalAmount).toBe(500000);
@@ -118,7 +125,9 @@ describe("persistencia idempotente", () => {
 
   it("si el pedido no se puede leer, guarda el crudo como failed y no crea pedido", async () => {
     const push = armarPush({ messageId: "m-malo", afterData: { sinId: true } });
-    expect(await enviar(push)).toBe(204);
+    expect(await enviar(push)).toBe(200);
+    expect(respuesta).toMatchObject({ result: "failed", pedixOrderId: null });
+    expect(respuesta.error).toContain("afterData.id");
 
     const [evento] = await db.select().from(pedixEvents);
     expect(evento!.status).toBe("failed");

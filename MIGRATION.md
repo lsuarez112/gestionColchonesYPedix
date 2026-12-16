@@ -91,7 +91,7 @@ por eso el contenido va en tarjetas flotantes translúcidas (`bg-panel`) y la p�
 | Badge `success` `warning` `error` `info` `neutral` `outline` | Estados (al día, desincronizado, sin conexión…) |
 | `bg-{accept,…}-soft` + `text-{accept,…}-ink` | Fondos suaves con texto legible (chips, avisos) |
 | `bg-panel shadow-card ring-1 ring-foreground/10` | Tarjetas, menú lateral y barra superior (40 % de `--card`); `rounded-xl` afuera, `rounded-lg` adentro con `p-1.5` (radio interno = externo − padding) |
-| `--series-N` / `sellerColor(seller)` | Color del vendedor (gráficos, avatar, punto) |
+| `--series-N` / `sellerColor(seller)` | Color del vendedor (gráficos, avatar, punto). Siempre por `sellerColor`: puede tener uno propio (`seller.color`) |
 
 Botones **por intención, nunca por color**. Nada de hex/rgb/hsl sueltos: todo sale de tokens.
 Animaciones solo desde `src/lib/motion.ts` (`pageEnter`, `staggerList` + `listItem`, `iconSwap`, `reveal`, `springs`), solo
@@ -117,7 +117,10 @@ transform/opacity/filter, y sin clases `transition-*` en un elemento que anima M
 | Textos compartidos | `src/data/labels.json` (estados, medios de pago, períodos), `src/data/navigation.json` |
 | Dominio | `src/components/domain/`: `SellerAvatar`, `SellerDot`, `SellerName`, `sellerColor`, `ConnectionBadge`, `CatalogBadge`, `OrderStatusBadge`, `WaitChip`, `MissingValue`, `StatCard`, `Change`, `PageHeader`, `Section`, `ContentCard`, `CardLink`, `ChartLegend`, `BarList`, `EmptyState` |
 | Avisos | `src/lib/toast.ts` + `src/components/layout/notifications.tsx` |
-| DataTable (orden, búsqueda, filtros, columnas, carga por scroll) | `src/components/data-table/` — ver más abajo |
+| Aviso de pedido nuevo: `OrderAlerts` consulta `/orders/latest` cada 20 s; timbre con Howler (`assets/bell.mp3`, de Ion.Sound, MIT) y notificación del sistema | `src/components/layout/order-alerts.tsx`, `src/lib/order-alerts.ts`, `public/notificaciones.js` |
+| DataTable (orden, búsqueda, filtros, carga por scroll) | `src/components/data-table/` — ver más abajo |
+| Texto de un renglón con “…” y tooltip si no entra: `TruncatedText` (con el dedo baja de renglón) | `src/components/domain/truncated-text.tsx` |
+| Selector de color: `ColorPicker` (shadcn.io, sobre Ark UI). Dentro de un diálogo va `inline` con el panel en un Popover de Base UI (`seller-color-field.tsx`) | `src/components/ui/color-picker.tsx` |
 | Gráficos BKlit | `src/components/charts/` (`bar-chart`, `bar`, `bar-x-axis`, `area-chart`, `area`, `x-axis`, `grid`, `tooltip`, `sparkline`) |
 | shadcn | `src/components/ui/` |
 
@@ -128,8 +131,8 @@ import { DataTable, type DataTableColumn } from "@/components/data-table/data-ta
 import { DataTableColumnHeader } from "@/components/data-table/column-header"
 
 const columns: DataTableColumn<Order>[] = [
-  { accessorKey: "number", header: "Pedido", enableHiding: false },
-  { accessorKey: "total", meta: { title: "Total", className: "text-right" },
+  { accessorKey: "number", header: "Pedido" },
+  { accessorKey: "total", meta: { className: "text-right" },
     header: ({ column }) => <DataTableColumnHeader column={column} title="Total" numeric />,
     cell: ({ row }) => formatCurrency(row.original.total) },
 ]
@@ -139,7 +142,8 @@ const columns: DataTableColumn<Order>[] = [
 ```
 
 Las filas entran de a 30 al bajar (`useScrollPages`, que también usan las tarjetas del teléfono). Pasar `data` y `columns` con
-`useMemo`: las filas solo se redibujan si cambian. `compact` = entera, sin buscador ni scroll propio (tablas de 4–7 filas). `meta.title` da el nombre en el menú “Columnas”.
+`useMemo`: las filas solo se redibujan si cambian. `compact` = entera, sin buscador ni scroll propio (tablas de 4–7 filas). Las columnas son fijas: no hay menú
+para ocultarlas. `hidden` es para las que solo sirven para ordenar.
 
 ## Módulos
 
@@ -150,12 +154,13 @@ Estado: pendiente · en curso · migrado · verificado
 | Fundación | — | `src/{app,api,lib,components}` | migrado | principal | — | Shell, tokens, datos, DataTable |
 | Componentes (referencia) | `/componentes` | `features/components` | migrado | agente | fundación | Solo en la maqueta; sale de producción |
 | Hoy | `/hoy` | `features/today` | migrado | principal | fundación | Dashboard: indicadores (contra ayer a esta hora), ventas 14 días, ventas por tienda, espera de los por confirmar, los que más esperan, alertas por vendedor y gravedad, precio y stock. Cada tarjeta lleva a su tabla filtrada |
-| Pedidos | `/pedidos` | `features/orders` | migrado | agente | fundación | DataTable con menú “…” + detalle en modal; `?pedido=`, `?ver=editar\|remito`, `?estado=pending`; teléfono: tarjetas + filtros en Sheet. Columnas reutilizables: `createOrderColumns` |
+| Pedidos | `/pedidos` | `features/orders` | migrado | agente | fundación | DataTable con menú “…” + detalle en modal (acciones en su menú “…”); `?pedido=`, `?ver=remito`. Editar es una página: `/pedidos/:id/editar`; `?estado=pending`; teléfono: tarjetas + filtros en Sheet. Columnas reutilizables: `createOrderColumns` |
 | Alertas | `/alertas` | `features/alerts` | migrado | agente | fundación | Por vendedor / por producto, ignorar vs posponer, aviso por WhatsApp en cola. URL: `?vendedor=` `?sku=` `?tipo=1\|2\|3` `?estado=ignoradas` `?vista=producto\|vendedor` |
+| Catálogo | `/catalogo` | `features/catalog` | migrado | principal | Stock | Artículos en tarjetas con foto, filtro por categoría y `?articulo=`. Las categorías se cargan acá o desde el formulario del artículo, que es el mismo de Stock (`product-form.tsx`). Las fotos se achican en el navegador (`src/lib/photos.ts`) y se suben al guardar |
 | Vendedores | `/vendedores` | `features/sellers` | migrado | agente | fundación | Tarjeta por tienda (problemas primero) con sparkline y variación + tabla “El día por tienda” (salió de Hoy). `?periodo=` |
 | Ficha de vendedor | `/vendedores/:sellerId/:tab?` | `features/sellers` | migrado | agente | Pedidos | Tabs Resumen / Pedidos / Catálogo / Actividad / Tienda en la URL; la tienda embebida carga solo al tocar “Cargar la vista previa” |
 | Reportes | `/reportes` | `features/reports` | migrado | agente | fundación | Resumen (indicadores, ventas por vendedor, heatmap de BKlit, pedidos por día apilados, tabla) y calendario mes/semana/día. URL: `?vista=calendario` `?periodo=` `?medida=pedidos` `?cal=semana\|dia` `?fecha=AAAA-MM-DD`. El heatmap está instalado a mano en `src/components/charts/heatmap/`: **no correr** `shadcn add @bklit/heatmap-chart` (pisa `tooltip-box` y `chart-context`) |
-| Configuración | `/configuracion` | `features/settings` | migrado | agente | fundación | Tabs `?seccion=usuarios\|tiendas\|vendedores\|cuenta`. Usuarios solo para administradores; tiendas y vendedores, los demás solo los ven. Alertas, avisos y actividad vuelven con Pedix (están en el historial de git) |
+| Configuración | `/configuracion` | `features/settings` | migrado | agente | fundación | Tabs `?seccion=usuarios\|tiendas\|vendedores\|cuenta`. Usuarios solo para administradores; tiendas y vendedores, los demás solo los ven. Se borran solo si nunca se usaron (`FormDialog remove`); desactivar un vendedor cancela sus pedidos sin despachar; los avisos de pedidos se configuran en Mi cuenta. Alertas, avisos y actividad vuelven con Pedix (están en el historial de git) |
 | Exportar | (diálogo) | `features/reports` | migrado | agente | Reportes | 6 reportes, CSV `;` + BOM, decimales con coma, escape de fórmulas. Verificado descargando el archivo |
 | Ingreso | `/ingresar` | `features/sign-in` | migrado | principal | fundación | Fuera del shell. Ingreso y registro (queda pendiente hasta que un administrador lo aprueba). Sin sesión, el router manda a `/ingresar?volver=<ruta>` y vuelve ahí al ingresar |
 | PWA | — | config | migrado | principal | todo | Manifest y service worker en `vite.config.ts`; avisa cuando hay versión nueva |
@@ -195,7 +200,6 @@ Estado: pendiente · en curso · migrado · verificado
 | Pie de `Dialog` fijo abajo (en el teléfono “Descargar” quedaba fuera de vista) | revisión | hecho |
 | El alta de vendedor no pide nombre de contacto (`contactName` queda vacío y los avisos dirían "Hola, ."): decidir si se pide | Configuración | pendiente: decidir con el usuario |
 | `Settings.ignoreExpiry` y `Seller.logo` en el contrato de la API | Configuración | pendiente (`docs/api-contract.md`) |
-| Más de 5 colores de vendedor (hoy `--series-1..5`) | Configuración | pendiente si habrá más de 5 tiendas |
 | Ancho propio para controles en `Field orientation="responsive"` (hoy `w-28!`) | Configuración | pendiente |
 | Tabs que desbordan en el teléfono: desvanecer el borde para que se note que hay más | revisión | hecho (SmoothTab) |
 | Ruta real del pedido en el admin de Pedix (`${adminUrl}/pedidos/<n>`) | Pedidos | pendiente de confirmar con Pedix |

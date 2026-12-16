@@ -2,7 +2,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { handleError } from "../manager/http.ts";
 import { decodificarMensaje } from "./decodeMessage.ts";
-import { sobrePubSub, type DestinoEventos } from "./types.ts";
+import { sobrePubSub, type DestinoEventos, type Recepcion } from "./types.ts";
 import type { VerificadorJwt } from "./verifyPubSubJwt.ts";
 
 type Opciones = {
@@ -10,13 +10,26 @@ type Opciones = {
   destino: DestinoEventos;
 };
 
+/** Qué pasó, en una frase. Sin datos del cliente. */
+function mensaje(r: Recepcion): string {
+  if (r.result === "failed") return "No se pudo leer el pedido. Se guardó el contenido original para revisarlo.";
+  const { gestor } = r;
+  if (gestor.status === "imported") return `Pedido ${gestor.number} creado en el gestor para ${gestor.seller}.`;
+  if (gestor.status === "unresolved") return "Pedido recibido. Falta completar datos para pasarlo al gestor: ver `gestor.problems`.";
+  if (gestor.status === "dismissed") return "El equipo había descartado este pedido: no se pasó al gestor.";
+  return r.result === "updated"
+    ? `Pedix mandó cambios, pero el pedido ${gestor.number} ya estaba en el gestor y no se modificó.`
+    : `El pedido ya estaba en el gestor (${gestor.number}): no se hizo ningún cambio.`;
+}
+
 /**
  * POST /webhooks/pedix: recibe el push de Pub/Sub con cada pedido.
  *
  * Códigos de respuesta, pensados para los reintentos de Pub/Sub (reintenta todo lo que no sea 2xx):
  *   401  JWT ausente o inválido. No se lee el cuerpo ni se toca la base.
  *   400  El cuerpo no es un push de Pub/Sub.
- *   204  Evento entregado al destino, aunque el pedido no se haya podido leer (queda el crudo).
+ *   200  Evento guardado, aunque el pedido no se haya podido leer (queda el crudo). El cuerpo dice qué pasó;
+ *        Pub/Sub lo ignora.
  *   500  El destino falló: Pub/Sub lo vuelve a entregar.
  */
 export async function rutaWebhookPedix(app: FastifyInstance, { verificar, destino }: Opciones) {
@@ -38,11 +51,14 @@ export async function rutaWebhookPedix(app: FastifyInstance, { verificar, destin
     const sobre = sobrePubSub.safeParse(req.body);
     if (!sobre.success) {
       req.log.warn("pedix: el cuerpo no es un push de Pub/Sub");
-      return reply.code(400).send({ error: "cuerpo inválido" });
+      return reply.code(400).send({
+        error: "cuerpo inválido",
+        message: "No es un push de Pub/Sub: el pedido va en base64 dentro de message.data, junto con message.messageId.",
+      });
     }
 
     const evento = decodificarMensaje(sobre.data, req.body);
-    await destino.recibir(evento);
+    const recepcion = await destino.recibir(evento);
 
     // Sin datos personales en los logs: solo identificadores.
     req.log.info(
@@ -50,10 +66,17 @@ export async function rutaWebhookPedix(app: FastifyInstance, { verificar, destin
         message_id: evento.messageId,
         pedix_order_id: evento.pedido?.id ?? null,
         event_type: evento.eventType,
+        result: recepcion.result,
+        gestor: recepcion.result === "failed" ? null : recepcion.gestor.status,
         error_de_lectura: evento.errorDeLectura,
       },
       "pedix: evento recibido",
     );
-    return reply.code(204).send();
+    return reply.send({
+      ...recepcion,
+      message: mensaje(recepcion),
+      messageId: evento.messageId,
+      pedixOrderId: evento.pedido ? String(evento.pedido.id) : null,
+    });
   });
 }

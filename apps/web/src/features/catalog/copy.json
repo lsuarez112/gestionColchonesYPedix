@@ -1,0 +1,56 @@
+{
+  "title": "Catálogo",
+  "products": ["artículo", "artículos"],
+  "new": "Nuevo artículo",
+  "newShort": "Nuevo",
+  "search": "Buscar por nombre o código",
+  "allCategories": "Todas las categorías",
+  "noCategory": "Sin categoría",
+  "category": "Categoría",
+  "inactive": "De baja",
+  "open": "Abrir {name}",
+  "empty": {
+    "title": "No hay artículos para este filtro",
+    "description": "Probá con otra búsqueda o categoría.",
+    "clear": "Ver todos",
+    "firstTitle": "Todavía no hay artículos",
+    "firstDescription": "Cargá el primero con su código, categoría y fotos."
+  },
+  "detail": {
+    "code": "Código",
+    "barcode": "Código de fábrica",
+    "price": "Precio",
+    "available": "Disponible",
+    "description": "Descripción",
+    "noDescription": "Sin descripción.",
+    "edit": "Editar",
+    "stock": "Ver stock",
+    "photo": "Foto {n} de {name}",
+    "notFound": "No existe el artículo {code}"
+  },
+  "photos": {
+    "title": "Fotos",
+    "hint": "Hasta 3. La primera es la portada.",
+    "add": "Agregar foto",
+    "cover": "Portada",
+    "makeCover": "Usar la foto {n} de portada",
+    "remove": "Quitar la foto {n}",
+    "unreadable": "No se pudo leer esa foto. Probá con un JPG o PNG.",
+    "tooMany": "Entran hasta 3 fotos: las demás no se agregaron."
+  },
+  "categories": {
+    "title": "Categorías",
+    "description": "Para ordenar y filtrar los artículos.",
+    "add": "Agregar",
+    "new": "Nueva categoría",
+    "newName": "Nombre de la categoría",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "rename": "Cambiar el nombre de {name}",
+    "remove": "Borrar {name}",
+    "confirm": "Borrar",
+    "question": "¿Borrar {name}?",
+    "questionUsed": ["¿Borrar {name}? Su artículo queda sin categoría.", "¿Borrar {name}? Sus {count} artículos quedan sin categoría."],
+    "empty": "Todavía no hay categorías."
+  }
+}

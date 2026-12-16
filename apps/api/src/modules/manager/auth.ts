@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { sessions, users } from "../../db/schema.ts";
 import { ApiError, name, notFound, parse } from "./http.ts";
+import { assertCan, permissionsSchema, type Requirement } from "./permissions.ts";
 
 const { passwordHash: _neverSent, ...userColumns } = getTableColumns(users);
 type User = Omit<typeof users.$inferSelect, "passwordHash">;
@@ -18,6 +19,8 @@ declare module "fastify" {
     /** No pide sesión. */
     public?: boolean;
     admin?: boolean;
+    /** Nivel que pide la ruta; con varios, alcanza cualquiera. */
+    can?: readonly Requirement[];
   }
 }
 
@@ -110,6 +113,8 @@ export function requireSession(app: FastifyInstance, db: Db) {
     if (req.routeOptions.config.admin && user.role !== "admin") {
       throw new ApiError(403, "forbidden", "Solo un administrador puede hacer esto.");
     }
+    const required = req.routeOptions.config.can;
+    if (required) assertCan(user, ...required);
     req.user = user;
     req.tokenHash = tokenHash;
 
@@ -138,6 +143,7 @@ const userBody = z
   .object({
     status: z.enum(["pending", "active", "disabled"]),
     role: z.enum(["admin", "operations"]),
+    permissions: permissionsSchema,
     password: newPassword,
   })
   .partial();

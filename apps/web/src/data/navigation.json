@@ -16,6 +16,7 @@
         },
         {
           "path": "/pedidos",
+          "module": "orders",
           "title": "Pedidos",
           "icon": "orders",
           "count": "orders",
@@ -29,13 +30,21 @@
         },
         {
           "path": "/stock",
+          "module": "stock",
           "title": "Stock",
           "icon": "stock",
           "count": "shortages",
           "bottomNav": true
         },
         {
+          "path": "/catalogo",
+          "module": "stock",
+          "title": "Catálogo",
+          "icon": "catalog"
+        },
+        {
           "path": "/documentos",
+          "module": "documents",
           "title": "Documentos",
           "icon": "documents",
           "count": "transfers"
@@ -47,11 +56,13 @@
       "items": [
         {
           "path": "/vendedores",
+          "module": "sellers",
           "title": "Vendedores",
           "icon": "sellers"
         },
         {
           "path": "/reportes",
+          "module": "reports",
           "title": "Reportes",
           "icon": "reports"
         },
@@ -66,6 +77,19 @@
   ],
   "more": "Más",
   "mainPagesLabel": "Páginas principales",
+  "orderAlerts": {
+    "one": "Pedido nuevo {number}",
+    "many": "{count} pedidos nuevos",
+    "reviewOne": "Un pedido de Pedix espera revisión",
+    "reviewMany": "{count} pedidos de Pedix esperan revisión",
+    "open": "Ver",
+    "offer": "¿Te avisamos cuando entra un pedido?",
+    "offerDescription": "Con una notificación, aunque estés en otra pestaña o programa.",
+    "enable": "Activar",
+    "enabled": "Listo: te avisamos de cada pedido nuevo",
+    "blocked": "El navegador no dio permiso",
+    "blockedDescription": "Se cambia en los permisos del sitio, al lado de la dirección."
+  },
   "freshness": {
     "lastRead": "Última lectura",
     "offline": "sin conexión",
@@ -133,6 +157,11 @@
     "title": "Pantalla en migración",
     "description": "Todavía no se pasó a React. Mientras tanto, la referencia está en mockup/.",
     "action": "Ver componentes"
+  },
+  "noAccess": {
+    "title": "Sin permiso",
+    "description": "Tu usuario no tiene acceso a esta sección. Si lo necesitás, pedíselo a un administrador.",
+    "action": "Ir a Hoy"
   },
   "appName": "Gestor de pedidos"
 }

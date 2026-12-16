@@ -16,6 +16,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-}
       PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-}
+      WEBHOOK_TEST_TOKEN: ${WEBHOOK_TEST_TOKEN:-}
     networks: [proxy, interna]
     read_only: true
     tmpfs: [/tmp]

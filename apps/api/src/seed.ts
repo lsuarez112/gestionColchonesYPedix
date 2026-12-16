@@ -3,20 +3,20 @@ import { eq, sql } from "drizzle-orm";
 import type { Db } from "./db/client.ts";
 import { sellers, stockDocuments, stockMovements, users } from "./db/schema.ts";
 import { hashPassword } from "./modules/manager/auth.ts";
-import { createProduct, createSeller, createStore } from "./modules/manager/catalog.ts";
+import { createCategory, createProduct, createSeller, createStore } from "./modules/manager/catalog.ts";
 import { createDocument, setDocumentStatus } from "./modules/manager/documents.ts";
 import { daysAgo } from "./modules/manager/http.ts";
 import { createOrder, setOrderStatus } from "./modules/manager/orders.ts";
 
 const PRODUCTS = [
-  { sku: "COL-140", name: "Colchón Resortes Premium 140×190", price: 489900, barcode: "7791234500013", minStock: 4 },
-  { sku: "COL-160", name: "Colchón Espuma Alta Densidad 160×200", price: 612000, barcode: "7791234500020", minStock: 3 },
-  { sku: "SOM-140", name: "Sommier Clásico 140×190", price: 318400, barcode: "7791234500037", minStock: 4 },
-  { sku: "SAB-QUE", name: "Juego de sábanas Queen 400 hilos", price: 96000, barcode: "7791234500044", minStock: 6 },
-  { sku: "PRO-IMP", name: "Protector impermeable 140×190", price: 42000, barcode: "7791234500051", minStock: 6 },
-  { sku: "ALM-VIS", name: "Almohada Viscoelástica", price: 38500, barcode: "7791234500068", minStock: 10 },
+  { sku: "COL-140", category: "Colchones", name: "Colchón Resortes Premium 140×190", price: 489900, barcode: "7791234500013", minStock: 4 },
+  { sku: "COL-160", category: "Colchones", name: "Colchón Espuma Alta Densidad 160×200", price: 612000, barcode: "7791234500020", minStock: 3 },
+  { sku: "SOM-140", category: "Sommiers y respaldos", name: "Sommier Clásico 140×190", price: 318400, barcode: "7791234500037", minStock: 4 },
+  { sku: "SAB-QUE", category: "Blanquería", name: "Juego de sábanas Queen 400 hilos", price: 96000, barcode: "7791234500044", minStock: 6 },
+  { sku: "PRO-IMP", category: "Blanquería", name: "Protector impermeable 140×190", price: 42000, barcode: "7791234500051", minStock: 6 },
+  { sku: "ALM-VIS", category: "Almohadas", name: "Almohada Viscoelástica", price: 38500, barcode: "7791234500068", minStock: 10 },
   // Solo hay en el depósito central: el pedido pendiente de Río Cuarto necesita un traslado.
-  { sku: "RES-140", name: "Respaldo tapizado 140", price: 172100, barcode: "7791234500075", minStock: 0 },
+  { sku: "RES-140", category: "Sommiers y respaldos", name: "Respaldo tapizado 140", price: 172100, barcode: "7791234500075", minStock: 0 },
 ];
 const COMMON = PRODUCTS.filter((p) => p.sku !== "RES-140").map((p) => p.sku);
 
@@ -69,7 +69,9 @@ export const seedDemo = (db: Db) =>
       sellerIds.push((await createSeller(tx, { ...seller, series: i + 1, storeUrl, adminUrl })).id);
     }
 
-    for (const product of PRODUCTS) await createProduct(tx, product);
+    const categoryIds = new Map<string, number>();
+    for (const name of new Set(PRODUCTS.map((p) => p.category))) categoryIds.set(name, (await createCategory(tx, { name })).id);
+    for (const { category, ...product } of PRODUCTS) await createProduct(tx, { ...product, categoryId: categoryIds.get(category) });
     for (const store of [central, paz, sur]) {
       const items = COMMON.map((sku) => ({ sku, quantity: store === central ? 40 : 18 }));
       if (store === central) items.push({ sku: "RES-140", quantity: 12 });

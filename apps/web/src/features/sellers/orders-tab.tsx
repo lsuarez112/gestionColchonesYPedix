@@ -70,7 +70,7 @@ export function OrdersTab({ seller, orders, sellers, settings, period }: { selle
           data={inPeriod}
           search={{ placeholder: t.search }}
           initialSorting={[{ id: "createdAt", desc: true }]}
-          initialHidden={HIDDEN_ORDER_COLUMNS}
+          hidden={HIDDEN_ORDER_COLUMNS}
           onRowClick={open}
           empty={empty}
         />

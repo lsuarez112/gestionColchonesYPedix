@@ -59,11 +59,11 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
             placeholder={t.search}
             autoComplete="off"
             enterKeyHint="done"
-            className="h-10 scroll-mt-4 pl-9"
+            className="h-10 scroll-mt-20 pl-9 in-[[role=dialog]]:scroll-mt-4"
             onFocus={e => {
               setOpen(true)
               // Con el teclado del celular abierto, los resultados tienen que quedar a la vista.
-              e.currentTarget.scrollIntoView({ block: "start", behavior: "smooth" })
+              if (window.matchMedia("(pointer: coarse)").matches) e.currentTarget.scrollIntoView({ block: "start", behavior: "smooth" })
             }}
             onChange={e => { setQuery(e.target.value); setOpen(true) }}
             onKeyDown={e => {
@@ -87,9 +87,9 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
               <li key={p.sku}>
                 <button type="button" onClick={() => add(p)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-pretty">{p.name}</span>
+                    <span className="block wrap-anywhere text-pretty">{p.name}</span>
                     <span className="block text-xs text-muted-foreground tabular-nums">
-                      {formatCurrency(p.price)}{n !== null && ` · ${fill(t.available, { count: n })}`}
+                      {p.price !== null && formatCurrency(p.price)}{p.price !== null && n !== null && " · "}{n !== null && fill(t.available, { count: n })}
                     </span>
                   </span>
                   <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

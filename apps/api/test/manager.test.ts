@@ -18,7 +18,7 @@ let admin: string;
 
 const ADMIN = { email: "jefa@example.com", password: "clave-de-prueba" };
 
-async function call(method: "GET" | "POST" | "PATCH", url: string, body?: unknown, cookie = admin) {
+async function call(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown, cookie = admin) {
   const res = await app.inject({ method, url: `/api${url}`, payload: body as object, headers: { cookie } });
   return { status: res.statusCode, body: res.body ? res.json() : undefined, cookie: String(res.headers["set-cookie"]).split(";")[0]! };
 }
@@ -55,7 +55,7 @@ async function levels(sku: string, storeId = "centro") {
 
 beforeAll(async () => {
   ({ db, cerrar } = await crearDbDePrueba());
-  app = await crearApp({ verificar: sinConfigurar, destino: { recibir: async () => {} }, db });
+  app = await crearApp({ verificar: sinConfigurar, destino: { recibir: async () => ({ result: "failed", error: "prueba" }) }, db });
   expect(await ensureAdmin(db)).toBe(false);
   expect(await ensureAdmin(db, ADMIN.email, ADMIN.password)).toBe(true);
   admin = (await login(" Jefa@Example.com ", ADMIN.password)).cookie;
@@ -65,6 +65,121 @@ beforeAll(async () => {
   expect(seller.body).toMatchObject({ id: "vendedor", storeIds: ["centro", "norte"], series: 1, connection: "ok" });
 }, 60_000);
 afterAll(() => cerrar());
+
+it("un vendedor puede tener un color propio y volver al de su serie", async () => {
+  const patch = (color: unknown) => call("PATCH", "/sellers/vendedor", { color });
+  expect((await patch("#1A2B3C")).body).toMatchObject({ color: "#1a2b3c", series: 1 });
+  expect((await patch("red")).status).toBe(400);
+  expect((await patch("#1a2b3c80")).status).toBe(400);
+  expect((await call("PATCH", "/sellers/vendedor", { zone: "Centro" })).body).toMatchObject({ color: "#1a2b3c" });
+  expect((await patch(null)).body).toMatchObject({ color: null, series: 1 });
+});
+
+it("borra una tienda o un vendedor solo si nunca se usó", async () => {
+  await call("POST", "/stores", { name: "Para borrar" });
+  await call("POST", "/sellers", { name: "Sin ventas", storeIds: ["para-borrar"] });
+  const only = await call("DELETE", "/stores/para-borrar");
+  expect(only).toMatchObject({ status: 409, body: { error: "in_use" } });
+  expect(only.body.message).toContain("Sin ventas");
+  await call("PATCH", "/sellers/sin-ventas", { storeIds: ["para-borrar", "centro"] });
+  expect((await call("DELETE", "/stores/para-borrar")).status).toBe(204);
+  expect((await call("DELETE", "/stores/para-borrar")).status).toBe(404);
+  const seller = (id: string) => call("GET", "/sellers").then((r) => r.body.find((s: { id: string }) => s.id === id));
+  expect((await seller("sin-ventas")).storeIds).toEqual(["centro"]);
+  expect((await call("DELETE", "/sellers/sin-ventas")).status).toBe(204);
+  expect(await seller("sin-ventas")).toBeUndefined();
+
+  // Con historial, ninguno de los dos.
+  await order(await product({ centro: 1 }), 1);
+  expect(await call("DELETE", "/stores/centro")).toMatchObject({ status: 409, body: { error: "in_use" } });
+  expect(await call("DELETE", "/sellers/vendedor")).toMatchObject({ status: 409, body: { error: "in_use" } });
+});
+
+it("al desactivar un vendedor cancela lo que no salió y no recibe más pedidos", async () => {
+  const sku = await product({ centro: 10 });
+  await call("POST", "/sellers", { name: "Se va", storeIds: ["centro"] });
+  const sale = (quantity: number) => order(sku, quantity, { sellerId: "se-va" });
+  const [pending, confirmed, out, delivered] = [await sale(1), await sale(2), await sale(3), await sale(1)];
+  await status(confirmed.id, "confirmed");
+  await status(out.id, "dispatched");
+  await status(delivered.id, "delivered");
+  const other = await order(sku, 1);
+  expect(await levels(sku)).toEqual([6, 4]);
+
+  expect((await call("PATCH", "/sellers/se-va", { active: false })).body).toMatchObject({ active: false, cancelledOrders: 2 });
+  const all = (await call("GET", "/orders")).body as { id: number; status: string }[];
+  const statusOf = (o: { id: number }) => all.find((x) => x.id === o.id)!.status;
+  expect([pending, confirmed, out, delivered, other].map(statusOf)).toEqual(["cancelled", "cancelled", "dispatched", "delivered", "pending"]);
+  // Se libera la reserva; lo despachado no vuelve.
+  expect(await levels(sku)).toEqual([6, 1]);
+  expect(await call("POST", "/orders", { ...orderBody(sku, 1), sellerId: "se-va" })).toMatchObject({ status: 409, body: { error: "seller_inactive" } });
+
+  expect((await call("PATCH", "/sellers/se-va", { active: true })).body).toMatchObject({ active: true, cancelledOrders: 0 });
+  expect((await call("POST", "/orders", { ...orderBody(sku, 1), sellerId: "se-va" })).status).toBe(200);
+});
+
+describe("catálogo", () => {
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(80 * 1024, 7)]);
+  const upload = async (sku: string, payload: Buffer = JPEG, cookie = admin) => {
+    const res = await app.inject({ method: "POST", url: `/api/products/${sku}/photos`, payload, headers: { cookie, "content-type": "image/jpeg" } });
+    return { status: res.statusCode, body: res.json() };
+  };
+  const find = async (sku: string) => (await call("GET", "/products")).body.find((p: { sku: string }) => p.sku === sku);
+
+  it("las categorías se crean, se renombran y al borrarlas el artículo queda sin ninguna", async () => {
+    const sku = await product();
+    expect(await find(sku)).toMatchObject({ description: "", categoryId: null, photos: [] });
+    const { id } = (await call("POST", "/categories", { name: " Colchones " })).body;
+    expect((await call("POST", "/categories", { name: "colchones" })).status).toBe(409);
+    expect((await call("POST", "/categories", { name: " " })).status).toBe(400);
+    expect((await call("PATCH", `/categories/${id}`, { name: "COLCHONES" })).body).toEqual({ id, name: "COLCHONES" });
+    expect((await call("PATCH", `/products/${sku}`, { description: "Dos plazas", categoryId: id })).body).toMatchObject({ description: "Dos plazas", categoryId: id });
+    expect((await call("PATCH", `/products/${sku}`, { categoryId: 99_999 })).status).toBe(400);
+    expect((await call("DELETE", `/categories/${id}`)).status).toBe(204);
+    expect((await call("DELETE", `/categories/${id}`)).status).toBe(404);
+    expect(await find(sku)).toMatchObject({ categoryId: null, description: "Dos plazas" });
+  });
+
+  it("guarda hasta 3 fotos, las ordena y las borra", async () => {
+    const sku = await product();
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await upload(sku)).body.id);
+    expect((await find(sku)).photos).toEqual(ids);
+    expect(await upload(sku)).toMatchObject({ status: 409, body: { error: "too_many_photos" } });
+
+    const photo = await app.inject({ url: `/api/photos/${ids[0]}`, headers: { cookie: admin } });
+    expect(photo.headers["content-type"]).toBe("image/jpeg");
+    expect(photo.rawPayload.equals(JPEG)).toBe(true);
+    expect((await app.inject({ url: `/api/photos/${ids[0]}` })).statusCode).toBe(401);
+
+    const [a, b, c] = ids;
+    expect((await call("PATCH", `/products/${sku}`, { photos: [c, a] })).body.photos).toEqual([c, a]);
+    expect((await call("GET", `/photos/${b}`)).status).toBe(404);
+    const added = (await upload(sku)).body.id;
+    expect((await find(sku)).photos).toEqual([c, a, added]);
+    // Una foto que ya no está (o de otro artículo) no borra las demás.
+    expect((await call("PATCH", `/products/${sku}`, { photos: [b] })).status).toBe(409);
+    expect((await find(sku)).photos).toEqual([c, a, added]);
+    expect((await call("PATCH", `/products/${sku}`, { photos: [] })).body.photos).toEqual([]);
+  });
+
+  it("rechaza lo que no es una foto, lo muy grande y lo que no existe", async () => {
+    const sku = await product();
+    expect((await upload(sku, Buffer.from("<svg onload=alert(1)>"))).status).toBe(400);
+    expect((await upload(sku, Buffer.concat([JPEG, Buffer.alloc(2 * 1024 * 1024)]))).status).toBe(400);
+    expect((await upload("NO-EXISTE")).status).toBe(404);
+    expect((await upload(sku, JPEG, "")).status).toBe(401);
+    // El límite general no cambió.
+    expect((await call("POST", "/categories", { name: "x".repeat(70 * 1024) })).status).toBe(400);
+  });
+});
+
+it("informa el último pedido para avisar de los nuevos", async () => {
+  const before = (await call("GET", "/orders/latest")).body;
+  const { id } = await order(await product(), 1);
+  expect(id).toBeGreaterThan(before.order);
+  expect((await call("GET", "/orders/latest")).body).toEqual({ order: id, inbox: 0 });
+});
 
 describe("pedidos", () => {
   it("reserva, descuenta al salir y devuelve al cancelar", async () => {
@@ -244,6 +359,58 @@ describe("usuarios", () => {
     expect((await call("PATCH", `/users/${me.id}`, { role: "operations" })).status).toBe(409);
   });
 
+  it("permisos por módulo: sin acceso, ver y editar", async () => {
+    const carla = { name: "Carla", email: "carla@example.com", password: "clave-de-carla" };
+    await call("POST", "/auth/register", carla, "");
+    const { id } = (await call("GET", "/users")).body.find((u: { name: string }) => u.name === "Carla");
+    // Recién aprobada no tiene ningún módulo.
+    expect((await call("PATCH", `/users/${id}`, { status: "active" })).body.permissions).toEqual({});
+    const { cookie } = await login(carla.email, carla.password);
+    const as = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) => call(method, url, body, cookie);
+
+    expect((await as("GET", "/orders")).status).toBe(403);
+    expect((await as("GET", "/orders/latest")).status).toBe(403);
+    expect((await as("GET", "/documents")).status).toBe(403);
+    expect((await as("DELETE", "/sellers/vendedor")).status).toBe(403);
+    expect((await as("POST", "/products", { sku: "CAR-1", name: "x" })).status).toBe(403);
+    // El catálogo lo leen todos, pero sin precio.
+    const sku = await product();
+    expect((await as("GET", "/products")).body.find((p: { sku: string }) => p.sku === sku).price).toBeNull();
+
+    const set = (permissions: object) => call("PATCH", `/users/${id}`, { permissions });
+    expect((await set({ cualquiera: "edit" })).status).toBe(400);
+    // Reportes no tiene "editar"; "none" no se guarda.
+    expect((await set({ orders: "view", stock: "edit", reports: "edit", prices: "none" })).body.permissions).toEqual({
+      orders: "view",
+      stock: "edit",
+      reports: "view",
+    });
+    expect((await as("GET", "/orders")).status).toBe(200);
+    expect((await as("POST", "/orders", orderBody(sku, 1))).status).toBe(403);
+    // Stock sin Precios: da de alta en 0 y cambia todo menos el precio.
+    expect((await as("POST", "/products", { sku: "CAR-1", name: "Con precio", price: 10 })).status).toBe(403);
+    expect((await as("POST", "/products", { sku: "CAR-1", name: "Sin precio" })).body).toMatchObject({ price: null, name: "Sin precio" });
+    expect((await as("PATCH", "/products/CAR-1", { price: 50 })).status).toBe(403);
+    expect((await as("PATCH", "/products/CAR-1", { minStock: 2 })).status).toBe(200);
+
+    await set({ prices: "edit" });
+    expect((await as("PATCH", "/products/CAR-1", { price: 50 })).body.price).toBe(50);
+    expect((await as("PATCH", "/products/CAR-1", { price: 60, name: "Otro" })).status).toBe(403);
+    expect((await as("POST", "/sellers", { name: "Nuevo", storeIds: ["centro"] })).status).toBe(403);
+    expect((await as("PATCH", `/users/${id}`, { permissions: { orders: "edit" } })).status).toBe(403);
+
+    // Vendedores se borran con su permiso; tiendas, solo un administrador.
+    await call("POST", "/sellers", { name: "De paso", storeIds: ["centro"] });
+    await set({ sellers: "edit" });
+    expect((await as("PATCH", "/sellers/de-paso", { zone: "Sur" })).status).toBe(200);
+    // Desactivar cancela pedidos: pide los dos permisos.
+    expect((await as("PATCH", "/sellers/de-paso", { active: false })).status).toBe(403);
+    await set({ sellers: "edit", orders: "edit" });
+    expect((await as("PATCH", "/sellers/de-paso", { active: false })).status).toBe(200);
+    expect((await as("DELETE", "/sellers/de-paso")).status).toBe(204);
+    expect((await as("DELETE", "/stores/norte")).status).toBe(403);
+  });
+
   it("sin sesión todo da 401; en la base solo está el hash del token", async () => {
     for (const url of ["/auth/me", "/users", "/stores", "/sellers", "/products", "/orders", "/documents", "/movements", "/no-existe"]) {
       expect(await call("GET", url, undefined, "session=inventada")).toMatchObject({ status: 401, body: { error: "unauthenticated" } });
@@ -308,7 +475,7 @@ it("datos de muestra: 45 pedidos en el pasado, con un faltante que otra tienda c
   try {
     await seedDemo(fresh.db);
     await seedDemo(fresh.db);
-    const demo = await crearApp({ verificar: sinConfigurar, destino: { recibir: async () => {} }, db: fresh.db });
+    const demo = await crearApp({ verificar: sinConfigurar, destino: { recibir: async () => ({ result: "failed", error: "prueba" }) }, db: fresh.db });
     await ensureAdmin(fresh.db, ADMIN.email, ADMIN.password);
     const session = await demo.inject({ method: "POST", url: "/api/auth/login", payload: ADMIN });
     const get = async (url: string) =>

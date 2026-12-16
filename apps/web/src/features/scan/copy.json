@@ -46,7 +46,8 @@
     "search": "Buscar por nombre o SKU",
     "noMatch": "Ningún artículo sin código de fábrica coincide.",
     "assigned": "Código asignado a {name}",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "noPermission": "Nadie lo cargó todavía. Para darlo de alta hace falta permiso de Stock."
   },
   "draft": {
     "storeLabel": { "entry": "Entra en", "exit": "Sale de", "count": "Se cuenta en", "transfer": "Sale de" },

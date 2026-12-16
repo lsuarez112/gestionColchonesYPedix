@@ -5,6 +5,8 @@ import { catalogRoutes } from "./modules/manager/catalog.ts";
 import { documentRoutes } from "./modules/manager/documents.ts";
 import { acceptEmptyJson, handleError, notFound } from "./modules/manager/http.ts";
 import { orderRoutes } from "./modules/manager/orders.ts";
+import { photoRoutes } from "./modules/manager/photos.ts";
+import { pedixInboxRoutes } from "./modules/pedix/inbox.ts";
 import type { DestinoEventos } from "./modules/pedix/types.ts";
 import type { VerificadorJwt } from "./modules/pedix/verifyPubSubJwt.ts";
 import { rutaWebhookPedix } from "./modules/pedix/webhook.route.ts";
@@ -44,8 +46,10 @@ export async function crearApp({ verificar, destino, logger = false, db, secureC
         requireSession(api, db);
         authRoutes(api, db, secureCookies);
         catalogRoutes(api, db);
+        photoRoutes(api, db);
         orderRoutes(api, db);
         documentRoutes(api, db);
+        pedixInboxRoutes(api, db);
       },
       { prefix: "/api" },
     );

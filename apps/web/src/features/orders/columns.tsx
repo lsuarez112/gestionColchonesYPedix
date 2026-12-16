@@ -9,7 +9,6 @@ import { formatCurrency, formatShortDate } from "@/lib/format"
 import { shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { OrderActions } from "./order-actions"
-import { OrderNote } from "./order-note"
 import { waitSortValue } from "./order-utils"
 
 export interface OrderColumnsOptions {
@@ -36,9 +35,7 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
     {
       id: "number",
       accessorFn: o => o.number,
-      enableHiding: false,
       enableSorting: false,
-      meta: { title: c.number },
       header: c.number,
       cell: ({ row }) => (
         <button
@@ -55,7 +52,7 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       id: "createdAt",
       accessorFn: o => o.createdAt.getTime(),
       sortDescFirst: true,
-      meta: { title: c.date, className: "whitespace-nowrap" },
+      meta: { className: "whitespace-nowrap" },
       header: ({ column }) => <DataTableColumnHeader column={column} title={c.date} />,
       cell: ({ row }) => <span className="text-muted-foreground">{formatShortDate(row.original.createdAt)}</span>,
     },
@@ -63,7 +60,6 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       id: "customerName",
       // La búsqueda de la tabla encuentra también por vendedor o artículo.
       accessorFn: o => [o.customerName, bySeller.get(o.sellerId)?.name, ...o.items.map(i => i.name)].join(" "),
-      enableHiding: false,
       enableSorting: false,
       meta: { className: "w-full max-w-0 min-w-48" },
       header: c.customer,
@@ -78,17 +74,9 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       },
     },
     {
-      id: "notes",
-      accessorFn: o => o.notes ?? "",
-      enableSorting: false,
-      meta: { title: c.notes },
-      header: c.notes,
-      cell: ({ row }) => <OrderNote order={row.original} />,
-    },
-    {
       id: "flags",
       enableSorting: false,
-      meta: { title: c.flags, className: "whitespace-nowrap" },
+      meta: { className: "whitespace-nowrap" },
       header: c.flags,
       cell: ({ row }) => (
         <span className="flex items-center gap-1">
@@ -101,20 +89,19 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       id: "status",
       accessorFn: o => o.status,
       enableSorting: false,
-      meta: { title: c.status, className: "whitespace-nowrap" },
+      meta: { className: "whitespace-nowrap" },
       header: c.status,
       cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
     },
     {
       id: "total",
       accessorFn: o => o.total,
-      meta: { title: c.total, className: "text-right whitespace-nowrap tabular-nums" },
+      meta: { className: "text-right whitespace-nowrap tabular-nums" },
       header: ({ column }) => <DataTableColumnHeader column={column} title={c.total} numeric />,
       cell: ({ row }) => formatCurrency(row.original.total),
     },
     {
       id: "actions",
-      enableHiding: false,
       enableSorting: false,
       meta: { className: "w-px pl-0! text-right" },
       header: () => <span className="sr-only">{c.actions}</span>,
@@ -124,7 +111,6 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
     {
       id: "wait",
       accessorFn: waitSortValue,
-      enableHiding: false,
       sortDescFirst: true,
       header: () => null,
       cell: () => null,
@@ -132,5 +118,5 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
   ]
 }
 
-/** Columnas que arrancan ocultas en la tabla de pedidos. */
-export const HIDDEN_ORDER_COLUMNS = { notes: false, wait: false }
+/** Columnas que no se ven en la tabla de pedidos. */
+export const HIDDEN_ORDER_COLUMNS = { wait: false }

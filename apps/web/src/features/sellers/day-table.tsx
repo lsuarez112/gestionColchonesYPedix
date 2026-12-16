@@ -40,7 +40,6 @@ export function DayTable({ sellers, orders, settings, period }: { sellers: Selle
     {
       id: "store",
       accessorFn: r => r.seller.name,
-      enableHiding: false,
       header: t.store,
       cell: ({ row }) => (
         <Link
@@ -56,21 +55,20 @@ export function DayTable({ sellers, orders, settings, period }: { sellers: Selle
     {
       id: "orders",
       accessorFn: r => r.orders,
-      meta: { title: t.orders, className: "text-right tabular-nums" },
+      meta: { className: "text-right tabular-nums" },
       header: t.orders,
       cell: ({ row }) => value(row.original.orders, row.original.seller),
     },
     {
       id: "pending",
       accessorFn: r => r.pending,
-      meta: { title: t.pending, className: "text-right tabular-nums" },
+      meta: { className: "text-right tabular-nums" },
       header: t.pending,
       cell: ({ row }) => value(row.original.pending, row.original.seller),
     },
     {
       id: "longest",
       accessorFn: r => r.longest?.number,
-      meta: { title: t.longestWait },
       header: t.longestWait,
       cell: ({ row }) => wait(row.original),
     },

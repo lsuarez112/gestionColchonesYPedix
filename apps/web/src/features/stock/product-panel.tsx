@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import labels from "@/data/labels.json"
 import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatCurrency, formatShortDate } from "@/lib/format"
+import { can } from "@/lib/permissions"
 import { stockOf } from "@/lib/stock"
 import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { cn } from "@/lib/utils"
@@ -34,7 +35,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
 
   return (
     <>
-      <PanelHeader title={product.name} description={<><span className="font-mono">{product.sku}</span> · {formatCurrency(product.price)}</>} />
+      <PanelHeader title={product.name} description={<><span className="font-mono">{product.sku}</span>{product.price !== null && <> · {formatCurrency(product.price)}</>}</>} />
       <PanelBody>
         {!product.active && <Badge variant="neutral">{copy.inactive}</Badge>}
         <PanelBlock title={t.byStore}>
@@ -69,7 +70,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
           </p>
         </PanelBlock>
 
-        {store && (
+        {store && can("documents", "edit") && (
           <PanelBlock title={t.actionsIn.replace("{store}", store.name)}>
             <div className="grid grid-cols-4 gap-2">
               {(Object.entries(DOCUMENT_ICONS) as [DocumentType, LucideIcon][]).map(([type, Icon]) => (
@@ -90,7 +91,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
         <PanelBlock title={t.movements}><Movements key={product.sku} sku={product.sku} stores={stores} /></PanelBlock>
       </PanelBody>
       <PanelFooter>
-        <Button variant="edit-soft" onClick={onEdit}><Pencil />{t.edit}</Button>
+        {(can("stock", "edit") || can("prices", "edit")) && <Button variant="edit-soft" onClick={onEdit}><Pencil />{t.edit}</Button>}
         <Button variant="outline" onClick={onLabel}><Tags />{t.label}</Button>
       </PanelFooter>
     </>

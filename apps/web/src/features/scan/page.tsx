@@ -22,6 +22,7 @@ import { NotFound, type Say } from "./parts"
 import { documentPickKey, DocumentView, orderPickKey, OrderView } from "./pick-view"
 import { ProductView, UnknownCode } from "./product-view"
 import { newDraft, useScanSession, type Draft, type Mode } from "./use-scan-session"
+import { can } from "@/lib/permissions"
 
 const MODES = Object.keys(copy.modes) as Mode[]
 const PARAM = { product: "articulo", order: "pedido", document: "documento" } as const
@@ -49,7 +50,9 @@ export default function ScanPage() {
   const [creating, setCreating] = useState<string | null>(null)
 
   const target = targetFromParams(params)
-  const mode = target ? "consult" : session.mode
+  // Las listas (ingreso, salida, conteo, traslado) son documentos: sin ese permiso, solo se consulta.
+  const lists = can("documents", "edit")
+  const mode = target || !lists ? "consult" : session.mode
   const product = target?.kind === "product" ? findProduct(products, target.code) : undefined
   const order = target?.kind === "order" ? orders.find(o => o.id === target.id) : undefined
   const doc = target?.kind === "document" ? documents.find(d => d.id === target.id) : undefined
@@ -171,7 +174,7 @@ export default function ScanPage() {
       <h1 className="sr-only">Escanear</h1>
       {/* Al bajar por la lista, lo de arriba se esconde tras la barra y la cámara queda a la vista. */}
       <div className="sticky -top-15 z-10 -mx-4 -mt-6 flex flex-col gap-2 bg-background/90 px-4 pt-3 pb-2 backdrop-blur-md md:-top-9 md:mx-0 md:mt-0 md:rounded-xl md:p-0 lg:top-18 lg:bg-transparent lg:backdrop-blur-none">
-        <ToggleGroup aria-label={copy.modesLabel} value={[target && target.kind !== "product" ? "" : mode]} onValueChange={v => changeMode((v[0] as Mode | undefined) ?? session.mode)} spacing={1} className="grid w-full grid-cols-5">
+        {lists && <ToggleGroup aria-label={copy.modesLabel} value={[target && target.kind !== "product" ? "" : mode]} onValueChange={v => changeMode((v[0] as Mode | undefined) ?? session.mode)} spacing={1} className="grid w-full grid-cols-5">
           {MODES.map(m => {
             const Icon = m === "consult" ? ScanSearch : DOCUMENT_ICONS[m], lines = m === "consult" ? 0 : (session.drafts[m]?.lines.length ?? 0)
             return (
@@ -182,7 +185,7 @@ export default function ScanPage() {
               </ToggleGroupItem>
             )
           })}
-        </ToggleGroup>
+        </ToggleGroup>}
         <ScannerView onCode={onCode} identify={text => identify(products, text)} result={result} paused={!!label || !!creating} autoStart={TOUCH} className="flex-col-reverse" />
         {!TOUCH && <DesktopTools products={products} storeId={myStore} onPick={onCode} />}
       </div>
@@ -236,7 +239,7 @@ export default function ScanPage() {
       </div>
       <PanelDialog onClose={() => { setLabel(null); setCreating(null) }}>
         {label ? <LabelsPanel products={products} initial={[{ sku: label, quantity: 1 }]} />
-        : creating && <ProductForm barcode={creating} onDone={resolve} onCancel={() => setCreating(null)} />}
+        : creating && can("stock", "edit") && <ProductForm barcode={creating} onDone={resolve} onCancel={() => setCreating(null)} />}
       </PanelDialog>
     </div>
   )

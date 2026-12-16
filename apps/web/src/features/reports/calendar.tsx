@@ -220,7 +220,7 @@ function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[];
     id,
     accessorFn: value,
     sortDescFirst: true,
-    meta: { title, className: "text-right whitespace-nowrap tabular-nums" },
+    meta: { className: "text-right whitespace-nowrap tabular-nums" },
     header: ({ column }) => <DataTableColumnHeader column={column} title={title} numeric />,
     cell: ({ row }) => (row.original.missing ? <MissingValue seller={row.original.seller} /> : cell(row.original)),
   })
@@ -228,8 +228,7 @@ function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[];
     {
       id: "seller",
       accessorFn: r => r.seller.name,
-      enableHiding: false,
-      meta: { title: d.seller, className: "whitespace-nowrap" },
+      meta: { className: "whitespace-nowrap" },
       header: ({ column }) => <DataTableColumnHeader column={column} title={d.seller} />,
       cell: ({ row }) => <span className="inline-flex items-center gap-2"><SellerDot seller={row.original.seller} />{row.original.seller.name}</span>,
     },
@@ -242,7 +241,7 @@ function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[];
     <div className="flex flex-col gap-4">
       <DataTable label={c.dayTable} columns={dayColumns} data={rows} compact initialSorting={[{ id: "sales", desc: true }]} />
       <Section title={c.dayOrders} className="mt-2">
-        <DataTable label={c.dayOrdersLabel} columns={columns} data={ofDay} initialHidden={HIDDEN_ORDER_COLUMNS} initialSorting={[{ id: "createdAt", desc: true }]} onRowClick={o => navigate(`/pedidos?pedido=${encodeURIComponent(o.number)}`)} />
+        <DataTable label={c.dayOrdersLabel} columns={columns} data={ofDay} hidden={HIDDEN_ORDER_COLUMNS} initialSorting={[{ id: "createdAt", desc: true }]} onRowClick={o => navigate(`/pedidos?pedido=${encodeURIComponent(o.number)}`)} />
       </Section>
     </div>
   )

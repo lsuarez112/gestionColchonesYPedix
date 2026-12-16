@@ -19,9 +19,18 @@ export interface OrderFilters {
 }
 
 export const ALL = "all"
-/** Qué se ve del pedido abierto: el detalle, el formulario o el remito (`?ver=`). */
-export const ORDER_MODES = ["ver", "editar", "remito"] as const
+/** Qué se ve del pedido abierto: el detalle o el remito (`?ver=`). Editar es una página aparte. */
+export const ORDER_MODES = ["ver", "remito"] as const
 export type OrderMode = (typeof ORDER_MODES)[number]
+export const orderLink = (number: string) => `/pedidos?pedido=${encodeURIComponent(number)}`
+export const editLink = (id: number) => `/pedidos/${id}/editar`
+
+/** Lo que la lista recupera al volver atrás (de editar un pedido, por ejemplo). Se pierde al recargar. */
+export const listMemory: {
+  view?: { period: Period; sellerId: string; status: StatusFilter; query: string; sort: OrderSort }
+  /** El pedido recién guardado, hasta que llegue la relectura. */
+  saved?: { order: Order; readWith: Order[] }
+} = {}
 export const STATUSES: OrderStatus[] = ["pending", "confirmed", "dispatched", "delivered", "cancelled"]
 export const STATUS_FILTERS: StatusFilter[] = ["open", "shortage", ...STATUSES, ALL]
 

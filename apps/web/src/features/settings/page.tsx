@@ -4,6 +4,7 @@ import { SmoothTab } from "@/components/kokonutui/smooth-tab"
 import { isAdmin } from "@/lib/session"
 import { AccountSection } from "./account-section"
 import copy from "./copy.json"
+import { PedixSection } from "./pedix-section"
 import { SellersSection } from "./sellers-section"
 import { StoresSection } from "./stores-section"
 import { UsersSection } from "./users-section"
@@ -15,6 +16,7 @@ export default function Page() {
     ...(isAdmin() ? [{ id: "usuarios", title: copy.users.tab, content: <UsersSection /> }] : []),
     { id: "tiendas", title: copy.stores.tab, content: <StoresSection /> },
     { id: "vendedores", title: copy.sellers.tab, content: <SellersSection /> },
+    { id: "pedix", title: copy.pedix.tab, content: <PedixSection /> },
     { id: "cuenta", title: copy.account.tab, content: <AccountSection /> },
   ]
 

@@ -6,6 +6,7 @@ import { TextField } from "@/components/domain/text-field"
 import { Badge } from "@/components/ui/badge"
 import { fill } from "@/lib/format"
 import { isAdmin } from "@/lib/session"
+import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { FormDialog, SwitchField } from "./form-dialog"
 import { ItemRow, ListCard } from "./item-list"
@@ -51,7 +52,20 @@ function StoreDialog({ store, onClosed }: { store: Store | null; onClosed: () =>
     else await mutate("POST", "/stores", body)
   }
   return (
-    <FormDialog title={store ? fill(copy.edit, store) : t.add} onSubmit={save} onClosed={onClosed}>
+    <FormDialog
+      title={store ? fill(copy.edit, store) : t.add}
+      onSubmit={save}
+      onClosed={onClosed}
+      remove={store ? {
+        label: t.remove,
+        question: fill(t.removeQuestion, store),
+        text: t.removeText,
+        onConfirm: async () => {
+          await mutate("DELETE", `/stores/${store.id}`)
+          toast.success(fill(copy.removed, store))
+        },
+      } : undefined}
+    >
       <TextField name="name" label={t.name} defaultValue={store?.name} autoComplete="off" enterKeyHint="next" maxLength={120} required />
       <TextField name="address" label={t.address} defaultValue={store?.address} autoComplete="off" enterKeyHint="done" maxLength={300} />
       {store && <SwitchField name="active" label={t.active} hint={t.activeHint} defaultChecked={store.active} />}

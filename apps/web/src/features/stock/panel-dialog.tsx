@@ -2,21 +2,25 @@ import { useState, type ReactNode } from "react"
 import { X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 
 /** Detalle o formulario corto: modal centrado que en el teléfono sube desde abajo. `children` null = cerrado. */
-export function PanelDialog({ children, onClose, onClosed }: { children: ReactNode; onClose: () => void; /** Terminó la animación de cierre. */ onClosed?: () => void }) {
-  // Se conserva lo último que se mostró para que no desaparezca durante la animación de cierre.
-  const [last, setLast] = useState(children)
-  if (children && last !== children) setLast(children)
+export function PanelDialog({ children, onClose, onClosed, wide }: { children: ReactNode; /** Para contenido en dos columnas. */ wide?: boolean; onClose: () => void; /** Terminó la animación de cierre. */ onClosed?: () => void }) {
+  // Se conserva lo último que se mostró, y su ancho, para que no cambie durante la animación de cierre.
+  const [last, setLast] = useState({ children, wide })
+  if (children && (last.children !== children || last.wide !== wide)) setLast({ children, wide })
 
   return (
     <Dialog open={!!children} onOpenChange={open => { if (!open) onClose() }} onOpenChangeComplete={open => { if (!open) onClosed?.() }}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[min(92dvh,48rem)] flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-xl"
+        className={cn(
+          "flex max-h-[min(92dvh,48rem)] flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-xl",
+          (children ? wide : last.wide) && "md:max-w-3xl",
+        )}
       >
-        {children || last}
+        {children || last.children}
       </DialogContent>
     </Dialog>
   )

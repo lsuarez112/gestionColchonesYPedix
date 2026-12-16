@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -15,9 +16,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { Permissions } from "../modules/manager/permissions.ts";
 
 const importe = (nombre: string) => numeric(nombre, { precision: 14, scale: 2, mode: "number" });
 const momento = (nombre: string) => timestamp(nombre, { withTimezone: true });
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
 /** Cada push recibido de Pedix, con el cuerpo completo. Es la fuente para reprocesar. */
 export const pedixEvents = pgTable(
@@ -63,6 +66,12 @@ export const orders = pgTable(
     raw: jsonb("raw").notNull(),
     createdAt: momento("created_at").notNull().defaultNow(),
     updatedAt: momento("updated_at").notNull().defaultNow(),
+    /** Pedido del gestor que se creó con este. Null: todavía por resolver (modules/pedix/inbox.ts). */
+    salesOrderId: bigint("sales_order_id", { mode: "number" })
+      .unique()
+      .references(() => salesOrders.id),
+    /** El equipo decidió no pasarlo al gestor. */
+    dismissedAt: momento("dismissed_at"),
   },
   (t) => [
     uniqueIndex("orders_establishment_pedix_order_key").on(t.establishmentId, t.pedixOrderId),
@@ -105,6 +114,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["admin", "operations"] }).notNull().default("operations"),
     status: text("status", { enum: ["pending", "active", "disabled"] }).notNull().default("pending"),
+    /** Nivel por módulo (modules/manager/permissions.ts). Al administrador no se le aplica. */
+    permissions: jsonb("permissions").$type<Permissions>().notNull().default({}),
     lastSeenAt: momento("last_seen_at"),
     createdAt: creado(),
   },
@@ -144,10 +155,19 @@ export const sellers = pgTable(
     contactName: text("contact_name").notNull().default(""),
     phone: text("phone").notNull().default(""),
     series: integer("series").notNull().default(1),
+    /** Color propio ("#rrggbb"); reemplaza al de `series`. */
+    color: text("color"),
     storeUrl: text("store_url").notNull().default(""),
     adminUrl: text("admin_url").notNull().default(""),
+    /** Cuenta de Pedix (`establishmentId`): decide a qué vendedor va cada pedido del webhook. */
+    pedixEstablishmentId: text("pedix_establishment_id").unique(),
+    /** Desactivado no recibe pedidos nuevos; su historial queda. */
+    active: boolean("active").notNull().default(true),
   },
-  (t) => [check("sellers_series_check", sql`${t.series} between 1 and 5`)],
+  (t) => [
+    check("sellers_series_check", sql`${t.series} between 1 and 5`),
+    check("sellers_color_check", sql`${t.color} ~ '^#[0-9a-f]{6}$'`),
+  ],
 );
 
 /** Tiendas de cada vendedor; la de menor `position` es la preferida. */
@@ -165,6 +185,15 @@ export const sellerStores = pgTable(
   (t) => [primaryKey({ columns: [t.sellerId, t.storeId] })],
 );
 
+export const categories = pgTable(
+  "categories",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("categories_name_key").on(sql`lower(${t.name})`)],
+);
+
 export const products = pgTable(
   "products",
   {
@@ -174,12 +203,50 @@ export const products = pgTable(
     barcode: text("barcode").unique(),
     minStock: unidades("min_stock").default(0),
     active: boolean("active").notNull().default(true),
+    description: text("description").notNull().default(""),
+    /** Al borrar una categoría, sus artículos quedan sin ninguna. */
+    categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
   },
   (t) => [
     check("products_sku_check", sql`${t.sku} ~ '^[A-Z0-9._-]{1,40}$'`),
     check("products_price_check", sql`${t.price} >= 0`),
     check("products_min_stock_check", sql`${t.minStock} >= 0`),
   ],
+);
+
+/**
+ * Fotos del catálogo (modules/manager/photos.ts); la de menor `position` es la portada. Van en la base porque el front
+ * las manda achicadas (unos 100 KB): así entran en su backup y el contenedor no necesita disco propio.
+ */
+export const productPhotos = pgTable(
+  "product_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sku: text("sku")
+      .notNull()
+      .references(() => products.sku, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    type: text("type").notNull(),
+    data: bytes("data").notNull(),
+  },
+  (t) => [index("product_photos_sku_idx").on(t.sku, t.position)],
+);
+
+/** A qué artículo corresponde cada producto de una cuenta de Pedix. Cada cuenta tiene sus propios códigos. */
+export const pedixProductLinks = pgTable(
+  "pedix_product_links",
+  {
+    establishmentId: text("establishment_id").notNull(),
+    productId: text("product_id").notNull(),
+    /** Presentación elegida (medida, color). Vacío si el producto no tiene. */
+    presentation: text("presentation").notNull().default(""),
+    /** Nombre en Pedix al vincularlo, para reconocerlo en la lista. */
+    name: text("name").notNull().default(""),
+    sku: text("sku")
+      .notNull()
+      .references(() => products.sku),
+  },
+  (t) => [primaryKey({ columns: [t.establishmentId, t.productId, t.presentation] })],
 );
 
 /** Físico por artículo y tienda. Solo lo escribe `applyMovements`. */

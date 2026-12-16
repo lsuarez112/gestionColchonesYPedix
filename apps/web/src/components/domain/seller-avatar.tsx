@@ -3,10 +3,12 @@ import type { Seller } from "@/api/types"
 import { initials } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-/** Color de identidad del vendedor como variable CSS, para avatares, puntos y gráficos. */
-export const sellerColor = (seller: Pick<Seller, "series">) => `var(--series-${seller.series})`
+type Colored = Pick<Seller, "series" | "color">
 
-const withColor = (seller: Pick<Seller, "series">) => ({ "--c": sellerColor(seller) }) as CSSProperties
+/** Color de identidad del vendedor (el propio o la variable CSS de su serie), para avatares, puntos y gráficos. */
+export const sellerColor = (seller: Colored) => seller.color ?? `var(--series-${seller.series})`
+
+const withColor = (seller: Colored) => ({ "--c": sellerColor(seller) }) as CSSProperties
 
 /** Iniciales con el color del vendedor: nunca depende solo del color (critica.md, Configuración). */
 export function SellerAvatar({ seller, className }: { seller: Seller; className?: string }) {
@@ -25,7 +27,7 @@ export function SellerAvatar({ seller, className }: { seller: Seller; className?
 }
 
 /** Cuadradito de color delante del nombre del vendedor en tablas y listas. */
-export function SellerDot({ seller, className }: { seller: Pick<Seller, "series">; className?: string }) {
+export function SellerDot({ seller, className }: { seller: Colored; className?: string }) {
   return <i className={cn("inline-block size-2 shrink-0 rounded-[2px] bg-(--c)", className)} style={withColor(seller)} aria-hidden="true" />
 }
 

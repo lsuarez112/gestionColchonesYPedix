@@ -61,6 +61,8 @@
     "minStock": "Mínimo por tienda",
     "minStockHint": "Con menos disponible, avisa.",
     "barcode": "Código de barras de fábrica (opcional)",
+    "description": "Descripción (opcional)",
+    "photosFailed": "El artículo se guardó, pero falta subir fotos. Tocá Guardar para reintentar.",
     "active": "A la venta",
     "activeHint": "Al desactivarlo conserva su historia.",
     "errors": {

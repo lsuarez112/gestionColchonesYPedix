@@ -116,14 +116,17 @@ export const setDocumentStatus = (db: Db, id: number, status: z.output<typeof st
   });
 
 export function documentRoutes(app: FastifyInstance, db: Db) {
-  app.get("/documents", () =>
+  const view = { config: { can: [["documents", "view"]] } } as const;
+  const edit = { config: { can: [["documents", "edit"]] } } as const;
+
+  app.get("/documents", view, () =>
     listDocuments(db, or(notInArray(stockDocuments.status, ["done", "cancelled"]), gte(stockDocuments.createdAt, daysAgo(90)))),
   );
-  app.post("/documents", (req) => createDocument(db, parse(newDocument, req.body), req.user.id));
-  app.post("/documents/:id/status", (req) =>
+  app.post("/documents", edit, (req) => createDocument(db, parse(newDocument, req.body), req.user.id));
+  app.post("/documents/:id/status", edit, (req) =>
     setDocumentStatus(db, parse(idParam, req.params).id, parse(statusBody, req.body).status, req.user.id),
   );
-  app.get("/movements", (req) => {
+  app.get("/movements", { config: { can: [["documents", "view"], ["stock", "view"]] } }, (req) => {
     const filter = parse(movementsQuery, req.query);
     return db
       .select()

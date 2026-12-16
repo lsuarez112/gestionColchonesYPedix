@@ -10,6 +10,7 @@ import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/statu
 import { Button } from "@/components/ui/button"
 import { fill, formatCurrency, formatLongDate, plural } from "@/lib/format"
 import { offlineSellers, pendingOrders, percentChange, waitMinutes } from "@/lib/metrics"
+import { can } from "@/lib/permissions"
 import { shortages } from "@/lib/stock"
 import { SalesBySellerCard, WaitingCard } from "./charts"
 import copy from "./copy.json"
@@ -19,6 +20,7 @@ import { dueOrders, lowProducts, salesBySellerTrend, salesTrend, todayVsYesterda
 
 /** Hay 5 colores de vendedor: con más, las áreas superpuestas no se distinguen y se dibuja el total. */
 const MAX_SERIES = 5
+const NO_ORDERS: never[] = []
 
 const orderLink = (number: string) => `/pedidos?pedido=${encodeURIComponent(number)}`
 const shortDay = (iso: string) => iso.split("-").reverse().slice(0, 2).map(Number).join("/")
@@ -28,7 +30,9 @@ const shortDay = (iso: string) => iso.split("-").reverse().slice(0, 2).map(Numbe
  * Cada renglón lleva a donde se resuelve.
  */
 export default function Page() {
-  const orders = useData(getOrders)
+  // Con Reportes pero sin Pedidos llegan los pedidos, pero acá no se muestran: los enlaces irían a una pantalla cerrada.
+  const allOrders = useData(getOrders)
+  const orders = can("orders") ? allOrders : NO_ORDERS
   const sellerList = useData(getSellers)
   const stores = useData(getStores)
   const products = useData(getProducts)
@@ -43,7 +47,7 @@ export default function Page() {
   const offline = offlineSellers(sellerList)
   const due = useMemo(() => dueOrders(orders), [orders])
   const short = useMemo(() => orders.map(order => ({ order, missing: shortages(order, products) })).filter(o => o.missing.length), [orders, products])
-  const low = useMemo(() => lowProducts(products, stores), [products, stores])
+  const low = useMemo(() => (can("stock") ? lowProducts(products, stores) : []), [products, stores])
   const transfers = documents.filter(d => d.type === "transfer" && (d.status === "pending" || d.status === "in_transit"))
   const trend = useMemo(() => salesTrend(orders, 14), [orders])
   const trendBySeller = useMemo(() => salesBySellerTrend(orders, sellerList, 14), [orders, sellerList])
@@ -69,19 +73,19 @@ export default function Page() {
       <PageHeader
         title={copy.title}
         description={orders.length ? `${formatLongDate(new Date())} · ${parts.length ? `${parts.join(", ")}.` : copy.nothingUrgent}` : formatLongDate(new Date())}
-        actions={ready && <Button variant="primary" className="max-md:h-11" nativeButton={false} render={<Link to="/pedidos?nuevo=1" />}><Plus />{copy.new}</Button>}
+        actions={ready && can("orders", "edit") && <Button variant="primary" className="max-md:h-11" nativeButton={false} render={<Link to="/pedidos?nuevo=1" />}><Plus />{copy.new}</Button>}
       />
       <OfflineBanner offline={offline} />
 
-      {(!ready || !orders.length) && (
+      {(!ready || (can("orders") && !orders.length)) && (
         <div className="mb-4">
           <SetupCard
             steps={[
               { id: "store", done: stores.length > 0, to: "/configuracion?seccion=tiendas", adminOnly: true },
               { id: "seller", done: sellerList.length > 0, to: "/configuracion?seccion=vendedores", adminOnly: true },
-              { id: "product", done: products.length > 0, to: "/stock?nuevo=1" },
-              { id: "stock", done: products.some(p => p.stock.some(x => x.onHand > 0)), to: "/documentos?nuevo=entry" },
-              { id: "order", done: orders.length > 0, to: "/pedidos?nuevo=1" },
+              { id: "product", done: products.length > 0, to: "/stock?nuevo=1", allowed: can("stock", "edit") },
+              { id: "stock", done: products.some(p => p.stock.some(x => x.onHand > 0)), to: "/documentos?nuevo=entry", allowed: can("documents", "edit") },
+              { id: "order", done: orders.length > 0, to: "/pedidos?nuevo=1", allowed: can("orders", "edit") },
             ]}
           />
         </div>

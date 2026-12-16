@@ -34,6 +34,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2,wasm}"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        importScripts: ["/notificaciones.js"],
         navigateFallbackDenylist: [/^\/(api|webhooks|health)/],
       },
     }),

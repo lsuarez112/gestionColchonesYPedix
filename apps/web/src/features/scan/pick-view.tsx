@@ -15,6 +15,7 @@ import { setDocumentStatus, shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { pending, type Line, type Picked } from "./lines"
 import { ActionBar, CloseButton, PickList, type Say } from "./parts"
+import { can } from "@/lib/permissions"
 
 /** Clave con que se guarda lo tildado, o null si no hay nada que tildar. */
 export const orderPickKey = (order: Order) => (order.stockOut || order.status === "cancelled" ? null : `order ${order.id}`)
@@ -36,7 +37,8 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
   const transfers = useData(getDocuments).filter(d => d.orderId === order.id && (d.status === "pending" || d.status === "in_transit"))
   const store = useStoreName()
   const { saving, run } = useSave(say)
-  const picking = !!orderPickKey(order)
+  // Sin permiso para mover el pedido se ve lo que lleva, sin tildar ni despachar.
+  const picking = can("orders", "edit") && !!orderPickKey(order)
   const missing = shortages(order, products)
   const left = picking ? pending(order.items, picked) : 0
 
@@ -74,7 +76,7 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
                 {copy.order.openTransfers}{" "}
                 {transfers.map(d => <Link key={d.id} to={`/escanear?documento=${d.id}`} className="inline-block py-2 pr-2 font-medium underline">{d.number}</Link>)}
               </p>
-            ) : (
+            ) : can("documents", "edit") && (
               <Button variant="warning" className="mt-2 h-11" nativeButton={false} render={<Link to={`/documentos?nuevo=transfer&pedido=${order.id}&hasta=${encodeURIComponent(order.storeId)}`} />}>
                 {copy.order.createTransfer}
               </Button>
@@ -88,7 +90,7 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
           {left > 0 ? <Left n={left} /> : order.deliveryMethod === "pickup" ? deliver : [dispatch, <Button key="deliver" variant="neutral" disabled={saving} onClick={() => advance("delivered")}>{copy.order.deliver}</Button>]}
         </ActionBar>
       )}
-      {order.status === "dispatched" && <ActionBar>{deliver}</ActionBar>}
+      {order.status === "dispatched" && can("orders", "edit") && <ActionBar>{deliver}</ActionBar>}
     </div>
   )
 }
@@ -96,7 +98,7 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
 export function DocumentView({ doc, storeId, picked, onPicked, onDone, onClose, say }: ViewProps & { doc: StockDocument }) {
   const store = useStoreName()
   const { saving, run } = useSave(say)
-  const picking = !!documentPickKey(doc)
+  const picking = can("documents", "edit") && !!documentPickKey(doc)
   const arriving = doc.status === "in_transit"
   const left = picking ? pending(doc.items, picked) : 0
   // Dónde hay que estar: en el origen para despachar, en el destino para recibir.

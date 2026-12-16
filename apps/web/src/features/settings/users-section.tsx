@@ -1,32 +1,52 @@
-import { useState } from "react"
-import { CURRENT_USER_ID, getAccount, mutate, type User, type UserStatus, useData } from "@/api"
-import { TextField } from "@/components/domain/text-field"
+import { memo, useCallback, useState } from "react"
+import { type Account, CURRENT_USER_ID, getAccount, mutate, type User, type UserStatus, useData } from "@/api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { fill, formatShortDate, initials } from "@/lib/format"
+import { levelOf, MODULES } from "@/lib/permissions"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
-import { FormDialog, SwitchField } from "./form-dialog"
 import { ItemRow, ListCard } from "./item-list"
+import { UserDialog, type UserTab } from "./user-dialog"
 
 const t = copy.users
-const d = t.dialog
+const p = copy.permissions
+
+/** "Pedidos: edita · Stock: ve", para la lista. */
+const summary = (user: User) =>
+  MODULES.flatMap(m => {
+    const level = levelOf(user.permissions, m)
+    return level === "none" ? [] : [`${p.modules[m].title}: ${p.summary[level]}`]
+  }).join(" · ") || p.noneShort
+
+interface Editing {
+  user: User
+  tab?: UserTab
+  loading?: boolean
+}
 
 /** Solo para administradores. */
 export function UsersSection() {
   const { users, roles } = useData(getAccount)
-  const [editing, setEditing] = useState<User | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
   const [saving, setSaving] = useState(false)
-  const withStatus = (status: UserStatus) => users.filter(u => u.status === status)
-  const pending = withStatus("pending")
-  const disabled = withStatus("disabled")
+  const pending = users.filter(u => u.status === "pending")
+  const disabled = users.filter(u => u.status === "disabled")
+  const edit = useCallback((user: User) => setEditing({ user }), [])
 
   const setStatus = async (user: User, status: UserStatus, title: string, description?: string) => {
+    // Recién aprobado no tiene ningún módulo: se elige enseguida qué puede usar. Se abre ya, con esqueletos.
+    const approving = user.status === "pending" && status === "active"
+    // Si mientras tanto se cerró, la respuesta no lo vuelve a abrir.
+    const settle = (next: Editing | null) => setEditing(now => (now?.loading && now.user.id === user.id ? next : now))
     setSaving(true)
+    if (approving) setEditing({ user, tab: "permissions", loading: true })
     try {
-      await mutate("PATCH", `/users/${user.id}`, { status })
+      const saved = await mutate<User>("PATCH", `/users/${user.id}`, { status })
       toast.success(fill(title, user), { description })
+      if (approving) settle({ user: saved, tab: "permissions" })
     } catch (e) {
+      if (approving) settle(null)
       toast.error((e as Error).message)
     } finally {
       setSaving(false)
@@ -60,29 +80,7 @@ export function UsersSection() {
         </ListCard>
       )}
 
-      <ListCard title={t.activeTitle} description={t.activeDescription}>
-        <ul className="divide-y">
-          {withStatus("active").map(user => {
-            const isMe = user.id === CURRENT_USER_ID
-            return (
-              <ItemRow
-                key={user.id}
-                leading={<UserAvatar user={user} />}
-                name={user.name}
-                badge={isMe && <Badge variant="neutral">{t.you}</Badge>}
-                detail={
-                  <>
-                    {user.email}
-                    <br />
-                    {roles.find(r => r.id === user.role)?.name} · {user.lastSeenAt ? fill(t.lastSeen, { when: formatShortDate(user.lastSeenAt) }) : t.neverSeen}
-                  </>
-                }
-                onEdit={isMe ? undefined : () => setEditing(user)}
-              />
-            )
-          })}
-        </ul>
-      </ListCard>
+      <ActiveUsers users={users} roles={roles} onEdit={edit} />
 
       {disabled.length > 0 && (
         <ListCard title={t.disabledTitle}>
@@ -104,71 +102,52 @@ export function UsersSection() {
         </ListCard>
       )}
 
-      {editing && <UserDialog user={editing} adminHint={roles.find(r => r.id === "admin")?.description ?? ""} onClosed={() => setEditing(null)} />}
+      {editing && (
+        <UserDialog
+          user={editing.user}
+          defaultTab={editing.tab}
+          loading={editing.loading}
+          adminHint={roles.find(r => r.id === "admin")?.description ?? ""}
+          onClosed={() => setEditing(null)}
+        />
+      )}
     </div>
   )
 }
+
+/** Memorizada: abrir el diálogo o guardar no redibuja la lista, que es lo más largo de la pantalla. */
+const ActiveUsers = memo(function ActiveUsers({ users, roles, onEdit }: { users: User[]; roles: Account["roles"]; onEdit: (user: User) => void }) {
+  return (
+    <ListCard title={t.activeTitle} description={t.activeDescription}>
+      <ul className="divide-y">
+        {users.filter(u => u.status === "active").map(user => {
+          const isMe = user.id === CURRENT_USER_ID
+          return (
+            <ItemRow
+              key={user.id}
+              leading={<UserAvatar user={user} />}
+              name={user.name}
+              badge={isMe && <Badge variant="neutral">{t.you}</Badge>}
+              detail={
+                <>
+                  {user.email}
+                  <br />
+                  {user.role === "admin" ? roles.find(r => r.id === user.role)?.name : summary(user)} · {user.lastSeenAt ? fill(t.lastSeen, { when: formatShortDate(user.lastSeenAt) }) : t.neverSeen}
+                </>
+              }
+              onEdit={isMe ? undefined : () => onEdit(user)}
+            />
+          )
+        })}
+      </ul>
+    </ListCard>
+  )
+})
 
 function UserAvatar({ user }: { user: User }) {
   return (
     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground" aria-hidden="true">
       {initials(user.name)}
     </span>
-  )
-}
-
-// Sin los que se confunden al dictarla (l, o, 0, 1). Son 32: el resto de un byte sale parejo.
-const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
-const randomPassword = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(12)), n => ALPHABET[n % 32]).join("").replace(/(.{4})(?=.)/g, "$1-")
-
-function UserDialog({ user, adminHint, onClosed }: { user: User; adminHint: string; onClosed: () => void }) {
-  const [password, setPassword] = useState("")
-  const [saved, setSaved] = useState(false)
-
-  const save = async (data: FormData) => {
-    await mutate("PATCH", `/users/${user.id}`, {
-      role: data.has("admin") ? "admin" : "operations",
-      status: data.has("active") ? "active" : "disabled",
-      password: password || undefined,
-    })
-    if (!password) toast.success(d.saved)
-    setSaved(!!password)
-    return !!password // queda abierto para copiarla
-  }
-
-  const copyPassword = async () => {
-    try {
-      await navigator.clipboard.writeText(password)
-    } catch {
-      throw new Error(d.copyFailed)
-    }
-    toast.success(d.copied)
-  }
-
-  if (saved) {
-    return (
-      <FormDialog title={fill(d.savedTitle, user)} description={d.savedDescription} submitLabel={d.copy} cancelLabel={d.close} onSubmit={copyPassword} onClosed={onClosed}>
-        <TextField label={d.password} value={password} readOnly />
-      </FormDialog>
-    )
-  }
-  return (
-    <FormDialog title={user.name} description={user.email} onSubmit={save} onClosed={onClosed}>
-      <SwitchField name="active" label={d.active} hint={d.activeHint} defaultChecked />
-      <SwitchField name="admin" label={d.admin} hint={adminHint} defaultChecked={user.role === "admin"} />
-      <TextField
-        label={d.password}
-        hint={d.passwordHint}
-        value={password}
-        onChange={e => setPassword(e.target.value)}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        minLength={10}
-        maxLength={200}
-        labelAction={<Button type="button" variant="link" className="-my-3 h-11 px-0" onClick={() => setPassword(randomPassword())}>{d.generate}</Button>}
-      />
-    </FormDialog>
   )
 }

@@ -7,6 +7,7 @@
 #   App: POSTGRES_PASSWORD (obligatorio)
 #        ADMIN_EMAIL, ADMIN_PASSWORD (primer administrador; solo se usan si todavía no hay ninguno)
 #        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales hasta que Pedix los confirme)
+#        WEBHOOK_TEST_TOKEN (opcional: pedidos de prueba desde Postman; borrarlo lo apaga)
 name: deploy
 
 on:
@@ -68,6 +69,7 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           PUBSUB_AUDIENCE: ${{ secrets.PUBSUB_AUDIENCE }}
           PUBSUB_SERVICE_ACCOUNT_EMAIL: ${{ secrets.PUBSUB_SERVICE_ACCOUNT_EMAIL }}
+          WEBHOOK_TEST_TOKEN: ${{ secrets.WEBHOOK_TEST_TOKEN }}
         run: |
           [ -n "$POSTGRES_PASSWORD" ] || { echo "Falta el secret POSTGRES_PASSWORD"; exit 1; }
           case "$POSTGRES_PASSWORD" in *[!A-Za-z0-9]*) echo "POSTGRES_PASSWORD solo puede tener letras y números"; exit 1;; esac
@@ -79,6 +81,7 @@ jobs:
             "ADMIN_PASSWORD='$ADMIN_PASSWORD'" \
             "PUBSUB_AUDIENCE=$PUBSUB_AUDIENCE" \
             "PUBSUB_SERVICE_ACCOUNT_EMAIL=$PUBSUB_SERVICE_ACCOUNT_EMAIL" \
+            "WEBHOOK_TEST_TOKEN=$WEBHOOK_TEST_TOKEN" \
             | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
 
       - name: Build y up

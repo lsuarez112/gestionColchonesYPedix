@@ -120,7 +120,6 @@ function ListSkeleton({ columns, filters, mobileFilters, lines = 3 }: { columns:
       <div className="hidden md:block">
         <div className="mb-3 flex gap-2">
           {filters.map((w, i) => <Skeleton key={i} className={cn("h-8 rounded-lg", w)} />)}
-          <Skeleton className="ml-auto h-8 w-28 rounded-lg" />
         </div>
         <div className="divide-y rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
           {Array.from({ length: 9 }, (_, row) => (
@@ -227,6 +226,19 @@ export function OrdersSkeleton() {
   )
 }
 
+export function OrderEditSkeleton() {
+  return (
+    <Loading>
+      <Skeleton className="mb-4 h-4 w-16" />
+      <HeaderSkeleton />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <CardSkeleton body="list" rows={5} description={false} footer={false} />
+        <CardSkeleton body="lines" rows={8} description={false} footer={false} />
+      </div>
+    </Loading>
+  )
+}
+
 export function SellersSkeleton() {
   return (
     <Loading>
@@ -289,6 +301,27 @@ export function StockSkeleton() {
     <Loading>
       <HeaderSkeleton actions={<div className="flex gap-2">{pill("w-24")}{pill("w-28")}</div>} />
       <ListSkeleton columns={["flex-1", "w-20", "w-14", "w-14", "w-14", "w-20"]} filters={["w-64", "w-36", "w-56"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}{pill("w-full")}</>} lines={2} />
+    </Loading>
+  )
+}
+
+export function CatalogSkeleton() {
+  return (
+    <Loading>
+      <HeaderSkeleton actions={<div className="flex gap-2">{pill("w-28")}{pill("w-32")}</div>} />
+      <div className="mb-4 flex flex-col gap-2 md:flex-row">{pill("w-full md:w-64")}{pill("w-full md:w-44")}</div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
+            <Skeleton className="aspect-square w-full rounded-none" />
+            <div className="flex flex-col gap-2 p-3">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3 w-1/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
     </Loading>
   )
 }

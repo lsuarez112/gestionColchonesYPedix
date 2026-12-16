@@ -11,6 +11,7 @@ import labels from "@/data/labels.json"
 import { PanelBlock, PanelBody, PanelFooter, PanelHeader } from "@/features/stock/panel-dialog"
 import { documentUrl } from "@/lib/codes"
 import { formatShortDate, plural } from "@/lib/format"
+import { can } from "@/lib/permissions"
 import { setDocumentStatus } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
@@ -37,6 +38,7 @@ export function DocumentPanel({ document, onClose }: { document: StockDocument; 
   const [printing, setPrinting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const editable = can("documents", "edit")
   const [failure, setFailure] = useState("")
 
   const storeName = (id: string | null) => stores.find(s => s.id === id)?.name ?? copy.noStore
@@ -109,12 +111,12 @@ export function DocumentPanel({ document, onClose }: { document: StockDocument; 
           error={failure}
           note={document.status === "pending" ? t.dispatchHint.replace("{store}", from) : document.status === "in_transit" && t.receiveHint.replace("{store}", to)}
         >
-          {open && <Button variant="delete-soft" disabled={saving} onClick={() => setCancelling(true)}>{t.cancelShort}</Button>}
+          {editable && open && <Button variant="delete-soft" disabled={saving} onClick={() => setCancelling(true)}>{t.cancelShort}</Button>}
           <Button variant="outline" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>
-          {document.status === "pending" && (
+          {editable && document.status === "pending" && (
             <Button variant="primary" disabled={saving} onClick={() => change("in_transit", t.dispatched.replace("{store}", to))}><Truck />{saving ? t.saving : t.dispatch}</Button>
           )}
-          {document.status === "in_transit" && (
+          {editable && document.status === "in_transit" && (
             <Button variant="primary" disabled={saving} onClick={() => change("done", t.received.replace("{store}", to))}><PackageCheck />{saving ? t.saving : t.receive}</Button>
           )}
         </PanelFooter>

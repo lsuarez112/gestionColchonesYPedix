@@ -14,6 +14,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { findProduct } from "@/lib/codes"
 import { formatCurrency, plural } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
+import { can, canSeePrices } from "@/lib/permissions"
 import { stockOf } from "@/lib/stock"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
@@ -74,11 +75,13 @@ export default function Page() {
     setLabelItems(null)
     setParams({}, { replace: true })
   }
+  const canCreate = can("stock", "edit")
   const create = (barcode = "") => setParams({ nuevo: "1", ...(barcode && { codigo: barcode }) })
 
+  const isForm = !labelItems && ((params.has("nuevo") && canCreate) || (!!opened && editing))
   const panel = labelItems ? (
     <LabelsPanel products={products} initial={labelItems} />
-  ) : params.has("nuevo") ? (
+  ) : params.has("nuevo") && canCreate ? (
     <ProductForm
       barcode={params.get("codigo") ?? ""}
       onDone={product => { setSaved(product); setParams({ articulo: product.sku }, { replace: true }) }}
@@ -97,7 +100,7 @@ export default function Page() {
   ) : code ? (
     <>
       <PanelHeader title={refreshing ? copy.loading : copy.detail.notFound.replace("{code}", code)} description={refreshing ? "" : copy.detail.notFoundDescription} />
-      {!refreshing && <PanelFooter><Button variant="primary" onClick={() => create(code)}><Plus />{copy.detail.create}</Button></PanelFooter>}
+      {!refreshing && canCreate && <PanelFooter><Button variant="primary" onClick={() => create(code)}><Plus />{copy.detail.create}</Button></PanelFooter>}
     </>
   ) : null
 
@@ -121,8 +124,8 @@ export default function Page() {
     return (
       <>
         <PageHeader title={copy.title} />
-        <EmptyState icon={PackagePlus} title={copy.empty.firstTitle} description={copy.empty.firstDescription} action={{ label: copy.new, icon: Plus, onClick: () => create() }} />
-        <PanelDialog onClose={close}>{panel}</PanelDialog>
+        <EmptyState icon={PackagePlus} title={copy.empty.firstTitle} description={copy.empty.firstDescription} action={canCreate ? { label: copy.new, icon: Plus, onClick: () => create() } : undefined} />
+        <PanelDialog wide={isForm} onClose={close}>{panel}</PanelDialog>
       </>
     )
   }
@@ -158,7 +161,7 @@ export default function Page() {
         actions={
           <>
             <Button variant="outline" className="h-11 md:h-8" onClick={() => setLabelItems([])}><Tags />{copy.labelsAction}</Button>
-            <Button variant="primary" className="h-11 md:h-8" onClick={() => create()}><Plus />{isMobile ? copy.newShort : copy.new}</Button>
+            {canCreate && <Button variant="primary" className="h-11 md:h-8" onClick={() => create()}><Plus />{isMobile ? copy.newShort : copy.new}</Button>}
           </>
         }
       />
@@ -173,7 +176,7 @@ export default function Page() {
       {isMobile && toolbar}
       {isMobile ? <ProductCards rows={visible} onOpen={open} empty={empty} /> : <ProductTable toolbar={toolbar} rows={visible} onOpen={open} empty={empty} />}
 
-      <PanelDialog onClose={close}>{panel}</PanelDialog>
+      <PanelDialog wide={isForm} onClose={close}>{panel}</PanelDialog>
     </>
   )
 }
@@ -224,13 +227,12 @@ function ProductTable({ toolbar, rows, onOpen, empty }: ListProps & { toolbar: R
   const columns = useMemo<DataTableColumn<Row>[]>(() => {
     const numeric = (key: "onHand" | "reserved" | "available" | "price"): DataTableColumn<Row> => ({
       accessorKey: key,
-      meta: { title: copy.columns[key], className: "text-right tabular-nums" },
+      meta: { className: "text-right tabular-nums" },
       header: ({ column }) => <DataTableColumnHeader column={column} title={copy.columns[key]} numeric />,
     })
     return [
       {
         accessorKey: "name",
-        enableHiding: false,
         meta: { className: "min-w-56 whitespace-normal" },
         header: ({ column }) => <DataTableColumnHeader column={column} title={copy.columns.name} />,
         cell: ({ row }) => (
@@ -240,11 +242,11 @@ function ProductTable({ toolbar, rows, onOpen, empty }: ListProps & { toolbar: R
           </button>
         ),
       },
-      { id: "status", meta: { title: copy.columns.status }, header: copy.columns.status, cell: ({ row }) => <StatusBadge row={row.original} /> },
+      { id: "status", header: copy.columns.status, cell: ({ row }) => <StatusBadge row={row.original} /> },
       numeric("onHand"),
       numeric("reserved"),
       { ...numeric("available"), cell: ({ row }) => <span className={cn("font-semibold", availableColor(row.original.available, row.original))}>{row.original.available}</span> },
-      { ...numeric("price"), cell: ({ row }) => formatCurrency(row.original.price) },
+      ...(canSeePrices() ? [{ ...numeric("price"), cell: ({ row }: { row: { original: Row } }) => formatCurrency(row.original.price ?? 0) }] : []),
     ]
     // `onOpen` solo depende de setParams, que es estable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
