@@ -5,5 +5,11 @@ dist/
 !.env.example
 *.log
 .DS_Store
-.claude/settings.local.json
 .agents/
+
+# Herramientas de Claude y material de referencia: solo locales
+.claude/
+skills-lock.json
+demo-template/
+mockup/
+NUEVA-DEMO.md
