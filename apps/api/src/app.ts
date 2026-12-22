@@ -6,6 +6,9 @@ import { documentRoutes } from "./modules/manager/documents.ts";
 import { acceptEmptyJson, handleError, notFound } from "./modules/manager/http.ts";
 import { orderRoutes } from "./modules/manager/orders.ts";
 import { photoRoutes } from "./modules/manager/photos.ts";
+import type { MercadoPagoModes } from "./modules/payments/mercadopago.ts";
+import { paymentRoutes } from "./modules/payments/links.ts";
+import { mercadoPagoWebhook } from "./modules/payments/webhook.route.ts";
 import { pedixInboxRoutes } from "./modules/pedix/inbox.ts";
 import type { DestinoEventos } from "./modules/pedix/types.ts";
 import type { VerificadorJwt } from "./modules/pedix/verifyPubSubJwt.ts";
@@ -18,9 +21,11 @@ type Dependencias = {
   /** Con base de datos se publica también /api (docs/api-contract.md). */
   db?: Db;
   secureCookies?: boolean;
+  /** Sin ninguno no se generan links de pago ni se aceptan avisos de Mercado Pago. */
+  mercadoPago?: MercadoPagoModes;
 };
 
-export async function crearApp({ verificar, destino, logger = false, db, secureCookies = false }: Dependencias) {
+export async function crearApp({ verificar, destino, logger = false, db, secureCookies = false, mercadoPago = {} }: Dependencias) {
   const app = Fastify({
     logger,
     // Alcanza para un pedido de 200 renglones. Parte de las rutas lee el cuerpo sin sesión: no subirlo acá.
@@ -35,6 +40,7 @@ export async function crearApp({ verificar, destino, logger = false, db, secureC
   await app.register(rutaWebhookPedix, { verificar, destino });
 
   if (db) {
+    await app.register(mercadoPagoWebhook, { db, mercadoPago });
     // Encapsulado: ni la sesión ni el formato de errores alcanzan al webhook.
     await app.register(
       async (api) => {
@@ -50,6 +56,7 @@ export async function crearApp({ verificar, destino, logger = false, db, secureC
         orderRoutes(api, db);
         documentRoutes(api, db);
         pedixInboxRoutes(api, db);
+        paymentRoutes(api, db, mercadoPago);
       },
       { prefix: "/api" },
     );

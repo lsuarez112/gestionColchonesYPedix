@@ -50,17 +50,17 @@ export function CalendarView({ orders, sellers, settings, data, view, reference,
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold tracking-tight">{title}</h2>
           <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
             {fill(c.summary, { orders: ordersLabel(total.orders), sales: formatCurrency(total.sales) })}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span role="group" aria-label={c.moveLabel} className="inline-flex items-center gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <span role="group" aria-label={c.moveLabel} className="flex min-w-0 flex-1 items-center gap-1">
             <Button variant="outline" size="icon" className="max-md:size-11" onClick={() => move(-1)} aria-label={c.previous}><ChevronLeft /></Button>
-            <Button variant="outline" className="max-md:h-11" onClick={() => onChange(view, data.today)}>{c.today}</Button>
+            <Button variant="outline" className="min-w-0 flex-1 max-md:h-11" onClick={() => onChange(view, data.today)}>{c.today}</Button>
             <Button variant="outline" size="icon" className="max-md:size-11" onClick={() => move(1)} aria-label={c.next}><ChevronRight /></Button>
           </span>
           <ToggleGroup variant="outline" spacing={0} value={[view]} onValueChange={v => { if (v[0]) onChange(v[0] as CalendarView, reference) }} aria-label={c.viewLabel}>

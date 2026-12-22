@@ -9,6 +9,7 @@ import { formatCurrency, formatShortDate } from "@/lib/format"
 import { shortages } from "@/lib/stock"
 import copy from "./copy.json"
 import { OrderActions } from "./order-actions"
+import { OrderNotePopover } from "./order-note"
 import { waitSortValue } from "./order-utils"
 
 export interface OrderColumnsOptions {
@@ -59,7 +60,7 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
     {
       id: "customerName",
       // La búsqueda de la tabla encuentra también por vendedor o artículo.
-      accessorFn: o => [o.customerName, bySeller.get(o.sellerId)?.name, ...o.items.map(i => i.name)].join(" "),
+      accessorFn: o => [o.customerName, bySeller.get(o.sellerId)?.name, ...o.items.map(i => `${i.name} ${i.variant}`)].join(" "),
       enableSorting: false,
       meta: { className: "w-full max-w-0 min-w-48" },
       header: c.customer,
@@ -79,10 +80,7 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       meta: { className: "whitespace-nowrap" },
       header: c.flags,
       cell: ({ row }) => (
-        <span className="flex items-center gap-1">
-          {row.original.status === "pending" && <WaitChip order={row.original} settings={settings} />}
-          <ShortageBadge order={row.original} products={products} />
-        </span>
+        row.original.status === "pending" && <WaitChip order={row.original} settings={settings} />
       ),
     },
     {
@@ -91,7 +89,12 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       enableSorting: false,
       meta: { className: "whitespace-nowrap" },
       header: c.status,
-      cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+      cell: ({ row }) => (
+        <span className="flex items-center gap-1">
+          <OrderStatusBadge status={row.original.status} />
+          <ShortageBadge order={row.original} products={products} />
+        </span>
+      ),
     },
     {
       id: "total",
@@ -105,7 +108,12 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       enableSorting: false,
       meta: { className: "w-px pl-0! text-right" },
       header: () => <span className="sr-only">{c.actions}</span>,
-      cell: ({ row }) => <OrderActions order={row.original} seller={bySeller.get(row.original.sellerId)} />,
+      cell: ({ row }) => (
+        <span className="flex items-center justify-end gap-0.5">
+          <OrderNotePopover order={row.original} />
+          <OrderActions order={row.original} seller={bySeller.get(row.original.sellerId)} />
+        </span>
+      ),
     },
     // Columna oculta: permite el orden "Mayor espera" (los por confirmar, del que más espera al que menos).
     {

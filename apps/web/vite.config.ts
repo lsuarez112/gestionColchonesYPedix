@@ -33,6 +33,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2,wasm}"],
+        // Partes opcionales de jsPDF (HTML y SVG a PDF) que los reportes no usan.
+        globIgnores: ["**/html2canvas-*.js", "**/purify.es-*.js", "**/index.es-*.js"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         importScripts: ["/notificaciones.js"],
         navigateFallbackDenylist: [/^\/(api|webhooks|health)/],

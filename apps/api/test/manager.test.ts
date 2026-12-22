@@ -52,6 +52,15 @@ async function levels(sku: string, storeId = "centro") {
   const row = all.find((p) => p.sku === sku)!.stock.find((s) => s.storeId === storeId)!;
   return [row.onHand, row.reserved];
 }
+/** [físico, reservado] de cada variante, en orden. */
+async function variantLevels(sku: string, storeId = "centro") {
+  type Variant = { stock: { storeId: string; onHand: number; reserved: number }[] };
+  const all = (await call("GET", "/products")).body as { sku: string; variants: Variant[] }[];
+  return all.find((p) => p.sku === sku)!.variants.map((v) => {
+    const row = v.stock.find((s) => s.storeId === storeId)!;
+    return [row.onHand, row.reserved];
+  });
+}
 
 beforeAll(async () => {
   ({ db, cerrar } = await crearDbDePrueba());
@@ -93,6 +102,68 @@ it("borra una tienda o un vendedor solo si nunca se usó", async () => {
   await order(await product({ centro: 1 }), 1);
   expect(await call("DELETE", "/stores/centro")).toMatchObject({ status: 409, body: { error: "in_use" } });
   expect(await call("DELETE", "/sellers/vendedor")).toMatchObject({ status: 409, body: { error: "in_use" } });
+});
+
+it("guarda el DNI y el correo del cliente, que son opcionales", async () => {
+  const sku = await product({ centro: 5 });
+  expect(await order(sku, 1)).toMatchObject({ customerDni: null, customerEmail: null });
+  const { id, ...created } = await order(sku, 1, { customerDni: "12.345.678", customerEmail: " ana@example.com " });
+  expect(created).toMatchObject({ customerDni: "12345678", customerEmail: "ana@example.com" });
+  const patch = (body: object) => call("PATCH", `/orders/${id}`, body);
+  expect((await patch({ customerDni: "123" })).status).toBe(400);
+  expect((await patch({ customerEmail: "ana" })).status).toBe(400);
+  expect((await patch({ notes: "x" })).body).toMatchObject({ customerDni: "12345678", customerEmail: "ana@example.com" });
+  expect((await patch({ customerDni: "", customerEmail: null })).body).toMatchObject({ customerDni: null, customerEmail: null });
+});
+
+it("el envío suma al total; la nota del cliente y las aclaraciones van aparte", async () => {
+  const sku = await product({ centro: 5 });
+  const { id, ...created } = await order(sku, 1, {
+    items: [{ sku, quantity: 2, price: 100, details: "Con funda" }],
+    shippingCost: 50,
+    deliveryNote: "Tocar timbre",
+  });
+  expect(created).toMatchObject({ total: 250, shippingCost: 50, deliveryNote: "Tocar timbre", notes: null, items: [{ details: "Con funda" }] });
+  const patch = (body: object) => call("PATCH", `/orders/${id}`, body);
+  // Cambiar la cantidad sin mandar la aclaración la conserva.
+  expect((await patch({ items: [{ sku, quantity: 3 }] })).body).toMatchObject({ total: 350, items: [{ details: "Con funda", price: 100 }] });
+  expect((await patch({ shippingCost: 0, items: [{ sku, quantity: 3, details: null }] })).body).toMatchObject({ total: 300, items: [{ details: null }] });
+});
+
+it("el envío bonificado no se cobra, y cobrarlo le saca la bonificación", async () => {
+  const sku = await product({ centro: 5 });
+  const { id, ...created } = await order(sku, 1, { items: [{ sku, quantity: 1, price: 100 }], shippingCost: 50, shippingFree: true });
+  expect(created).toMatchObject({ total: 100, shippingCost: 0, shippingFree: true });
+  const patch = (body: object) => call("PATCH", `/orders/${id}`, body);
+  expect((await patch({ notes: "x" })).body).toMatchObject({ shippingFree: true });
+  expect((await patch({ shippingCost: 30 })).body).toMatchObject({ total: 130, shippingCost: 30, shippingFree: false });
+});
+
+it("un artículo puede ir en dos renglones, uno bonificado: reserva todo y cobra uno", async () => {
+  const sku = await product({ centro: 5 });
+  const { id, ...created } = await order(sku, 1, { items: [{ sku, quantity: 2, price: 100 }, { sku, quantity: 1, price: 100, bonus: true }] });
+  expect(created).toMatchObject({ total: 200, items: [{ quantity: 2, bonus: false }, { quantity: 1, bonus: true }] });
+  const patch = (body: object) => call("PATCH", `/orders/${id}`, body);
+  // Sin decir `bonus`, cada renglón conserva el suyo, en orden.
+  expect((await patch({ items: [{ sku, quantity: 1 }, { sku, quantity: 2 }] })).body).toMatchObject({ total: 100, items: [{ bonus: false }, { bonus: true }] });
+  // Despachar mueve el stock sumado, una sola vez.
+  for (const status of ["confirmed", "dispatched"]) expect((await call("POST", `/orders/${id}/status`, { status })).status).toBe(200);
+});
+
+it("cambia el vendedor de un pedido, a uno activo", async () => {
+  const sku = await product({ centro: 5 });
+  await call("POST", "/sellers", { name: "Otra vendedora", storeIds: ["centro"] });
+  const { id } = await order(sku, 1);
+  const assign = (sellerId: string) => call("PATCH", `/orders/${id}`, { sellerId });
+  expect((await assign("otra-vendedora")).body).toMatchObject({ sellerId: "otra-vendedora", storeId: "centro" });
+  expect((await assign("no-existe")).status).toBe(400);
+  await call("PATCH", "/sellers/vendedor", { active: false });
+  expect(await assign("vendedor")).toMatchObject({ status: 409, body: { error: "seller_inactive" } });
+  await call("PATCH", "/sellers/vendedor", { active: true });
+  await status(id, "delivered");
+  expect((await assign("vendedor")).body).toMatchObject({ sellerId: "vendedor", status: "delivered" });
+  await status(id, "cancelled");
+  expect(await assign("otra-vendedora")).toMatchObject({ status: 409, body: { error: "order_closed" } });
 });
 
 it("al desactivar un vendedor cancela lo que no salió y no recibe más pedidos", async () => {
@@ -250,6 +321,60 @@ describe("pedidos", () => {
     expect(await levels(sku)).toEqual([3, 0]);
   });
 
+  it("cada variante se vende de su stock, y el del artículo es la suma", async () => {
+    const sku = await product({ centro: 5 });
+    const withVariants = await call("PATCH", `/products/${sku}`, { variants: [{ name: "Con esquineros" }, { name: "Bordado" }] });
+    const [corners, embroidered] = withVariants.body.variants as { id: number; name: string; active: boolean }[];
+    expect(withVariants.body.variants).toMatchObject([{ name: "Con esquineros", active: true }, { name: "Bordado", active: true }]);
+
+    // Lo que había queda sin repartir hasta contarlo.
+    expect(await variantLevels(sku)).toEqual([[0, 0], [0, 0]]);
+    const split = [{ sku, quantity: 1 }, { sku, quantity: 3, variantId: corners!.id }, { sku, quantity: 1, variantId: embroidered!.id }];
+    expect((await document({ type: "count", toStoreId: "centro", items: split })).status).toBe(200);
+    expect(await levels(sku)).toEqual([5, 0]);
+
+    // El artículo solo y cada variante, en su renglón (que se repitan lo prueba el test de bonificados).
+    const items = [{ sku, quantity: 1 }, { sku, quantity: 2, variantId: corners!.id }];
+    const { id, items: sold } = await order(sku, 1, { items });
+    expect(sold).toMatchObject([{ variant: "", variantId: null, quantity: 1 }, { variant: "Con esquineros", variantId: corners!.id, quantity: 2 }]);
+    expect(await levels(sku)).toEqual([5, 3]);
+    expect(await variantLevels(sku)).toEqual([[3, 2], [1, 0]]);
+
+    // Una variante de otro artículo no.
+    const other = await product();
+    expect((await call("PATCH", `/orders/${id}`, { items: [{ sku: other, quantity: 1, variantId: corners!.id }] })).status).toBe(400);
+
+    // Al renombrarla, el pedido conserva el nombre con que se vendió; dos pueden intercambiar nombres.
+    const swapped = [{ id: corners!.id, name: "Bordado" }, { id: embroidered!.id, name: "Con esquineros" }];
+    expect((await call("PATCH", `/products/${sku}`, { variants: swapped })).body.variants).toMatchObject(swapped);
+    const edited = await call("PATCH", `/orders/${id}`, { items: [...items, { sku, quantity: 1, variantId: embroidered!.id }] });
+    expect(edited.body.items.map((i: { variant: string }) => i.variant)).toEqual(["", "Con esquineros", "Con esquineros"]);
+
+    expect((await status(id, "dispatched")).status).toBe(200);
+    expect(await levels(sku)).toEqual([1, 0]);
+    expect(await variantLevels(sku)).toEqual([[1, 0], [0, 0]]);
+    // Que sobre de una no alcanza para vender otra.
+    const lacking = await order(sku, 1, { items: [{ sku, quantity: 1, variantId: embroidered!.id }] });
+    expect((await status(lacking.id, "dispatched")).body).toMatchObject({ error: "insufficient_stock", message: `No alcanza el stock de ${sku} (Con esquineros).` });
+
+    // Vendida no se borra: se desactiva.
+    expect((await call("PATCH", `/products/${sku}`, { variants: [] })).body).toMatchObject({ error: "variant_in_use" });
+    const off = await call("PATCH", `/products/${sku}`, { variants: swapped.map((v) => ({ ...v, active: false })) });
+    expect(off.body.variants).toMatchObject([{ active: false }, { active: false }]);
+    expect((await call("PATCH", `/products/${sku}`, { variants: [{ name: "A" }, { name: "a" }] })).status).toBe(400);
+  });
+
+  it("una variante puede tener su propio precio; sin él, vale el del artículo", async () => {
+    const sku = await product({ centro: 5 });
+    const [broken] = (await call("PATCH", `/products/${sku}`, { variants: [{ name: "Con detalles", price: 80 }] })).body.variants;
+    expect(broken).toMatchObject({ price: 80 });
+    // Sin mandar el precio, queda el que tenía.
+    expect((await call("PATCH", `/products/${sku}`, { variants: [{ id: broken.id, name: "Con detalle" }] })).body.variants).toMatchObject([{ price: 80 }]);
+    const { items } = await order(sku, 1, { items: [{ sku, quantity: 1 }, { sku, quantity: 1, variantId: broken.id }] });
+    expect(items.map((i: { price: number }) => i.price)).toEqual([100.5, 80]);
+    expect((await call("PATCH", `/products/${sku}`, { variants: [{ id: broken.id, name: "Con detalle", price: null }] })).body.variants).toMatchObject([{ price: null }]);
+  });
+
   it("emite el remito una sola vez, aunque el POST vacío diga ser JSON", async () => {
     const { id } = await order(await product(), 1);
     const issue = () =>
@@ -292,6 +417,36 @@ describe("documentos de stock", () => {
     expect([await levels(sku), await levels(other)]).toEqual([[0, 0], [7, 0]]);
   });
 
+  it("los documentos mueven el stock de cada variante", async () => {
+    const sku = await product({ centro: 5 });
+    const [a, b] = (await call("PATCH", `/products/${sku}`, { variants: [{ name: "A" }, { name: "B" }] })).body.variants as { id: number }[];
+    const line = (variant: { id: number } | undefined, quantity: number) => ({ sku, quantity, variantId: variant?.id });
+
+    // Un ingreso dice de cuál es. Lo que no se repartió se cuenta para abajo, pero no crece.
+    expect((await document({ type: "entry", toStoreId: "centro", items: [line(undefined, 1)] })).status).toBe(400);
+    expect((await document({ type: "count", toStoreId: "centro", items: [line(undefined, 6)] })).status).toBe(400);
+    const count = await document({ type: "count", toStoreId: "centro", items: [line(undefined, 0), line(a, 3), line(b, 2)] });
+    expect(count.body.items).toMatchObject([{ variantId: a!.id, variant: "A", quantity: 3 }, { variant: "B" }, { variantId: null, variant: "", quantity: 0 }]);
+    await document({ type: "entry", toStoreId: "centro", items: [line(a, 4)] });
+    expect([await levels(sku), await variantLevels(sku)]).toEqual([[9, 0], [[7, 0], [2, 0]]]);
+
+    // El total alcanza (9), pero de B hay 2.
+    const transfer = (quantity: number) => document({ type: "transfer", fromStoreId: "centro", toStoreId: "norte", items: [line(b, quantity)] });
+    expect((await transfer(3)).body).toMatchObject({ error: "insufficient_stock" });
+    const { id } = (await transfer(2)).body;
+    expect(await variantLevels(sku)).toEqual([[7, 0], [2, 2]]);
+    for (const next of ["in_transit", "done"]) await call("POST", `/documents/${id}/status`, { status: next });
+    expect([await variantLevels(sku), await variantLevels(sku, "norte")]).toEqual([[[7, 0], [0, 0]], [[0, 0], [2, 0]]]);
+    expect((await call("GET", `/movements?sku=${sku}&storeId=norte`)).body).toMatchObject([{ variantId: b!.id, quantity: 2, balance: 2 }]);
+
+    // Con movimientos no se borra; sin nada, sí.
+    expect((await call("PATCH", `/products/${sku}`, { variants: [] })).body).toMatchObject({ error: "variant_in_use" });
+    const kept = [{ id: a!.id, name: "A" }, { id: b!.id, name: "B" }];
+    const added = await call("PATCH", `/products/${sku}`, { variants: [...kept, { name: "C" }] });
+    expect(added.body.variants).toHaveLength(3);
+    expect((await call("PATCH", `/products/${sku}`, { variants: kept })).body.variants).toHaveLength(2);
+  });
+
   it("repetir una salida devuelve la misma aunque ya no alcance el stock", async () => {
     const sku = await product({ centro: 5 });
     const exit = { requestId: randomUUID(), type: "exit", fromStoreId: "centro", items: [{ sku, quantity: 4 }] };
@@ -327,6 +482,15 @@ it("un código identifica a un solo artículo, sea SKU o código de fábrica", a
 });
 
 describe("usuarios", () => {
+  it("recuerda los tutoriales de cada cuenta", async () => {
+    expect((await call("GET", "/auth/me")).body.tours).toEqual({ off: false, seen: [] });
+    expect((await call("POST", "/auth/tours", { seen: "pedidos" })).body).toEqual({ off: false, seen: ["pedidos"] });
+    expect((await call("POST", "/auth/tours", { seen: "pedidos", off: true })).body).toEqual({ off: true, seen: ["pedidos"] });
+    expect((await call("POST", "/auth/tours", { seen: "../x" })).status).toBe(400);
+    expect((await call("GET", "/auth/me")).body.tours).toEqual({ off: true, seen: ["pedidos"] });
+    await call("POST", "/auth/tours", { off: false });
+  });
+
   it("registro → aprobación → ingreso → desactivación", async () => {
     const ana = { name: "Ana", email: "Ana@example.com", password: "otra-clave-larga" };
     for (let i = 0; i < 2; i++) expect((await call("POST", "/auth/register", ana, "")).status).toBe(202);
@@ -387,11 +551,36 @@ describe("usuarios", () => {
     });
     expect((await as("GET", "/orders")).status).toBe(200);
     expect((await as("POST", "/orders", orderBody(sku, 1))).status).toBe(403);
+
+    // Pedidos se reparte: mover por sus pasos, cancelar y los links de pago se dan aparte de cargar y editar.
+    // El permiso se mira antes que el pedido: con permiso, el 999 inexistente da 404.
+    const step = (next: string) => as("POST", "/orders/999/status", { status: next });
+    await set({ orders: "edit" });
+    expect((await step("confirmed")).status).toBe(403);
+    expect((await step("cancelled")).status).toBe(403);
+    expect((await as("POST", "/orders/999/remito")).status).toBe(403);
+    expect((await as("GET", "/payments/links")).status).toBe(403);
+    // Las acciones no tienen "ver".
+    expect((await set({ orders: "view", fulfillment: "edit", cancel: "view" })).body.permissions).toEqual({ orders: "view", fulfillment: "edit" });
+    expect((await step("confirmed")).status).toBe(404);
+    expect((await step("cancelled")).status).toBe(403);
+    await set({ cancel: "edit" });
+    expect((await step("cancelled")).status).toBe(404);
+    expect((await step("confirmed")).status).toBe(403);
+    await set({ payments: "view" });
+    expect((await as("GET", "/payments/links")).status).toBe(200);
+    expect((await as("POST", "/payments/links", { orderId: 999 })).status).toBe(403);
+    await set({ orders: "view", stock: "edit" });
     // Stock sin Precios: da de alta en 0 y cambia todo menos el precio.
     expect((await as("POST", "/products", { sku: "CAR-1", name: "Con precio", price: 10 })).status).toBe(403);
     expect((await as("POST", "/products", { sku: "CAR-1", name: "Sin precio" })).body).toMatchObject({ price: null, name: "Sin precio" });
     expect((await as("PATCH", "/products/CAR-1", { price: 50 })).status).toBe(403);
     expect((await as("PATCH", "/products/CAR-1", { minStock: 2 })).status).toBe(200);
+    // Las variantes son de Stock; su precio, de Precios. Sin mandarlo, no lo toca.
+    expect((await as("PATCH", "/products/CAR-1", { variants: [{ name: "Rota", price: 5 }] })).status).toBe(403);
+    const [rota] = (await as("PATCH", "/products/CAR-1", { variants: [{ name: "Rota" }] })).body.variants;
+    expect(rota).toMatchObject({ name: "Rota", price: null });
+    expect((await as("PATCH", "/products/CAR-1", { variants: [{ id: rota.id, name: "Rota", price: null }] })).status).toBe(200);
 
     await set({ prices: "edit" });
     expect((await as("PATCH", "/products/CAR-1", { price: 50 })).body.price).toBe(50);
@@ -405,7 +594,7 @@ describe("usuarios", () => {
     expect((await as("PATCH", "/sellers/de-paso", { zone: "Sur" })).status).toBe(200);
     // Desactivar cancela pedidos: pide los dos permisos.
     expect((await as("PATCH", "/sellers/de-paso", { active: false })).status).toBe(403);
-    await set({ sellers: "edit", orders: "edit" });
+    await set({ sellers: "edit", cancel: "edit" });
     expect((await as("PATCH", "/sellers/de-paso", { active: false })).status).toBe(200);
     expect((await as("DELETE", "/sellers/de-paso")).status).toBe(204);
     expect((await as("DELETE", "/stores/norte")).status).toBe(403);

@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { Link } from "react-router"
 import { ChartColumn, Download, TriangleAlert } from "lucide-react"
+import { RollingNumber } from "@/components/domain/rolling-number"
 import type { Order, Seller } from "@/api/types"
 import { Bar } from "@/components/charts/bar"
 import { BarChart } from "@/components/charts/bar-chart"
@@ -68,11 +69,12 @@ export function SummaryView({ orders, sellers, period, measure, onMeasure, data,
       )}
 
       <StatGrid className="xl:grid-cols-4">
-        <StatCard label={k.sales} value={formatCurrency(total.sales)} change={percentChange(total.sales, previous.sales)} footnote={vs} to={toOrders} linkLabel={k.seeOrders} />
+        <StatCard label={k.sales} value={total.sales} format="currency" change={percentChange(total.sales, previous.sales)} footnote={vs} to={toOrders} linkLabel={k.seeOrders} />
         <StatCard label={k.orders} value={total.orders} change={percentChange(total.orders, previous.orders)} footnote={vs} to={toOrders} linkLabel={k.seeOrders} />
         <StatCard
           label={k.ticket}
-          value={total.orders ? formatCurrency(total.averageTicket) : "—"}
+          value={total.orders ? total.averageTicket : "—"}
+          format="currency"
           change={percentChange(total.averageTicket, previous.averageTicket)}
           footnote={vs}
           to={toOrders}
@@ -80,7 +82,7 @@ export function SummaryView({ orders, sellers, period, measure, onMeasure, data,
         />
         <StatCard
           label={k.cancelled}
-          value={<>{total.cancelled} <em className="text-sm font-normal text-muted-foreground not-italic">{k.of} {total.orders}</em></>}
+          value={<><RollingNumber value={total.cancelled} /> <em className="text-sm font-normal text-muted-foreground not-italic">{k.of} {total.orders}</em></>}
           change={percentChange(cancelRate(total), cancelRate(previous))}
           lowerIsBetter
           footnote={fill(k.wentFrom, { from: formatPercent(cancelRate(previous)), to: formatPercent(cancelRate(total)) })}

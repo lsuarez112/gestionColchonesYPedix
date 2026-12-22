@@ -1,5 +1,6 @@
 import { Link } from "react-router"
-import { MessageCircle, TriangleAlert } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
+import { WhatsAppIcon } from "@/components/domain/whatsapp-icon"
 import { toast } from "@/lib/toast"
 import type { Seller } from "@/api/types"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -28,12 +29,12 @@ export function OfflineBanner({ offline }: { offline: Seller[] }) {
                   {t.test}
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="ghost" className="text-whatsapp hover:text-whatsapp"
                   size="sm"
                   nativeButton={false}
                   render={<a href={whatsappUrl(seller.phone, fill(t.newKeyMessage, { contact, when }))} target="_blank" rel="noopener noreferrer" />}
                 >
-                  <MessageCircle />
+                  <WhatsAppIcon />
                   {t.newKey}
                 </Button>
                 <Button variant="link" size="sm" nativeButton={false} render={<Link to={`/vendedores/${seller.id}`} />}>

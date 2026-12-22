@@ -49,6 +49,10 @@ pnpm typecheck
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Ambos | Primer administrador. Solo se usan si todavía no hay ninguno. Contraseña de 10 caracteres o más. |
 | `DATABASE_URL` | PC (opcional) | Conexión a PostgreSQL. En el servidor la arma `docker-compose.yml`. |
 | `SEED_DEMO` | Solo PC | Carga datos de muestra si la base está vacía. |
+| `PUBLIC_URL` | Servidor (fija en `docker-compose.yml`) | Dirección https del gestor. El cliente vuelve ahí (`/pago/…`) después de pagar un link. |
+| `MERCADOPAGO_ACCESS_TOKEN` | Ambos (opcional) | Cuenta de Mercado Pago que cobra los links de pago. Vacía: no se pueden generar. |
+| `MERCADOPAGO_TEST_ACCESS_TOKEN` | Ambos (opcional) | Access Token de prueba de la misma aplicación. Suma a los administradores el interruptor "Link de prueba", que no cobra de verdad. |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Ambos (opcional) | Clave secreta de los Webhooks de Mercado Pago. Vacía: los avisos se rechazan con 401. |
 | `POSTGRES_PASSWORD` | Servidor | Contraseña de la base. Solo letras y números. |
 | `PUBSUB_AUDIENCE` | Ambos | Audience del JWT acordado con Pedix. |
 | `PUBSUB_SERVICE_ACCOUNT_EMAIL` | Ambos | Service account de Pedix que firma el JWT. |
@@ -73,7 +77,7 @@ Las migraciones se aplican solas al arrancar la API.
 Cada push a `main` corre los tests y despliega (`.github/workflows/deploy.yml`). Traefik publica los
 dos contenedores en el subdominio y pide el certificado:
 
-- `app` (API): `/api/*` (con sesión), `/health` y `/webhooks/*` (con el JWT de Google).
+- `app` (API): `/api/*` (con sesión), `/health` y `/webhooks/*` (Pedix, con el JWT de Google; Mercado Pago, con su firma).
 - `web` (front, `apps/web/Dockerfile`, nginx): todo lo demás.
 
 Una sola vez:
@@ -85,12 +89,20 @@ Una sola vez:
 4. Para probar el webhook desde Postman antes de tener a Pedix: secret `WEBHOOK_TEST_TOKEN` (`openssl rand -hex 24`).
    En la colección, `baseUrl` = `https://pedidos.lsuarez-tools.com` y `webhookToken` = ese valor. Borrarlo después.
 5. Cuando Pedix los confirme: `PUBSUB_AUDIENCE` y `PUBSUB_SERVICE_ACCOUNT_EMAIL`, y volver a correr el workflow.
+6. Links de pago: en [Tus integraciones](https://www.mercadopago.com.ar/developers/panel/app), dentro de una aplicación de
+   Checkout Pro (vía Orders API):
+   - Credenciales: el Access Token va en el secret `MERCADOPAGO_ACCESS_TOKEN`.
+   - Webhooks: URL `https://pedidos.lsuarez-tools.com/webhooks/mercadopago`, evento "Order (Mercado Pago)". La clave secreta que
+     genera va en `MERCADOPAGO_WEBHOOK_SECRET`. Volver a correr el workflow y probar con "Simular notificación" (200).
+   - Para probar pagos sin cobrar: el Access Token del entorno Prueba va en `MERCADOPAGO_TEST_ACCESS_TOKEN`, y la misma URL y evento
+     de Webhooks, también en Prueba. En la PC no llegan los avisos: usar "Verificar el pago" en el link.
 
 Verificar:
 
 ```bash
 curl -i https://pedidos.lsuarez-tools.com/health                       # 200
 curl -i -X POST https://pedidos.lsuarez-tools.com/webhooks/pedix       # 401
+curl -i -X POST https://pedidos.lsuarez-tools.com/webhooks/mercadopago # 401
 curl -i https://pedidos.lsuarez-tools.com/api/orders                   # 401
 curl -i https://pedidos.lsuarez-tools.com/                             # 200 (el front)
 ```

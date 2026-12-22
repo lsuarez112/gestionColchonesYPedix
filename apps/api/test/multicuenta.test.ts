@@ -40,7 +40,7 @@ beforeEach(async () => {
   cookie = String(login.headers["set-cookie"]).split(";")[0]!;
   await call("POST", "/stores", { name: "Centro" });
   for (const [sku, price] of [["COL-140", 1000], ["PRO-IMP", 500]]) await call("POST", "/products", { sku, name: sku, price });
-  await call("POST", "/sellers", { name: "Uno", storeIds: ["centro"], pedixEstablishmentId: "cuenta-1" });
+  await call("POST", "/sellers", { name: "Uno", storeIds: ["centro"], pedixEstablishmentId: "cuenta-1", adminUrl: "https://admin.pedix.app/" });
   await call("POST", "/sellers", { name: "Dos", storeIds: ["centro"], pedixEstablishmentId: "cuenta-2" });
 });
 afterEach(() => cerrar());
@@ -61,12 +61,24 @@ describe("webhook multicuenta", () => {
       deliveryMethod: "delivery",
       paymentMethod: "mercado_pago",
       createdAt: pedidoDeEjemplo.created,
-      total: 531900,
+      // El envío es un renglón más: el total coincide con el de Pedix.
+      shippingCost: 8000,
+      total: 539900,
+      externalTotal: 539900,
     });
-    // Opciones y envío no tienen campo propio en el gestor: no se pierden.
-    expect(todos[0].notes).toMatch(/Tocar timbre/);
-    expect(todos[0].notes).toMatch(/Funda/);
-    expect(todos[0].notes).toMatch(/539\.900 \(envío \$8\.000/);
+    // Queda el link para ver todo en Pedix (sin cuenta de admin cargada, no hay).
+    const de = (sellerId: string) => todos.find((o: { sellerId: string }) => o.sellerId === sellerId);
+    expect(de("uno").externalUrl).toBe("https://admin.pedix.app/pedidos/1043");
+    expect(de("dos").externalUrl).toBeNull();
+    // El vendedor se puede corregir aunque haya llegado de Pedix.
+    await call("POST", "/sellers", { name: "Tres", storeIds: ["centro"] });
+    expect((await call("PATCH", `/orders/${de("uno").id}`, { sellerId: "tres" })).body).toMatchObject({ sellerId: "tres", source: "pedix" });
+    // Salvo a uno que ya tiene ese mismo número de Pedix.
+    expect(await call("PATCH", `/orders/${de("dos").id}`, { sellerId: "tres" })).toMatchObject({ status: 409, body: { error: "external_ref_taken" } });
+    // Cada dato en su campo: la nota de entrega, las opciones del renglón; la del equipo queda libre.
+    expect(todos[0].deliveryNote).toMatch(/Tocar timbre/);
+    expect(todos[0].items[0].details).toMatch(/Funda/);
+    expect(todos[0].notes).toBeNull();
     expect((await bandeja()).orders).toEqual([]);
   });
 
@@ -117,7 +129,7 @@ describe("webhook multicuenta", () => {
     const { orders } = await bandeja();
     expect(orders).toHaveLength(3);
     const primero = orders.find((o: { pedixOrderId: string }) => o.pedixOrderId === "1");
-    expect(primero.items).toEqual([{ productId: "xYz1", presentation: "", name: "Colchón", quantity: 2, sku: null }]);
+    expect(primero.items).toEqual([{ productId: "xYz1", presentation: "", name: "Colchón", quantity: 2, sku: null, variantId: null }]);
 
     expect((await call("POST", `/pedix/inbox/${primero.id}/import`)).status).toBe(409);
     expect((await call("POST", `/pedix/inbox/${primero.id}/import`, { links: [{ productId: "ajeno", sku: "COL-140" }] })).status).toBe(404);
@@ -139,9 +151,28 @@ describe("webhook multicuenta", () => {
     expect(r.gestor.problems).toEqual(['Falta vincular el artículo "Colchón · 140".', 'Falta vincular el artículo "Colchón · 160".']);
   });
 
+  it("cada presentación puede ir a una variante del mismo artículo", async () => {
+    const [plain] = (await call("PATCH", "/products/COL-140", { variants: [{ name: "Con esquineros" }] })).body.variants;
+    const item = (selectedPresentation: object) => ({ productId: "x1", productName: "Colchón", price: 10, qty: 1, selectedPresentation });
+    await push({ establishmentId: "cuenta-1", cartItems: [item({ id: "a", name: "Liso" }), item({ id: "b", name: "Esquinas" })] });
+    const [pending] = (await bandeja()).orders;
+    expect((await call("POST", "/products", { sku: "OTRO", name: "Otro" })).status).toBe(200);
+    const wrong = [{ productId: "x1", presentation: "b", sku: "OTRO", variantId: plain.id }];
+    expect((await call("POST", `/pedix/inbox/${pending.id}/import`, { links: wrong })).status).toBe(400);
+    const links = [
+      { productId: "x1", presentation: "a", sku: "COL-140" },
+      { productId: "x1", presentation: "b", sku: "COL-140", variantId: plain.id },
+    ];
+    expect((await call("POST", `/pedix/inbox/${pending.id}/import`, { links })).body.status).toBe("imported");
+    expect((await pedidos())[0].items).toMatchObject([
+      { sku: "COL-140", variant: "", quantity: 1 },
+      { sku: "COL-140", variant: "Con esquineros", variantId: plain.id, quantity: 1 },
+    ]);
+  });
+
   it("junta los renglones repetidos sin cambiar el total", async () => {
     await push({ establishmentId: "cuenta-1", cartItems: [{ productId: "COL-140", price: 100, qty: 1 }, { productId: "col-140", price: 200, qty: 3 }] });
-    expect((await pedidos())[0]).toMatchObject({ total: 700, items: [{ sku: "COL-140", quantity: 4, price: 175 }] });
+    expect((await pedidos())[0]).toMatchObject({ total: 700 + 8000, shippingCost: 8000, items: [{ sku: "COL-140", quantity: 4, price: 175 }] });
   });
 
   it("no adivina un medio de pago ni una cantidad", async () => {

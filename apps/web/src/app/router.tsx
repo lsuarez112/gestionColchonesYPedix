@@ -1,8 +1,8 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from "react"
 import { createBrowserRouter, Navigate, redirect } from "react-router"
 import {
-  AlertsSkeleton, CatalogSkeleton, DocumentsSkeleton, OrderEditSkeleton, OrdersSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
-  StockSkeleton, TodaySkeleton,
+  AlertsSkeleton, CatalogSkeleton, DocumentsSkeleton, OrderEditSkeleton, OrdersSkeleton, PaymentsSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
+  StockSkeleton, TodaySkeleton, VariantsSkeleton,
 } from "@/components/domain/skeletons"
 import type { Module } from "@/api"
 import { AppShell } from "@/components/layout/app-shell"
@@ -42,6 +42,12 @@ export const router = createBrowserRouter([
     element: page(() => import("@/features/sign-in/page")),
   },
   {
+    // La abre el cliente al volver de Mercado Pago: sin sesión.
+    path: "/pago/:id",
+    errorElement: <RouteError />,
+    element: page(() => import("@/features/payments/return-page")),
+  },
+  {
     element: <AppShell />,
     errorElement: <RouteError />,
     hydrateFallbackElement: <></>,
@@ -51,10 +57,13 @@ export const router = createBrowserRouter([
       { path: "hoy", element: page(() => import("@/features/today/page"), <TodaySkeleton />) },
       { path: "alertas", element: page(() => import("@/features/alerts/page"), <AlertsSkeleton />) },
       { path: "pedidos", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/page"), <OrdersSkeleton />)) },
+      { path: "pedidos/nuevo", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/edit-page"), <OrderEditSkeleton />)) },
       { path: "pedidos/:orderId/editar", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/edit-page"), <OrderEditSkeleton />)) },
+      { path: "cobros", element: guarded("payments", "/cobros", page(() => import("@/features/payments/page"), <PaymentsSkeleton />)) },
       { path: "escanear", element: page(() => import("@/features/scan/page"), <ScanSkeleton />) },
       { path: "stock", element: guarded("stock", "/stock", page(() => import("@/features/stock/page"), <StockSkeleton />)) },
       { path: "catalogo", element: guarded("stock", "/catalogo", page(() => import("@/features/catalog/page"), <CatalogSkeleton />)) },
+      { path: "catalogo/:sku/variantes", element: guarded("stock", "/catalogo", page(() => import("@/features/catalog/variants-page"), <VariantsSkeleton />)) },
       { path: "documentos", element: guarded("documents", "/documentos", page(() => import("@/features/documents/page"), <DocumentsSkeleton />)) },
       { path: "vendedores", element: guarded("sellers", "/vendedores", page(() => import("@/features/sellers/page"), <SellersSkeleton />)) },
       { path: "vendedores/:sellerId/:tab?", element: guarded("sellers", "/vendedores", page(() => import("@/features/sellers/detail-page"), <SellerDetailSkeleton />)) },

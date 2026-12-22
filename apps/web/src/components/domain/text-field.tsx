@@ -31,14 +31,14 @@ export function TextField({ label, hint, labelAction, id, type, ...input }: Text
           id={fieldId}
           type={isPassword && visible ? "text" : type}
           aria-describedby={hint ? `${fieldId}-hint` : undefined}
-          className={isPassword ? "h-11 pr-12" : "h-11"}
+          className={isPassword ? "h-9 pr-10 max-md:h-11 max-md:pr-12" : "h-9 max-md:h-11"}
           {...input}
         />
         {isPassword && (
           <Button
             type="button"
             variant="ghost"
-            className="absolute top-0 right-0 size-11"
+            className="absolute top-0 right-0 size-9 max-md:size-11"
             aria-label={visible ? "Ocultar la contraseña" : "Mostrar la contraseña"}
             onClick={() => setVisible(v => !v)}
           >

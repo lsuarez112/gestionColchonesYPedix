@@ -1,6 +1,6 @@
 # Gestor de pedidos en el KVM: https://pedidos.lsuarez-tools.com
 # Va en subdominio propio, sin prefijo /demos. Un dominio, dos contenedores:
-#   app  → la API: /api/* (con sesión), /health y /webhooks/* (Pedix, con JWT).
+#   app  → la API: /api/* (con sesión), /health y /webhooks/* (Pedix, con JWT; Mercado Pago, con firma).
 #   web  → el front (todo lo demás); el ingreso lo pide la propia app.
 # El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
 services:
@@ -17,6 +17,10 @@ services:
       PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-}
       PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-}
       WEBHOOK_TEST_TOKEN: ${WEBHOOK_TEST_TOKEN:-}
+      PUBLIC_URL: https://pedidos.lsuarez-tools.com
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MERCADOPAGO_TEST_ACCESS_TOKEN: ${MERCADOPAGO_TEST_ACCESS_TOKEN:-}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
     networks: [proxy, interna]
     read_only: true
     tmpfs: [/tmp]
@@ -67,8 +71,9 @@ services:
       - traefik.http.routers.gestor-web.priority=10
       - traefik.http.routers.gestor-web.entrypoints=websecure
       - traefik.http.routers.gestor-web.tls.certresolver=le
-      # Sin basic auth: el ingreso lo pide el front. Solo el límite de pedidos de las demos.
-      - traefik.http.routers.gestor-web.middlewares=demo-ratelimit@file
+      # Sin basic auth (el ingreso lo pide el front) y sin demo-ratelimit: el service worker precachea
+      # ~100 archivos de golpe al instalarse, el límite respondía 429 y el import() de la pantalla fallaba.
+      # Son estáticos de nginx; lo sensible (/api, /webhooks) va por el router de la API.
       - traefik.http.services.gestor-web.loadbalancer.server.port=8080
 
   db:

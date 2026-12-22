@@ -20,6 +20,14 @@
   "missing": "Faltan {n}",
   "low": "Bajo el mínimo",
   "inactive": "De baja",
+  "badges": {
+    "label": "Resumen del artículo",
+    "ok": "Stock al día",
+    "noCategory": "Sin categoría",
+    "noPrice": "Sin precio",
+    "noBarcode": "Sin código de fábrica",
+    "noPhoto": "Sin foto"
+  },
   "open": "Abrir {name}",
   "empty": {
     "title": "No hay artículos para este filtro",
@@ -96,6 +104,7 @@
     "none": "Ningún artículo coincide con “{query}”.",
     "more": "Hay más: seguí escribiendo.",
     "added": "Agregado: {name}",
+    "unsplit": "sin variante",
     "less": "Una unidad menos de {name}",
     "remove": "Quitar {name}",
     "plus": "Una unidad más de {name}",

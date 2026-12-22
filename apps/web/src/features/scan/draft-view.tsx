@@ -10,6 +10,7 @@ import { fill, plural } from "@/lib/format"
 import { createDocument, stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
+import { itemLabel, lineKey } from "@/features/orders/order-rules"
 import copy from "./copy.json"
 import type { Line } from "./lines"
 import { ActionBar, StoreSelect, type Say } from "./parts"
@@ -37,7 +38,14 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
   const count = type === "count"
   const rows = lines.map(line => {
     const product = products.find(p => p.sku === line.sku)
-    return { ...line, product, name: product?.name ?? line.sku, difference: line.quantity - (product ? stockOf(product, storeId).onHand : 0) }
+    const variant = product?.variants.find(v => v.id === line.variantId)?.name ?? (product?.variants.length ? copy.pick.plain : "")
+    return {
+      ...line,
+      key: lineKey(line),
+      product,
+      name: itemLabel({ name: product?.name ?? line.sku, variant }),
+      difference: line.quantity - (product ? stockOf(product, storeId, line.variantId ?? null).onHand : 0),
+    }
   })
   const differences = rows.filter(r => r.difference !== 0).length
   const units = lines.reduce((sum, l) => sum + l.quantity, 0)
@@ -50,9 +58,9 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
     : !count && lines.some(l => !l.quantity) ? t.missingQuantity
     : null
 
-  const setQuantity = (sku: string, quantity: number) =>
-    onChange({ lines: lines.map(l => (l.sku === sku ? { sku, quantity } : l)) })
-  const remove = (sku: string) => onChange({ lines: lines.filter(l => l.sku !== sku) })
+  const setQuantity = (key: string, quantity: number) =>
+    onChange({ lines: lines.map(l => (lineKey(l) === key ? { ...l, quantity } : l)) })
+  const remove = (key: string) => onChange({ lines: lines.filter(l => lineKey(l) !== key) })
 
   const save = async () => {
     setSaving(true)
@@ -65,7 +73,7 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
         notes: notes.trim() || undefined,
       })
       // El servidor ya tenía este `requestId`: se cortó la señal en un intento anterior y después cambió la lista.
-      const same = lines.every(l => saved.items.some(i => i.sku === l.sku && i.quantity === l.quantity)) && saved.items.length === lines.length
+      const same = lines.every(l => saved.items.some(i => lineKey(i) === lineKey(l) && i.quantity === l.quantity)) && saved.items.length === lines.length
       if (!same) toast.warning(fill(t.savedBefore, saved), { description: t.savedBeforeDescription })
       onSaved(saved)
     } catch (error) {
@@ -107,13 +115,13 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
           <EmptyState size="sm" icon={ScanLine} title={finished?.title ?? t.emptyTitle[type]} description={finished ? undefined : t.empty} action={finished?.action} className="pb-2" />
         ) : (
           <ul className="mt-3 flex flex-col divide-y border-t">
-            {rows.map(row => (
-              <li key={row.sku} className="flex scroll-mt-80 items-center gap-3 py-2.5">
+            {rows.map(({ key, ...row }) => (
+              <li key={key} className="flex scroll-mt-80 items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 font-medium">{row.name}</p>
                   <StockNote type={type} storeId={storeId} {...row} />
                 </div>
-                <Stepper name={row.name} quantity={row.quantity} min={count ? 0 : 1} onChange={n => setQuantity(row.sku, n)} onRemove={() => remove(row.sku)} say={say} />
+                <Stepper name={row.name} quantity={row.quantity} min={count ? 0 : 1} onChange={n => setQuantity(key, n)} onRemove={() => remove(key)} say={say} />
               </li>
             ))}
           </ul>
@@ -135,8 +143,8 @@ export function DraftView({ type, draft, onChange, onStore, onSaved, onClear, sa
 }
 
 /** Qué dice el sistema del renglón: la diferencia en un conteo, lo disponible si sale. */
-function StockNote({ type, storeId, product, quantity, difference }: Line & { type: DocumentType; storeId: string; product?: Product; difference: number }) {
-  const stock = product ? stockOf(product, storeId) : { onHand: 0, available: 0 }
+function StockNote({ type, storeId, product, variantId = null, quantity, difference }: Line & { type: DocumentType; storeId: string; product?: Product; difference: number }) {
+  const stock = product ? stockOf(product, storeId, variantId) : { onHand: 0, available: 0 }
   const short = (type === "exit" || type === "transfer") && quantity > stock.available
   return (
     <p className={cn("text-[0.8125rem] text-muted-foreground", short && "font-medium text-delete-ink")}>
@@ -173,7 +181,7 @@ function Stepper({ name, quantity, min, onChange, onRemove, say }: { name: strin
         aria-label={fill(t.quantityOf, { name })}
         value={edit?.text ?? quantity}
         enterKeyHint="done"
-        className="h-11 w-12 rounded-none border-0 px-0 text-center text-base font-semibold md:text-base dark:bg-transparent"
+        className="h-11 w-12 rounded-none border-0 bg-transparent px-0 text-center text-base font-semibold md:text-base"
         onFocus={e => e.currentTarget.select()}
         onBlur={() => {
           // La pistola leyó con el foco acá: un código no es una cantidad.

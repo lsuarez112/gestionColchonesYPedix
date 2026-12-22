@@ -32,7 +32,7 @@ export function Choice<T extends string>({ id, label, value, onChange, options, 
       <SelectTrigger id={id} aria-label={label} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-help` : undefined} className={className}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
+      <SelectContent align="start" alignItemWithTrigger={false}>
         {options.map(o => <SelectItem key={o.value} value={o.value} className="min-h-11 md:min-h-8">{o.label}</SelectItem>)}
       </SelectContent>
     </Select>

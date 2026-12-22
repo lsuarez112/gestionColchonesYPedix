@@ -1,6 +1,5 @@
 {
   "brand": {
-    "initials": "JS",
     "name": "Gestor de pedidos",
     "subtitle": "Pedidos y stock"
   },
@@ -21,6 +20,12 @@
           "icon": "orders",
           "count": "orders",
           "bottomNav": true
+        },
+        {
+          "path": "/cobros",
+          "module": "payments",
+          "title": "Links de pago",
+          "icon": "payments"
         },
         {
           "path": "/escanear",

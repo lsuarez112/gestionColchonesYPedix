@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card"
 import { isOverdue, pendingOrders } from "@/lib/metrics"
 import copy from "./copy.json"
 
-const STATUSES: OrderStatus[] = ["pending", "confirmed", "delivered", "cancelled"]
+const STATUSES: OrderStatus[] = ["pending", "confirmed", "dispatched", "delivered", "cancelled"]
 const VARIANTS = ["default", "secondary", "outline", "success", "warning", "error", "info", "neutral"] as const
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

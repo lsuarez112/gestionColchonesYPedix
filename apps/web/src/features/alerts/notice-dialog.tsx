@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { Copy, MessageCircle } from "lucide-react"
+import { Copy } from "lucide-react"
+import { WhatsAppIcon } from "@/components/domain/whatsapp-icon"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -82,7 +83,7 @@ function NoticeBody({ item, index, total, onSent }: { item: NoticeItem; index: n
               onSent(item)
             }}
           >
-            <MessageCircle />
+            <WhatsAppIcon />
             {t.whatsapp}
           </Button>
         </div>

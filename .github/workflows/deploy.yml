@@ -8,6 +8,8 @@
 #        ADMIN_EMAIL, ADMIN_PASSWORD (primer administrador; solo se usan si todavía no hay ninguno)
 #        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales hasta que Pedix los confirme)
 #        WEBHOOK_TEST_TOKEN (opcional: pedidos de prueba desde Postman; borrarlo lo apaga)
+#        MERCADOPAGO_ACCESS_TOKEN, MERCADOPAGO_WEBHOOK_SECRET (links de pago; sin ellos quedan apagados)
+#        MERCADOPAGO_TEST_ACCESS_TOKEN (opcional: links de prueba para administradores; borrarlo los apaga)
 name: deploy
 
 on:
@@ -70,6 +72,9 @@ jobs:
           PUBSUB_AUDIENCE: ${{ secrets.PUBSUB_AUDIENCE }}
           PUBSUB_SERVICE_ACCOUNT_EMAIL: ${{ secrets.PUBSUB_SERVICE_ACCOUNT_EMAIL }}
           WEBHOOK_TEST_TOKEN: ${{ secrets.WEBHOOK_TEST_TOKEN }}
+          MERCADOPAGO_ACCESS_TOKEN: ${{ secrets.MERCADOPAGO_ACCESS_TOKEN }}
+          MERCADOPAGO_TEST_ACCESS_TOKEN: ${{ secrets.MERCADOPAGO_TEST_ACCESS_TOKEN }}
+          MERCADOPAGO_WEBHOOK_SECRET: ${{ secrets.MERCADOPAGO_WEBHOOK_SECRET }}
         run: |
           [ -n "$POSTGRES_PASSWORD" ] || { echo "Falta el secret POSTGRES_PASSWORD"; exit 1; }
           case "$POSTGRES_PASSWORD" in *[!A-Za-z0-9]*) echo "POSTGRES_PASSWORD solo puede tener letras y números"; exit 1;; esac
@@ -82,6 +87,9 @@ jobs:
             "PUBSUB_AUDIENCE=$PUBSUB_AUDIENCE" \
             "PUBSUB_SERVICE_ACCOUNT_EMAIL=$PUBSUB_SERVICE_ACCOUNT_EMAIL" \
             "WEBHOOK_TEST_TOKEN=$WEBHOOK_TEST_TOKEN" \
+            "MERCADOPAGO_ACCESS_TOKEN=$MERCADOPAGO_ACCESS_TOKEN" \
+            "MERCADOPAGO_TEST_ACCESS_TOKEN=$MERCADOPAGO_TEST_ACCESS_TOKEN" \
+            "MERCADOPAGO_WEBHOOK_SECRET=$MERCADOPAGO_WEBHOOK_SECRET" \
             | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
 
       - name: Build y up

@@ -14,6 +14,7 @@ import { formatShortDate, plural } from "@/lib/format"
 import { can } from "@/lib/permissions"
 import { setDocumentStatus } from "@/lib/stock"
 import { toast } from "@/lib/toast"
+import { itemLabel, lineKey } from "@/features/orders/order-rules"
 import copy from "./copy.json"
 
 const t = copy.detail
@@ -89,10 +90,10 @@ export function DocumentPanel({ document, onClose }: { document: StockDocument; 
         <PanelBlock title={`${t.items} · ${unitsOf(document)}`}>
           <ul className="flex flex-col divide-y">
             {document.items.map(item => (
-              <li key={item.sku} className="flex items-center gap-3 py-2.5">
+              <li key={lineKey(item)} className="flex items-center gap-3 py-2.5">
                 <span className="min-w-8 text-lg font-semibold tabular-nums">{item.quantity}</span>
                 <span className="min-w-0">
-                  <span className="block leading-snug">{item.name}</span>
+                  <span className="block leading-snug">{itemLabel(item)}</span>
                   <Link to={`/stock?articulo=${encodeURIComponent(item.sku)}`} className="-my-2 inline-block py-2 font-mono text-xs text-muted-foreground underline-offset-4 hover:underline">{item.sku}</Link>
                 </span>
               </li>
@@ -181,10 +182,10 @@ function Paper({ document, from, to, author, orderNumber }: { document: StockDoc
         </thead>
         <tbody>
           {document.items.map(item => (
-            <tr key={item.sku} className="break-inside-avoid">
+            <tr key={lineKey(item)} className="break-inside-avoid">
               <td className={`${cell} text-base font-semibold tabular-nums`}>{item.quantity}</td>
               <td className={`${cell} font-mono break-all`}>{item.sku}</td>
-              <td className={cell}>{item.name}</td>
+              <td className={cell}>{itemLabel(item)}</td>
               {transfer && <td className={cell}><span className="block size-4 border border-neutral-500" /></td>}
             </tr>
           ))}

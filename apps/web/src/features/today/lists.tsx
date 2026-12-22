@@ -17,6 +17,7 @@ import { getStats } from "@/lib/metrics"
 import { listItem, staggerList } from "@/lib/motion"
 import { isAdmin } from "@/lib/session"
 import { cn } from "@/lib/utils"
+import { RollingNumber } from "@/components/domain/rolling-number"
 import copy from "./copy.json"
 
 const rowClass = "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 -mx-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -150,7 +151,7 @@ export interface Task {
 export function TaskCard({ title, items, to, linkLabel }: { title: string; items: Task[]; to: string; linkLabel: string }) {
   if (!items.length) return null
   return (
-    <ContentCard title={title} headerAction={<Badge variant="neutral" className="tabular-nums">{items.length}</Badge>} to={to} linkLabel={linkLabel}>
+    <ContentCard title={title} headerAction={<Badge variant="neutral"><RollingNumber value={items.length} /></Badge>} to={to} linkLabel={linkLabel}>
       <ul className="flex flex-col gap-0.5">
         {items.map(item => (
           <li key={item.id}>

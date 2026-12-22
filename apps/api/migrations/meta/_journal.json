@@ -50,6 +50,118 @@
       "when": 1797280396056,
       "tag": "0006_catalogo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797525081899,
+      "tag": "0007_variantes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797527034669,
+      "tag": "0008_precio_de_variante",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797625068623,
+      "tag": "0009_stock_por_variante",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797727159858,
+      "tag": "0010_dni_y_correo_del_cliente",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797871854058,
+      "tag": "0011_links_de_pago",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797881518069,
+      "tag": "0012_nombre_para_clientes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797882298422,
+      "tag": "0013_links_por_orden",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797882738241,
+      "tag": "0014_permisos_por_accion",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797883144310,
+      "tag": "0015_links_de_prueba",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797883458642,
+      "tag": "0016_cuotas_sin_interes",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797883637093,
+      "tag": "0017_tutoriales",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797885319923,
+      "tag": "0018_envio_y_nota_del_cliente",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797886332775,
+      "tag": "0019_nota_de_entrega_y_link_de_pedix",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797887333585,
+      "tag": "0020_nota_de_entrega_y_link_de_pedix",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797963865278,
+      "tag": "0021_envio_bonificado",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797964665071,
+      "tag": "0022_renglones_y_bonificados",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Navigate, useNavigationType, useSearchParams } from "react-router"
+import { Navigate, useNavigate, useNavigationType, useSearchParams } from "react-router"
 import { FilterX, PackageCheck, Plus, ReceiptText, SearchX, SlidersHorizontal } from "lucide-react"
 import { getAccount, getOrders, getProducts, getSellers, useData } from "@/api"
 import type { Order } from "@/api/types"
@@ -21,7 +21,7 @@ import copy from "./copy.json"
 import { OrderSearch, sellerOptions, sortOptions, statusOptions } from "./filter-controls"
 import { OrderCards } from "./order-cards"
 import { OrderDialog } from "./order-dialog"
-import { ALL, editLink, filterOrders, listMemory, sortOrders, STATUS_FILTERS, usesPeriod, ORDER_MODES, type OrderMode, type OrderSort, type StatusFilter } from "./order-utils"
+import { ALL, editLink, filterOrders, newOrderLink, listMemory, sortOrders, STATUS_FILTERS, usesPeriod, ORDER_MODES, type OrderMode, type OrderSort, type StatusFilter } from "./order-utils"
 import { PedixInbox } from "./pedix-inbox"
 import { can } from "@/lib/permissions"
 
@@ -47,6 +47,7 @@ export default function Page() {
   const { settings } = useData(getAccount)
   const isMobile = useIsMobile()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
 
   // Al volver atrás (de editar un pedido) se recupera la lista como estaba.
   const [back] = useState(useNavigationType() === "POP" ? listMemory.view : undefined)
@@ -74,15 +75,13 @@ export default function Page() {
   // El detalle vive en la URL: ?pedido=%230384, y ver=remito abre el remito.
   const openNumber = params.get("pedido")
   const editable = can("orders", "edit")
-  const creating = params.has("nuevo") && editable
   // Lo recién guardado se ve enseguida, sin esperar la relectura.
   const [fresh, setFresh] = useState(listMemory.saved)
   const openOrder = (fresh && fresh.readWith === orders && fresh.order.number === openNumber ? fresh.order : orders.find(o => o.number === openNumber)) ?? null
-  const go = (key: "pedido" | "nuevo" | null, value = "1", replace = false) =>
+  const go = (key: "pedido" | null, value = "1", replace = false) =>
     setParams(prev => {
       const next = new URLSearchParams(prev)
       next.delete("pedido")
-      next.delete("nuevo")
       next.delete("ver")
       if (key) next.set(key, value)
       return next
@@ -95,10 +94,9 @@ export default function Page() {
       return next
     }, { replace: true })
   const open = (order: Order) => go("pedido", order.number)
-  const create = () => go("nuevo")
+  const create = () => navigate(newOrderLink)
   const saved = (order: Order) => {
     setFresh({ order, readWith: orders })
-    if (creating) go("pedido", order.number, true)
   }
 
   const columns = useMemo(
@@ -110,6 +108,8 @@ export default function Page() {
 
   // Los enlaces de antes (?ver=editar) siguen andando.
   if (openOrder && params.get("ver") === "editar" && editable) return <Navigate to={editLink(openOrder.id)} replace />
+  // Enlaces viejos: el alta era ?nuevo=1 y ahora es su propia página.
+  if (params.has("nuevo") && editable) return <Navigate to={newOrderLink} replace />
 
   const activeFilters = Number(sellerId !== ALL) + Number(status !== "open") + Number(sort !== "recent")
   const clear = () => { setSellerId(ALL); setStatus("open"); setSort("recent") }
@@ -220,7 +220,7 @@ export default function Page() {
           empty={emptyState}
           filters={(table: DataTableInstance<Order>) => (
             <>
-              <OrderSearch value={query} onChange={setQuery} className="w-full sm:w-64" />
+              <OrderSearch value={query} onChange={setQuery} />
               {filterSelects(
                 undefined,
                 sortOfTable(table.state.sorting),
@@ -231,7 +231,7 @@ export default function Page() {
         />
       )}
 
-      <OrderDialog open={creating ? "new" : openOrder} mode={ORDER_MODES.find(m => m === params.get("ver")) ?? "ver"} onMode={setMode} sellers={bySeller} onSaved={saved} onClose={() => go(null)} />
+      <OrderDialog open={openOrder} mode={ORDER_MODES.find(m => m === params.get("ver")) ?? "ver"} onMode={setMode} sellers={bySeller} onSaved={saved} onClose={() => go(null)} />
     </>
   )
 }

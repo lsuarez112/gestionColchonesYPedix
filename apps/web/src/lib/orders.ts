@@ -4,12 +4,12 @@ import { mutate, type Order, type OrderStatus } from "@/api"
 
 /** Lo que se puede cambiar de un pedido. `items` y `storeId`, solo antes de que salga la mercadería. */
 export type OrderPatch = Partial<Pick<Order,
-  "storeId" | "customerName" | "customerPhone" | "customerAddress" | "deliveryMethod" | "paymentMethod"
-  | "deliveryDate" | "deliverySlot" | "notes" | "claimedBy" | "items">>
+  "sellerId" | "storeId" | "customerName" | "customerPhone" | "customerDni" | "customerEmail" | "customerAddress" | "deliveryMethod" | "paymentMethod"
+  | "deliveryDate" | "deliverySlot" | "notes" | "deliveryNote" | "shippingCost" | "shippingFree" | "claimedBy" | "items">>
 
 export type NewOrder = Pick<Order,
   "sellerId" | "customerName" | "customerPhone" | "customerAddress" | "deliveryMethod" | "paymentMethod" | "items">
-  & Partial<Pick<Order, "storeId" | "deliveryDate" | "deliverySlot" | "notes">>
+  & Partial<Pick<Order, "storeId" | "customerDni" | "customerEmail" | "deliveryDate" | "deliverySlot" | "notes" | "deliveryNote" | "shippingCost" | "shippingFree">>
   & { requestId: string }
 
 /** Los que creó esta pestaña: de esos no se avisa (components/layout/order-alerts.tsx). */

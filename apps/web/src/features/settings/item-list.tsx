@@ -17,7 +17,7 @@ export function ListCard({ title, description, add, children }: {
     <ContentCard title={title} description={description} bodyClassName="max-h-none">
       {children}
       {add && (
-        <Button variant="primary" className="mt-3 h-11 w-full sm:w-auto" onClick={add.onClick}>
+        <Button variant="primary" className="mt-3 w-full max-md:h-11 sm:w-auto" onClick={add.onClick}>
           <Plus data-icon="inline-start" />
           {add.label}
         </Button>
@@ -66,7 +66,7 @@ export function ItemRow({ leading, name, badge, detail, onEdit, actions }: ItemR
       ) : (
         <div className={row}>{content}</div>
       )}
-      {actions && <div className="flex gap-2 pb-3 *:h-11 *:flex-1 sm:pb-0 sm:*:flex-none">{actions}</div>}
+      {actions && <div className="flex gap-2 pb-3 *:flex-1 max-sm:*:h-11 sm:pb-0 sm:*:flex-none">{actions}</div>}
     </li>
   )
 }

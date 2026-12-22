@@ -39,8 +39,8 @@
     "noneOverdue": "ninguno pasó las {hours} h",
     "seePending": "Ver los por confirmar",
     "short": "Con faltante de stock",
-    "shortNote": "pedidos que hoy no se pueden cumplir",
-    "noneShort": "todos los pedidos tienen su stock",
+    "shortNote": "Pedidos que hoy no se pueden cumplir",
+    "noneShort": "Todos los pedidos tienen su stock",
     "seeShort": "Ver los que faltan"
   },
   "salesTrend": {
@@ -85,7 +85,7 @@
     ]
   },
   "oldest": {
-    "title": "Los que más esperan",
+    "title": "Los pedidos que más esperan",
     "link": "Ver los {count}",
     "claimedByOther": "lo tomó {name}",
     "claimedByMe": "lo tomaste vos",
@@ -111,7 +111,7 @@
     "route": "{from} → {to}"
   },
   "low": {
-    "title": "Artículos bajo el mínimo",
+    "title": "Artículos bajo el mínimo de stock",
     "item": "{store}: {count}",
     "minimum": "mínimo {count}",
     "link": "Ver stock"

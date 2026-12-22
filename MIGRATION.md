@@ -161,7 +161,7 @@ Estado: pendiente · en curso · migrado · verificado
 | Ficha de vendedor | `/vendedores/:sellerId/:tab?` | `features/sellers` | migrado | agente | Pedidos | Tabs Resumen / Pedidos / Catálogo / Actividad / Tienda en la URL; la tienda embebida carga solo al tocar “Cargar la vista previa” |
 | Reportes | `/reportes` | `features/reports` | migrado | agente | fundación | Resumen (indicadores, ventas por vendedor, heatmap de BKlit, pedidos por día apilados, tabla) y calendario mes/semana/día. URL: `?vista=calendario` `?periodo=` `?medida=pedidos` `?cal=semana\|dia` `?fecha=AAAA-MM-DD`. El heatmap está instalado a mano en `src/components/charts/heatmap/`: **no correr** `shadcn add @bklit/heatmap-chart` (pisa `tooltip-box` y `chart-context`) |
 | Configuración | `/configuracion` | `features/settings` | migrado | agente | fundación | Tabs `?seccion=usuarios\|tiendas\|vendedores\|cuenta`. Usuarios solo para administradores; tiendas y vendedores, los demás solo los ven. Se borran solo si nunca se usaron (`FormDialog remove`); desactivar un vendedor cancela sus pedidos sin despachar; los avisos de pedidos se configuran en Mi cuenta. Alertas, avisos y actividad vuelven con Pedix (están en el historial de git) |
-| Exportar | (diálogo) | `features/reports` | migrado | agente | Reportes | 6 reportes, CSV `;` + BOM, decimales con coma, escape de fórmulas. Verificado descargando el archivo |
+| Exportar | (diálogo) | `features/reports` | migrado | agente | Reportes | 6 reportes en Excel (.xlsx), PDF o CSV (`;` + BOM, decimales con coma, escape de fórmulas). Verificado descargando los archivos |
 | Ingreso | `/ingresar` | `features/sign-in` | migrado | principal | fundación | Fuera del shell. Ingreso y registro (queda pendiente hasta que un administrador lo aprueba). Sin sesión, el router manda a `/ingresar?volver=<ruta>` y vuelve ahí al ingresar |
 | PWA | — | config | migrado | principal | todo | Manifest y service worker en `vite.config.ts`; avisa cuando hay versión nueva |
 
@@ -202,7 +202,7 @@ Estado: pendiente · en curso · migrado · verificado
 | `Settings.ignoreExpiry` y `Seller.logo` en el contrato de la API | Configuración | pendiente (`docs/api-contract.md`) |
 | Ancho propio para controles en `Field orientation="responsive"` (hoy `w-28!`) | Configuración | pendiente |
 | Tabs que desbordan en el teléfono: desvanecer el borde para que se note que hay más | revisión | hecho (SmoothTab) |
-| Ruta real del pedido en el admin de Pedix (`${adminUrl}/pedidos/<n>`) | Pedidos | pendiente de confirmar con Pedix |
+| Ruta real del pedido en el admin de Pedix (`${adminUrl}/pedidos/<n>`, se guarda en `externalUrl` al importar) | Pedidos | pendiente de confirmar con Pedix |
 | Cancelar un pedido desde el gestor (hoy simulado con `UndoButton`): confirmar que la API de Pedix lo permita; borrar pedidos no existe en Pedix | Pedidos | pendiente de confirmar con Pedix |
 | Observaciones de pedidos: tabla propia en el backend (`notes`, ver contrato) | Pedidos | pendiente (backend) |
 | Detalle del pedido en modal centrado (en el teléfono sube desde abajo) con Editar (todos los campos) y Remito (imprimir o PDF); lo editado y los remitos se simulan en `src/lib/order-edits.ts` | Pedidos | hecho; con backend: `PATCH /orders/:number` y `POST /orders/:number/remito` |

@@ -3,7 +3,7 @@ import { type Account, CURRENT_USER_ID, getAccount, mutate, type User, type User
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { fill, formatShortDate, initials } from "@/lib/format"
-import { levelOf, MODULES } from "@/lib/permissions"
+import { ACTION_ONLY, levelOf, MODULES } from "@/lib/permissions"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { ItemRow, ListCard } from "./item-list"
@@ -16,7 +16,8 @@ const p = copy.permissions
 const summary = (user: User) =>
   MODULES.flatMap(m => {
     const level = levelOf(user.permissions, m)
-    return level === "none" ? [] : [`${p.modules[m].title}: ${p.summary[level]}`]
+    if (level === "none") return []
+    return [ACTION_ONLY.includes(m) ? p.modules[m].title : `${p.modules[m].title}: ${p.summary[level]}`]
   }).join(" · ") || p.noneShort
 
 interface Editing {

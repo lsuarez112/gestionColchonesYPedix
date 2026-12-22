@@ -19,9 +19,12 @@ import { DesktopTools } from "./desktop-tools"
 import { DraftView } from "./draft-view"
 import { addUnit, pending, unsaved, type Picked } from "./lines"
 import { NotFound, type Say } from "./parts"
-import { documentPickKey, DocumentView, orderPickKey, OrderView } from "./pick-view"
+import { documentPickKey, DocumentView, orderPickKey, OrderView, pickLines } from "./pick-view"
+import { VariantPicker } from "./variant-picker"
 import { ProductView, UnknownCode } from "./product-view"
 import { newDraft, useScanSession, type Draft, type Mode } from "./use-scan-session"
+import { itemLabel, lineKey, unitsBySku } from "@/features/orders/order-rules"
+import { variantChoices, type VariantChoice } from "@/lib/stock"
 import { can } from "@/lib/permissions"
 
 const MODES = Object.keys(copy.modes) as Mode[]
@@ -41,6 +44,8 @@ export default function ScanPage() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
   /** Código que nadie cargó, leído mientras se arma una lista. */
   const [unknown, setUnknown] = useState<string | null>(null)
+  /** Artículo leído del que falta decir la variante. */
+  const [choosing, setChoosing] = useState<Product | null>(null)
   /** Cómo terminó la última lista: se muestra en la lista vacía, donde no tapa nada. */
   const [finished, setFinished] = useState<{ title: string; action: EmptyAction } | null>(null)
 
@@ -73,6 +78,7 @@ export default function ScanPage() {
   const changeMode = (next: Mode) => {
     setSession(s => ({ ...s, mode: next }))
     setUnknown(null)
+    setChoosing(null)
     setFinished(null)
     close()
   }
@@ -87,11 +93,16 @@ export default function ScanPage() {
       const draft = draftOf(s.drafts, type)
       return { ...s, drafts: { ...s.drafts, [type]: { ...draft, ...change(draft) } } }
     })
-  const add = (type: DocumentType, item: Product) => {
-    const before = session.drafts[type]?.lines.find(l => l.sku === item.sku)?.quantity ?? 0
+  const add = (type: DocumentType, item: Product, chosen?: VariantChoice) => {
+    const [only, ...others] = variantChoices(item, type === "entry")
+    const choice = chosen ?? (others.length ? undefined : only)
+    setChoosing(choice ? null : item)
+    if (!choice) return say(true, fill(copy.variant.choose, item))
+    const line = { sku: item.sku, variantId: choice.id }
+    const before = session.drafts[type]?.lines.find(l => lineKey(l) === lineKey(line))?.quantity ?? 0
     setFinished(null)
-    changeDraft(type, d => ({ lines: addUnit(d.lines, item.sku) }))
-    return say(true, `${item.name} · ${before + 1}`)
+    changeDraft(type, d => ({ lines: addUnit(d.lines, line) }))
+    return say(true, `${itemLabel({ name: item.name, variant: choice.name })} · ${before + 1}`)
   }
 
   /** El código desconocido ya es de un artículo: se sigue con lo que se estaba haciendo. */
@@ -104,7 +115,8 @@ export default function ScanPage() {
 
   const setPicked = (key: string, next: Picked | undefined) => setSession(s => ({ ...s, picks: { ...s.picks, [key]: next ?? {} } }))
   const pick = (key: string, code: string) => {
-    const items = (order ?? doc)!.items, found = findProduct(products, code)
+    // Las variantes de un artículo se tildan juntas: comparten su código.
+    const items = pickLines((order ?? doc!).items), found = findProduct(products, code)
     const item = items.find(i => i.sku === found?.sku), name = found?.name ?? code
     if (!item) return say(false, fill(order ? copy.pick.notInOrder : copy.pick.notInDocument, { name }))
     const n = picked[item.sku] ?? 0
@@ -138,7 +150,7 @@ export default function ScanPage() {
       const drafts = { ...s.drafts, [type]: rest.length ? { ...draftOf(s.drafts, type), requestId: newRequestId(), lines: rest } : undefined }
       // Un traslado recién armado ya está contado: queda listo para despachar.
       const key = documentPickKey(saved)
-      return { ...s, drafts, picks: key ? { ...s.picks, [key]: Object.fromEntries(saved.items.map(i => [i.sku, i.quantity])) } : s.picks }
+      return { ...s, drafts, picks: key ? { ...s.picks, [key]: Object.fromEntries(unitsBySku(saved.items).map(i => [i.sku, i.quantity])) } : s.picks }
     })
     say(true, fill(copy.draft.saved, saved))
     if (saved.type === "transfer") return open({ kind: "document", id: saved.id })
@@ -174,7 +186,7 @@ export default function ScanPage() {
       <h1 className="sr-only">Escanear</h1>
       {/* Al bajar por la lista, lo de arriba se esconde tras la barra y la cámara queda a la vista. */}
       <div className="sticky -top-15 z-10 -mx-4 -mt-6 flex flex-col gap-2 bg-background/90 px-4 pt-3 pb-2 backdrop-blur-md md:-top-9 md:mx-0 md:mt-0 md:rounded-xl md:p-0 lg:top-18 lg:bg-transparent lg:backdrop-blur-none">
-        {lists && <ToggleGroup aria-label={copy.modesLabel} value={[target && target.kind !== "product" ? "" : mode]} onValueChange={v => changeMode((v[0] as Mode | undefined) ?? session.mode)} spacing={1} className="grid w-full grid-cols-5">
+        {lists && <ToggleGroup data-tour="scan-modes" aria-label={copy.modesLabel} value={[target && target.kind !== "product" ? "" : mode]} onValueChange={v => changeMode((v[0] as Mode | undefined) ?? session.mode)} spacing={1} className="grid w-full grid-cols-5">
           {MODES.map(m => {
             const Icon = m === "consult" ? ScanSearch : DOCUMENT_ICONS[m], lines = m === "consult" ? 0 : (session.drafts[m]?.lines.length ?? 0)
             return (
@@ -199,6 +211,15 @@ export default function ScanPage() {
             onClose={() => setUnknown(null)}
             onCreate={() => setCreating(unknown)}
             onAssigned={resolve}
+          />
+        )}
+        {choosing && mode !== "consult" && (
+          <VariantPicker
+            product={choosing}
+            choices={variantChoices(choosing, mode === "entry")}
+            storeId={draftOf(session.drafts, mode).storeId}
+            onPick={choice => add(mode, choosing, choice)}
+            onClose={() => setChoosing(null)}
           />
         )}
         {product && (

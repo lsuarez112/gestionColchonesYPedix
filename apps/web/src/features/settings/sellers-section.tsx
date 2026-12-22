@@ -64,7 +64,7 @@ function SellerDialog({ seller, sellers, stores, onClosed }: { seller: Seller | 
   // Los mismos que cancela la API: con la mercadería ya afuera, el pedido sigue su curso.
   const cancels = deactivating ? orders.filter(o => o.sellerId === seller.id && (o.status === "pending" || o.status === "confirmed")).length : 0
   // Desactivar cancela pedidos: pide también ese permiso. Reactivar, no.
-  const canToggle = !seller?.active || can("orders", "edit")
+  const canToggle = !seller?.active || can("cancel", "edit")
   const choices = stores.filter(s => s.active || seller?.storeIds.includes(s.id))
   // El primer color que no usa nadie. Fijo mientras está abierto: releer los datos no lo cambia.
   const [color] = useState(() => ({ series: seller?.series ?? SERIES.find(n => !sellers.some(s => !s.color && s.series === n)) ?? 1, color: seller?.color ?? null }))
@@ -74,6 +74,7 @@ function SellerDialog({ seller, sellers, stores, onClosed }: { seller: Seller | 
     if (!storeIds.length) throw new Error(t.storesRequired)
     const body = {
       name: data.get("name"),
+      publicName: data.get("publicName"),
       zone: data.get("zone"),
       contactName: data.get("contactName"),
       phone: toWhatsApp(String(data.get("phone"))),
@@ -114,6 +115,7 @@ function SellerDialog({ seller, sellers, stores, onClosed }: { seller: Seller | 
             <div className="col-span-2">
               <TextField name="name" label={t.name} defaultValue={seller?.name} autoComplete="off" maxLength={120} required />
             </div>
+            <TextField name="publicName" label={t.publicName} hint={t.publicNameHint} defaultValue={seller?.publicName} autoComplete="off" maxLength={120} />
             <TextField name="phone" type="tel" label={t.phone} placeholder={t.phonePlaceholder} defaultValue={seller?.phone && formatPhone(seller.phone)} autoComplete="off" maxLength={40} />
             <TextField name="contactName" label={t.contactName} defaultValue={seller?.contactName} autoComplete="off" maxLength={120} />
             <TextField name="zone" label={t.zone} defaultValue={seller?.zone} autoComplete="off" maxLength={120} />

@@ -125,15 +125,15 @@ export function DataTable<TData extends RowData>({
   return (
     <div className="flex flex-col gap-3">
       {showToolbar && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="filters" className="flex flex-wrap items-center gap-2 md:[&_[data-slot=select-trigger]]:max-w-64">
           {search && (
-            <SearchField label={search.placeholder} value={globalFilter} onChange={setGlobalFilter} className="w-full sm:w-64" />
+            <SearchField label={search.placeholder} value={globalFilter} onChange={setGlobalFilter} />
           )}
           {filters?.(table)}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
+      <div data-tour="table" className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
         <Table
           aria-label={label}
           // Escritorio: el encabezado queda fijo y el scroll es de la tabla. Teléfono: scroll de la página.

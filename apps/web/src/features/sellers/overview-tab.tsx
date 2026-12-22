@@ -1,5 +1,6 @@
 import { Link } from "react-router"
 import { ChevronRight, PackageSearch } from "lucide-react"
+import { RollingNumber } from "@/components/domain/rolling-number"
 import { getProducts, useData } from "@/api"
 import type { Order, Seller, Settings } from "@/api/types"
 import { Bar } from "@/components/charts/bar"
@@ -60,7 +61,8 @@ export function OverviewTab({ seller, orders, settings, period }: OverviewProps)
       <StatGrid className="xl:grid-cols-5">
         <StatCard
           label={t.sales}
-          value={show(formatCurrency(stats.sales))}
+          value={unknown ? show(0) : stats.sales}
+          format="currency"
           change={unknown ? undefined : percentChange(stats.sales, previous.sales)}
           footnote={unknown ? undefined : against}
           chart={unknown ? undefined : <AreaSparkline data={perDay} dataKey="sales" color={color} height={36} interactive={false} />}
@@ -69,7 +71,7 @@ export function OverviewTab({ seller, orders, settings, period }: OverviewProps)
         />
         <StatCard
           label={t.orders}
-          value={show(stats.orders)}
+          value={unknown ? show(0) : stats.orders}
           change={unknown ? undefined : percentChange(stats.orders, previous.orders)}
           footnote={unknown ? undefined : against}
           chart={unknown ? undefined : <LineSparkline data={perDay} dataKey="orders" color={color} height={36} interactive={false} />}
@@ -78,7 +80,8 @@ export function OverviewTab({ seller, orders, settings, period }: OverviewProps)
         />
         <StatCard
           label={t.ticket}
-          value={unknown ? show(0) : stats.orders ? formatCurrency(stats.averageTicket) : "—"}
+          value={unknown ? show(0) : stats.orders ? stats.averageTicket : "—"}
+          format="currency"
           change={unknown ? undefined : percentChange(stats.averageTicket, previous.averageTicket)}
           footnote={unknown ? undefined : against}
           to={ordersLink(period, seller.id)}
@@ -89,7 +92,7 @@ export function OverviewTab({ seller, orders, settings, period }: OverviewProps)
           value={
             unknown ? show(0) : (
               <>
-                {stats.cancelled} <span className="text-sm font-normal text-muted-foreground">{fill(t.cancelledOf, { total: stats.orders })}</span>
+                <RollingNumber value={stats.cancelled} /> <span className="text-sm font-normal text-muted-foreground">{fill(t.cancelledOf, { total: stats.orders })}</span>
               </>
             )
           }
@@ -97,7 +100,7 @@ export function OverviewTab({ seller, orders, settings, period }: OverviewProps)
           to={ordersLink(period, seller.id) + "&estado=cancelled"}
           linkLabel={t.seeCancelled}
         />
-        <StatCard label={t.share} value={total ? formatPercent((stats.sales / total) * 100) : "—"} footnote={t.shareNote} to={"/reportes?periodo=" + period} linkLabel={t.seeReports} />
+        <StatCard label={t.share} value={total ? (stats.sales / total) * 100 : "—"} format="percent" footnote={t.shareNote} to={"/reportes?periodo=" + period} linkLabel={t.seeReports} />
       </StatGrid>
 
       <div className="grid gap-4 lg:grid-cols-3">

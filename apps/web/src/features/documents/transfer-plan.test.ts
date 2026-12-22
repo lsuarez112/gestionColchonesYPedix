@@ -3,8 +3,8 @@ import { test } from "node:test"
 import type { Product, StockDocument } from "../../api/types.ts"
 import { bestOrigin, pendingNeeds } from "./transfer-plan.ts"
 
-const product = (sku: string, stock: Record<string, [number, number]>) =>
-  ({ sku, stock: Object.entries(stock).map(([storeId, [onHand, reserved]]) => ({ storeId, onHand, reserved })) }) as Product
+const levels = (stock: Record<string, [number, number]>) => Object.entries(stock).map(([storeId, [onHand, reserved]]) => ({ storeId, onHand, reserved }))
+const product = (sku: string, stock: Record<string, [number, number]>) => ({ sku, stock: levels(stock), variants: [] }) as unknown as Product
 
 const products = [
   product("A", { centro: [5, 4], norte: [2, 0], sur: [9, 9] }),
@@ -14,7 +14,14 @@ const products = [
 test("propone la tienda que más unidades cubre, sin pasar su disponible", () => {
   const best = bestOrigin([{ sku: "A", missing: 2 }, { sku: "B", missing: 2 }], products, ["norte", "centro", "sur"])
   assert.equal(best?.storeId, "centro")
-  assert.deepEqual(best?.items, [{ sku: "A", quantity: 1 }, { sku: "B", quantity: 2 }])
+  assert.deepEqual(best?.items, [{ sku: "A", variantId: null, quantity: 1 }, { sku: "B", variantId: null, quantity: 2 }])
+})
+
+test("de un artículo con variantes manda solo de la que falta", () => {
+  const variant = (id: number, stock: Record<string, [number, number]>) => ({ id, name: `${id}`, price: null, active: true, stock: levels(stock) })
+  const mattress = { ...product("C", { centro: [9, 0], norte: [2, 0] }), variants: [variant(1, { centro: [8, 0], norte: [0, 0] }), variant(2, { centro: [1, 0], norte: [2, 0] })] }
+  const best = bestOrigin([{ sku: "C", variantId: 2, missing: 2 }], [mattress], ["centro", "norte"])
+  assert.deepEqual(best, { storeId: "norte", items: [{ sku: "C", variantId: 2, quantity: 2 }], units: 2 })
 })
 
 test("sin disponible en ningún lado, no propone nada", () => {

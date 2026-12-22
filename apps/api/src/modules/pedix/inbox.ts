@@ -9,9 +9,10 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max } from "drizzl
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { orderItems, orders, pedixEvents, pedixProductLinks, products, salesOrders, sellers } from "../../db/schema.ts";
+import { orderItems, orders, pedixEvents, pedixProductLinks, products, productVariants, salesOrders, sellers } from "../../db/schema.ts";
 import { ApiError, daysAgo, idParam, notFound, padNumber, parse, sku } from "../manager/http.ts";
 import { createOrder, type NewOrder } from "../manager/orders.ts";
+import { lineVariants } from "../manager/variants.ts";
 
 type InboxOrder = typeof orders.$inferSelect;
 type InboxItem = typeof orderItems.$inferSelect;
@@ -42,24 +43,33 @@ const itemName = (item: InboxItem) =>
 
 const linkKey = (productId: string, presentation: string) => JSON.stringify([productId, presentation]);
 
-/** Cada renglón con el artículo del gestor que le toca, o `sku: null` si hay que vincularlo. */
+/** Cada renglón con el artículo (y la variante) del gestor que le toca, o `sku: null` si hay que vincularlo. */
 async function matchItems(db: Db, establishmentId: string, items: InboxItem[]) {
   const links = await db.select().from(pedixProductLinks).where(eq(pedixProductLinks.establishmentId, establishmentId));
-  const linked = new Map(links.map((l) => [linkKey(l.productId, l.presentation), l.sku]));
+  const linked = new Map(links.map((l) => [linkKey(l.productId, l.presentation), l]));
   const keyed = items.map((item) => ({
     item,
     productId: item.productId ?? item.productName ?? "",
     presentation: presentationKey(item.selectedPresentation),
   }));
   const codes = [...new Set([...keyed.map((k) => k.productId.trim().toUpperCase()), ...links.map((l) => l.sku)])];
+  const variantIds = links.flatMap((l) => l.variantId ?? []);
+  const variantPrices = new Map(
+    variantIds.length === 0
+      ? []
+      : (await db.select().from(productVariants).where(inArray(productVariants.id, variantIds))).map((v) => [v.id, v.price]),
+  );
   const catalog = new Map(
     codes.length === 0 ? [] : (await db.select().from(products).where(inArray(products.sku, codes))).map((p) => [p.sku, p]),
   );
   return keyed.map((k) => {
     const direct = k.productId.trim().toUpperCase();
     // Con presentación, el mismo código puede ser varios artículos (140 y 160): hace falta vincular cada una.
-    const found = linked.get(linkKey(k.productId, k.presentation)) ?? (k.presentation === "" && catalog.has(direct) ? direct : null);
-    return { ...k, sku: found, listPrice: found === null ? 0 : catalog.get(found)!.price };
+    const link = linked.get(linkKey(k.productId, k.presentation));
+    const found = link?.sku ?? (k.presentation === "" && catalog.has(direct) ? direct : null);
+    const variantId = link?.variantId ?? null;
+    const listPrice = found === null ? 0 : ((variantId === null ? null : variantPrices.get(variantId)) ?? catalog.get(found)!.price);
+    return { ...k, sku: found, variantId, listPrice };
   });
 }
 
@@ -75,26 +85,19 @@ function optionsText(item: InboxItem): string {
     .join(", ");
 }
 
-/** Lo que el gestor no tiene dónde guardar (opciones, envío, cupón) queda escrito en la nota del pedido. */
-function notesOf(order: InboxOrder, items: InboxItem[], sum: number): string | null {
-  const lines = [
-    order.observations,
-    ...items.map((i) => {
-      const extra = [optionsText(i), i.details, i.observations].filter(Boolean).join("; ");
-      return extra && `${itemName(i)}: ${extra}`;
-    }),
-    order.finalAmount !== null && order.finalAmount !== sum
-      ? `Total en Pedix: ${pesos(order.finalAmount)} (envío ${pesos(order.deliveryCost ?? 0)}, descuento ${pesos(order.couponDiscount ?? 0)})`
-      : null,
-  ];
-  return lines.filter(Boolean).join("\n").slice(0, 2000) || null;
+/** Las aclaraciones de un renglón: opciones elegidas ("Con funda"), detalle y observación. */
+const detailsOf = (item: InboxItem) => [optionsText(item), item.details, item.observations].filter(Boolean).join("; ").slice(0, 300) || null;
+
+/** Lo que el gestor no tiene dónde guardar (el cupón) queda en la nota del equipo. */
+function notesOf(order: InboxOrder): string | null {
+  return order.couponDiscount ? `Cupón de Pedix: ${pesos(order.couponDiscount)} de descuento.` : null;
 }
 
 /** Arma el pedido del gestor, o dice qué falta para poder crearlo. */
 async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
   const problems: string[] = [];
   const [seller] = await db
-    .select({ id: sellers.id, name: sellers.name, active: sellers.active })
+    .select({ id: sellers.id, name: sellers.name, active: sellers.active, adminUrl: sellers.adminUrl })
     .from(sellers)
     .where(eq(sellers.pedixEstablishmentId, order.establishmentId));
   if (!seller) problems.push(`Ningún vendedor tiene la cuenta de Pedix ${order.establishmentId}.`);
@@ -107,16 +110,18 @@ async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
     problems.push(`Falta vincular el artículo "${name}".`);
   }
 
-  // Un artículo va una sola vez por pedido: los renglones repetidos se juntan, con el precio promedio.
-  const merged = new Map<string, { quantity: number; amount: number }>();
-  for (const { item, sku: code, listPrice } of matched) {
+  // Un artículo (o variante) va una sola vez por pedido: los renglones repetidos se juntan, con el precio promedio.
+  const merged = new Map<string, { sku: string; variantId: number | null; quantity: number; amount: number; details: string[] }>();
+  for (const { item, sku: code, variantId, listPrice } of matched) {
     const quantity = item.qty ?? 0;
     const price = item.price ?? listPrice;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100_000 || price < 0) {
       problems.push(`"${itemName(item)}" trae una cantidad o un precio que no se puede usar.`);
     } else if (code !== null) {
-      const line = merged.get(code) ?? { quantity: 0, amount: 0 };
-      merged.set(code, { quantity: line.quantity + quantity, amount: line.amount + price * quantity });
+      const key = `${code} ${variantId ?? ""}`;
+      const line = merged.get(key) ?? { sku: code, variantId, quantity: 0, amount: 0, details: [] };
+      const details = detailsOf(item);
+      merged.set(key, { ...line, quantity: line.quantity + quantity, amount: line.amount + price * quantity, details: details ? [...line.details, details] : line.details });
     }
   }
 
@@ -134,11 +139,19 @@ async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
 
   if (problems.length > 0 || !seller || !paymentMethod) return { seller, matched, problems, input: null };
 
-  const lines = [...merged].map(([code, l]) => ({ sku: code, quantity: l.quantity, price: round(l.amount / l.quantity) }));
+  const lines = [...merged.values()].map((l) => ({
+    sku: l.sku,
+    variantId: l.variantId,
+    quantity: l.quantity,
+    price: round(l.amount / l.quantity),
+    details: l.details.join(" · ").slice(0, 300) || null,
+  }));
   const isDelivery = order.isDelivery ?? Boolean(order.customerAddress);
   const input: NewOrder = {
     source: "pedix",
     externalRef: order.pedixOrderId,
+    // PENDIENTE: confirmar con Pedix la ruta real del pedido en su admin (MIGRATION.md).
+    externalUrl: seller.adminUrl ? `${seller.adminUrl.replace(/\/+$/, "")}/pedidos/${encodeURIComponent(order.pedixOrderId)}` : null,
     createdAt: order.createdAtPedix ?? order.createdAt,
     sellerId: seller.id,
     customerName: order.customerName?.trim().slice(0, 120) || "Sin nombre",
@@ -146,7 +159,11 @@ async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
     customerAddress: isDelivery ? order.customerAddress?.trim().slice(0, 300) || null : null,
     deliveryMethod: isDelivery ? "delivery" : "pickup",
     paymentMethod,
-    notes: notesOf(order, items, round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0))),
+    deliveryNote: order.observations?.trim().slice(0, 1000) || null,
+    // El envío entra como un renglón más: así el total coincide con el que vio el cliente.
+    shippingCost: isDelivery ? (order.deliveryCost ?? 0) : 0,
+    externalTotal: order.finalAmount ?? null,
+    notes: notesOf(order),
     items: lines,
   };
   return { seller, matched, problems, input };
@@ -199,7 +216,9 @@ export async function importPending(db: Db, establishmentId?: string) {
 }
 
 const productRef = z.object({ productId: z.string().min(1).max(300), presentation: z.string().max(2000).default("") });
-const resolveBody = z.object({ links: z.array(productRef.extend({ sku })).max(200).default([]) });
+const resolveBody = z.object({
+  links: z.array(productRef.extend({ sku, variantId: z.number().int().positive().nullish() })).max(200).default([]),
+});
 const unlinkBody = productRef.extend({ establishmentId: z.string().min(1).max(200) });
 
 /** /api/pedix: lo que llegó por el webhook y todavía no es un pedido del gestor. */
@@ -234,6 +253,7 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
           name: itemName(m.item),
           quantity: m.item.qty,
           sku: m.sku,
+          variantId: m.variantId,
         })),
       });
     }
@@ -255,16 +275,17 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
     if (links.length > 0) {
       const matched = await matchItems(db, order.establishmentId, await itemsOf(db, id));
       await db.transaction(async (tx) => {
+        await lineVariants(tx, links);
         for (const link of links) {
           const own = matched.find((m) => m.productId === link.productId && m.presentation === link.presentation);
           if (!own) throw notFound("ese artículo en el pedido de Pedix");
-          const row = { ...link, establishmentId: order.establishmentId, name: itemName(own.item) };
+          const row = { ...link, variantId: link.variantId ?? null, establishmentId: order.establishmentId, name: itemName(own.item) };
           await tx
             .insert(pedixProductLinks)
             .values(row)
             .onConflictDoUpdate({
               target: [pedixProductLinks.establishmentId, pedixProductLinks.productId, pedixProductLinks.presentation],
-              set: { sku: row.sku, name: row.name },
+              set: { sku: row.sku, variantId: row.variantId, name: row.name },
             });
         }
       });
@@ -296,6 +317,7 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
         presentation: pedixProductLinks.presentation,
         name: pedixProductLinks.name,
         sku: pedixProductLinks.sku,
+        variantId: pedixProductLinks.variantId,
         sellerId: sellers.id,
       })
       .from(pedixProductLinks)

@@ -5,6 +5,7 @@ import { ContentCard } from "@/components/domain/content-card"
 import { EmptyState } from "@/components/domain/empty-state"
 import { TextField } from "@/components/domain/text-field"
 import { BackgroundLines } from "@/components/layout/background-lines"
+import { BrandMark } from "@/components/layout/brand-mark"
 import { NAV } from "@/components/layout/navigation"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
@@ -57,11 +58,11 @@ export default function Page() {
   return (
     <>
       <BackgroundLines />
-      {/* En el teléfono arranca arriba: el teclado no tapa el botón. */}
-      <main className="flex min-h-dvh flex-col items-center gap-6 px-4 py-8 md:justify-center">
+      {/* La tarjeta va al centro exacto, en cualquier pantalla; el logo, arriba. */}
+      <main className="grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center gap-6 px-4 py-8">
         <h1 className="sr-only">{`${t.title} · ${NAV.appName}`}</h1>
-        <div className="flex items-center gap-2.5">
-          <b className="grid size-9 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">{NAV.brand.initials}</b>
+        <div className="flex items-center gap-2.5 self-end">
+          <BrandMark className="size-9" />
           <span className="leading-tight">
             <span className="block text-sm font-semibold">{NAV.brand.name}</span>
             <small className="block text-xs text-muted-foreground">{NAV.brand.subtitle}</small>

@@ -4,6 +4,7 @@ import { getAccount, getOrders, getSellers, getStores, useData } from "@/api"
 import { EmptyState } from "@/components/domain/empty-state"
 import { CardRail } from "@/components/kokonutui/carousel-cards"
 import { PageHeader, Section } from "@/components/domain/page-header"
+import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -16,7 +17,7 @@ import { PERIODS, sortByAttention, storeNames, usePeriod } from "./sellers-data"
 /** Desde cuántos vendedores el escritorio pasa de grilla a carrusel (una fila de la grilla son 4). */
 const RAIL_FROM = 4
 
-/** Vendedores: una tarjeta por cada uno (los que necesitan atención primero) y la tabla "El día por vendedor". */
+/** Vendedores: la tabla "El día por vendedor" y, debajo, una tarjeta por cada uno (los que necesitan atención primero). */
 export default function Page() {
   const sellers = useData(getSellers)
   const orders = useData(getOrders)
@@ -54,6 +55,13 @@ export default function Page() {
         }
       />
 
+      {/* El resumen va primero: su forma no cambia, y las tarjetas debajo sí crecen con los vendedores. */}
+      <Section title={copy.day.title} description={copy.day.description} className="mt-0">
+        <DayTable sellers={sorted} orders={orders} settings={settings} period={period} />
+      </Section>
+
+      <Separator className="my-8 bg-foreground/8" />
+
       {/* Pocos: grilla. Muchos (más de una fila en escritorio, o más de dos en el teléfono, donde
           apiladas ocupan varias pantallas): carrusel, con los que necesitan atención primero. */}
       {useRail ? (
@@ -63,10 +71,6 @@ export default function Page() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{cards}</div>
       )}
-
-      <Section title={copy.day.title} description={copy.day.description} className="mt-8">
-        <DayTable sellers={sorted} orders={orders} settings={settings} period={period} />
-      </Section>
     </>
   )
 }

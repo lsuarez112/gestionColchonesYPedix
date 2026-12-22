@@ -8,8 +8,9 @@ import { sellerColor } from "@/components/domain/seller-avatar"
 import { StatCard, StatGrid } from "@/components/domain/stat-card"
 import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/status-badges"
 import { Button } from "@/components/ui/button"
-import { fill, formatCurrency, formatLongDate, plural } from "@/lib/format"
+import { fill, formatLongDate, plural } from "@/lib/format"
 import { offlineSellers, pendingOrders, percentChange, waitMinutes } from "@/lib/metrics"
+import { itemLabel } from "@/features/orders/order-rules"
 import { can } from "@/lib/permissions"
 import { shortages } from "@/lib/stock"
 import { SalesBySellerCard, WaitingCard } from "./charts"
@@ -73,7 +74,7 @@ export default function Page() {
       <PageHeader
         title={copy.title}
         description={orders.length ? `${formatLongDate(new Date())} · ${parts.length ? `${parts.join(", ")}.` : copy.nothingUrgent}` : formatLongDate(new Date())}
-        actions={ready && can("orders", "edit") && <Button variant="primary" className="max-md:h-11" nativeButton={false} render={<Link to="/pedidos?nuevo=1" />}><Plus />{copy.new}</Button>}
+        actions={ready && can("orders", "edit") && <Button variant="primary" className="max-md:h-11" nativeButton={false} render={<Link to="/pedidos/nuevo" />}><Plus />{copy.new}</Button>}
       />
       <OfflineBanner offline={offline} />
 
@@ -85,7 +86,7 @@ export default function Page() {
               { id: "seller", done: sellerList.length > 0, to: "/configuracion?seccion=vendedores", adminOnly: true },
               { id: "product", done: products.length > 0, to: "/stock?nuevo=1", allowed: can("stock", "edit") },
               { id: "stock", done: products.some(p => p.stock.some(x => x.onHand > 0)), to: "/documentos?nuevo=entry", allowed: can("documents", "edit") },
-              { id: "order", done: orders.length > 0, to: "/pedidos?nuevo=1", allowed: can("orders", "edit") },
+              { id: "order", done: orders.length > 0, to: "/pedidos/nuevo", allowed: can("orders", "edit") },
             ]}
           />
         </div>
@@ -95,7 +96,8 @@ export default function Page() {
         <StatGrid className="mb-4 xl:grid-cols-4">
           <StatCard
             label={k.sales}
-            value={formatCurrency(today.sales)}
+            value={today.sales}
+            format="currency"
             change={percentChange(today.sales, yesterday.sales)}
             footnote={k.vsYesterday}
             chart={<AreaSparkline data={trend} dataKey="sales" color="var(--chart-total)" height={36} interactive={false} />}
@@ -164,7 +166,7 @@ export default function Page() {
             id: d.number,
             to: `/documentos?documento=${d.id}`,
             title: fill(copy.transfers.route, { from: storeName(d.fromStoreId), to: storeName(d.toStoreId) }),
-            detail: `${d.number} · ${d.items.map(i => `${i.quantity} × ${i.name}`).join(", ")}`,
+            detail: `${d.number} · ${d.items.map(i => `${i.quantity} × ${itemLabel(i)}`).join(", ")}`,
             aside: <DocumentStatusBadge status={d.status} />,
           }))}
         />

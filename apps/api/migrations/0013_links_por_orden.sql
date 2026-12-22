@@ -1,0 +1,1 @@
+ALTER TABLE "payment_links" RENAME COLUMN "preference_id" TO "mp_order_id";

@@ -6,6 +6,8 @@ import type { Product } from "@/api/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { findProduct } from "@/lib/codes"
+import { itemLabel, lineKey } from "@/features/orders/order-rules"
+import type { VariantChoice } from "@/lib/stock"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { searchProducts } from "./stock-utils"
@@ -17,6 +19,7 @@ const MAX_QUANTITY = 99_999
 /** `quantity` null: falta escribirla (en un conteo no hay un valor por defecto seguro). */
 export interface DraftItem {
   sku: string
+  variantId?: number | null
   quantity: number | null
 }
 
@@ -25,27 +28,40 @@ export interface ItemNote {
   error?: boolean
 }
 
-export function ItemEditor({ products, items, onChange, note, count = false, invalid = false }: {
+/** Sin `choices`, el artículo entero: en las etiquetas no hay variantes. */
+const WHOLE: VariantChoice[] = [{ id: null, name: "" }]
+const wholeOnly = () => WHOLE
+
+export function ItemEditor({ products, items, onChange, choices = wholeOnly, initialQuery = "", note, count = false, invalid = false }: {
   products: Product[]
   items: DraftItem[]
   onChange: (items: DraftItem[]) => void
-  /** Aclaración por artículo (lo disponible, lo que falta). Sin cantidad en los resultados de la búsqueda. */
-  note?: (product: Product, quantity: number | null) => ItemNote | null
+  /** Con qué variantes se puede cargar cada artículo: va un resultado por cada una. */
+  choices?: (product: Product) => VariantChoice[]
+  /** Arranca con esta búsqueda abierta: para elegir la variante del artículo con que se llegó. */
+  initialQuery?: string
+  /** Aclaración por renglón (lo disponible, lo que falta). Sin cantidad en los resultados de la búsqueda. */
+  note?: (product: Product, variantId: number | null, quantity: number | null) => ItemNote | null
   /** Conteo: el cero vale y lo agregado arranca sin cantidad. */
   count?: boolean
   invalid?: boolean
 }) {
-  const [query, setQuery] = useState("")
-  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState(initialQuery)
+  const [open, setOpen] = useState(!!initialQuery)
   const [announcement, setAnnouncement] = useState("")
+  const labelOf = (product: Product, choice: VariantChoice) =>
+    itemLabel({ name: product.name, variant: choice.name || (choices !== wholeOnly && product.variants.length ? t.unsplit : "") })
   const results = searchProducts(products.filter(p => p.active || p.stock.some(s => s.onHand > 0)), query)
+    .slice(0, MAX_RESULTS + 1)
+    .flatMap(product => choices(product).map(choice => ({ product, choice })))
 
-  const setQuantity = (sku: string, quantity: number | null) => onChange(items.map(i => (i.sku === sku ? { sku, quantity } : i)))
-  const add = (product: Product) => {
-    const current = items.find(i => i.sku === product.sku)
-    if (current) setQuantity(product.sku, (current.quantity ?? 0) + 1)
-    else onChange([{ sku: product.sku, quantity: count ? null : 1 }, ...items])
-    setAnnouncement(t.added.replace("{name}", product.name))
+  const setQuantity = (key: string, quantity: number | null) => onChange(items.map(i => (lineKey(i) === key ? { ...i, quantity } : i)))
+  const add = ({ product, choice }: (typeof results)[number]) => {
+    const line = { sku: product.sku, variantId: choice.id }
+    const current = items.find(i => lineKey(i) === lineKey(line))
+    if (current) setQuantity(lineKey(line), (current.quantity ?? 0) + 1)
+    else onChange([{ ...line, quantity: count ? null : 1 }, ...items])
+    setAnnouncement(t.added.replace("{name}", labelOf(product, choice)))
     setQuery("")
     setOpen(false) // a la vista lo que se agregó; escribir o tocar el buscador los abre de nuevo
   }
@@ -56,8 +72,14 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
     }
     if (event.key !== "Enter") return
     event.preventDefault() // no envía el formulario
-    const product = query.trim() ? (findProduct(products, query) ?? results[0]) : undefined
-    if (product) add(product)
+    if (!query.trim()) return
+    const product = findProduct(products, query) ?? results[0]?.product
+    const [choice, ...others] = product ? choices(product) : []
+    if (!product || !choice) return
+    if (!others.length) return add({ product, choice })
+    // El código no dice cuál variante es: quedan a la vista para tocar una.
+    setQuery(product.sku)
+    setOpen(true)
   }
 
   return (
@@ -91,17 +113,18 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
             onMouseDown={e => e.preventDefault()}
             className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto overscroll-contain rounded-lg bg-popover p-1 shadow-md ring-1 ring-foreground/10"
           >
-            {results.slice(0, MAX_RESULTS).map(product => {
-              const info = note?.(product, null)
+            {results.slice(0, MAX_RESULTS).map(result => {
+              const { product, choice } = result
+              const info = note?.(product, choice.id, null)
               return (
-                <li key={product.sku}>
+                <li key={lineKey({ sku: product.sku, variantId: choice.id })}>
                   <button
                     type="button"
-                    onClick={() => add(product)}
+                    onClick={() => add(result)}
                     className="flex min-h-11 w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted active:bg-muted"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block leading-snug">{product.name}</span>
+                      <span className="block leading-snug">{labelOf(product, choice)}</span>
                       <span className="block text-xs text-muted-foreground">
                         <span className="font-mono">{product.sku}</span>
                         {info && ` · ${info.text}`}
@@ -121,13 +144,14 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
 
       {items.length > 0 && (
         <ul className="flex flex-col divide-y rounded-xl ring-1 ring-foreground/10">
-          {items.map(({ sku, quantity }) => {
+          {items.map(item => {
+            const { sku, variantId = null, quantity } = item, key = lineKey(item)
             const product = products.find(p => p.sku === sku)
-            const name = product?.name ?? sku
-            const info = product && note?.(product, quantity)
+            const name = product ? labelOf(product, { id: variantId, name: product.variants.find(v => v.id === variantId)?.name ?? "" }) : sku
+            const info = product && note?.(product, variantId, quantity)
             const last = (quantity ?? 0) <= (count ? 0 : 1)
             return (
-              <li key={sku} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5 pr-2 pl-3">
+              <li key={key} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5 pr-2 pl-3">
                 <span className="w-full text-sm leading-snug font-medium">{name}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-xs text-muted-foreground">{sku}</span>
@@ -139,7 +163,7 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
                   size="icon"
                   className="size-11"
                   aria-label={(last ? t.remove : t.less).replace("{name}", name)}
-                  onClick={() => (last ? onChange(items.filter(i => i.sku !== sku)) : setQuantity(sku, quantity! - 1))}
+                  onClick={() => (last ? onChange(items.filter(i => i !== item)) : setQuantity(key, quantity! - 1))}
                 >
                   {last ? <Trash2 /> : <Minus />}
                 </Button>
@@ -148,7 +172,7 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
                   value={quantity ?? ""}
                   onChange={e => {
                     const digits = e.target.value.replace(/\D/g, "")
-                    setQuantity(sku, digits ? Math.min(Number(digits), MAX_QUANTITY) : null)
+                    setQuantity(key, digits ? Math.min(Number(digits), MAX_QUANTITY) : null)
                   }}
                   onFocus={e => e.currentTarget.select()}
                   onKeyDown={e => { if (e.key === "Enter") e.preventDefault() }}
@@ -162,7 +186,7 @@ export function ItemEditor({ products, items, onChange, note, count = false, inv
                   size="icon"
                   className="size-11"
                   aria-label={t.plus.replace("{name}", name)}
-                  onClick={() => setQuantity(sku, Math.min((quantity ?? 0) + 1, MAX_QUANTITY))}
+                  onClick={() => setQuantity(key, Math.min((quantity ?? 0) + 1, MAX_QUANTITY))}
                 >
                   <Plus />
                 </Button>

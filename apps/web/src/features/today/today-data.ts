@@ -1,6 +1,7 @@
 // Cálculos del dashboard de Hoy. Sin JSX: todo sale de los datos y de las reglas de @/lib/metrics.
 import type { Order, Product, Seller, Settings, Store } from "@/api/types"
 import { isOpen } from "@/features/orders/order-rules"
+import { slotHour } from "@/features/orders/slot-field"
 import { stockProblem } from "@/features/stock/stock-utils"
 import { daysAgo } from "@/lib/format"
 import { dailySeries, pendingOrders, summarize, waitMinutes } from "@/lib/metrics"
@@ -56,7 +57,7 @@ export function dueOrders(orders: Order[]) {
   return orders
     .filter(o => isOpen(o) && o.deliveryDate && o.deliveryDate <= today)
     .map(order => ({ order, late: order.deliveryDate! < today }))
-    .sort((a, b) => `${a.order.deliveryDate} ${a.order.deliverySlot ?? "~"}`.localeCompare(`${b.order.deliveryDate} ${b.order.deliverySlot ?? "~"}`, undefined, { numeric: true }))
+    .sort((a, b) => a.order.deliveryDate!.localeCompare(b.order.deliveryDate!) || slotHour(a.order.deliverySlot) - slotHour(b.order.deliverySlot))
 }
 
 /** Artículos con alguna tienda bajo el mínimo, y cuánto queda disponible en cada una de esas tiendas. */

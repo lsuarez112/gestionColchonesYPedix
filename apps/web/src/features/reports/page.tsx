@@ -58,7 +58,7 @@ export default function Page() {
   useEffect(() => {
     if (wantsExport) update({ exportar: null })
   })
-  const [exportOptions, setExportOptions] = useState<ExportOptions>({ type: "sellers", period: "d30", sellerId: ALL_SELLERS, group: "day", from: isoDate(addDays(data.today, -29)), to: isoDate(data.today) })
+  const [exportOptions, setExportOptions] = useState<ExportOptions>({ type: "sellers", period: "d30", sellerId: ALL_SELLERS, group: "day", format: "excel", from: isoDate(addDays(data.today, -29)), to: isoDate(data.today) })
 
   // Desde el calendario se propone exportar justo lo que se está viendo (ese mes, esa semana o ese día).
   const openExport = (preset: Partial<ExportOptions>) => { setExportOptions(o => ({ ...o, ...preset })); setExportOpen(true) }

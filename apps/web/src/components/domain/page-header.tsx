@@ -4,12 +4,12 @@ import { cn } from "@/lib/utils"
 /** Encabezado de página: título, una línea de contexto y acciones a la derecha. */
 export function PageHeader({ title, description, actions, className }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-end gap-x-4 gap-y-3", className)}>
+    <div data-tour="page" className={cn("mb-6 flex flex-wrap items-end gap-x-4 gap-y-3", className)}>
       <div className="min-w-0 flex-1">
         <h1 className="text-xl font-semibold tracking-tight text-balance">{title}</h1>
         {description && <p className="mt-1 text-[0.8125rem] text-muted-foreground text-pretty">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div data-tour="actions" className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }

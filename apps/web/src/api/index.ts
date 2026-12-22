@@ -6,7 +6,7 @@ import { request } from "./client"
 import { refreshData } from "./data-provider"
 import { resource } from "./resource"
 import { can } from "@/lib/permissions"
-import type { Account, Alert, Catalog, Category, Order, PedixInbox, PedixProductLink, Product, Seller, StockDocument, Store, User } from "./types"
+import type { Account, Alert, Catalog, Category, Order, PaymentLink, PaymentPlan, PedixInbox, PedixProductLink, Product, Seller, StockDocument, Store, User } from "./types"
 
 export type * from "./types"
 export { DataProvider, refreshData, useData, useDataRefresh, useDataVersion } from "./data-provider"
@@ -25,6 +25,13 @@ const NO_INBOX: PedixInbox = { orders: [], unreadable: [] }
 const NO_LINKS: PedixProductLink[] = []
 export const getPedixInbox = resource(async () => (can("orders") ? request<PedixInbox>("GET", "/pedix/inbox") : NO_INBOX))
 export const getPedixLinks = resource(async () => (can("orders") ? request<PedixProductLink[]>("GET", "/pedix/links") : NO_LINKS))
+const NO_PAYMENT_PLANS: PaymentPlan[] = []
+const NO_PAYMENT_LINKS: PaymentLink[] = []
+export const getPaymentPlans = resource(async () => (can("payments") ? request<PaymentPlan[]>("GET", "/payments/plans") : NO_PAYMENT_PLANS))
+const NO_PAYMENT_MODES = { live: false, test: false }
+/** Con qué credenciales de Mercado Pago cuenta la API. */
+export const getPaymentModes = resource(async () => (can("payments") ? request<typeof NO_PAYMENT_MODES>("GET", "/payments/modes") : NO_PAYMENT_MODES))
+export const getPaymentLinks = resource(async () => (can("payments") ? request<PaymentLink[]>("GET", "/payments/links") : NO_PAYMENT_LINKS))
 export const getUsers = resource(() => request<User[]>("GET", "/users"))
 
 // PENDIENTE (Pedix): las alertas comparan el catálogo de cada vendedor con el master; sin vincular, no hay.

@@ -57,6 +57,34 @@ function disableTransitionsTemporarily() {
   }
 }
 
+/** Último toque o clic: de ahí nace el círculo del cambio de tema. Con el atajo de teclado, el centro. */
+let origin: { x: number; y: number } | null = null
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (e) => { origin = { x: e.clientX, y: e.clientY } }, { capture: true, passive: true })
+  window.addEventListener("keydown", () => { origin = null }, { capture: true, passive: true })
+}
+
+/**
+ * Cambia el tema con un círculo que se expande desde `origin` (View Transitions). Sin soporte, o con movimiento
+ * reducido, cambia de golpe.
+ */
+function swapWithReveal(swap: () => void) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  if (reduce || typeof document.startViewTransition !== "function") return swap()
+  const { innerWidth: w, innerHeight: h } = window
+  const { x, y } = origin ?? { x: w / 2, y: h / 2 }
+  const radius = Math.hypot(Math.max(x, w - x), Math.max(y, h - y))
+  const transition = document.startViewTransition(swap)
+  transition.ready
+    .then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" }
+      )
+    )
+    .catch(() => {})
+}
+
 function isEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false
@@ -105,16 +133,24 @@ export function ThemeProvider({
       const root = document.documentElement
       const resolvedTheme =
         nextTheme === "system" ? getSystemTheme() : nextTheme
-      const restoreTransitions = disableTransitionOnChange
-        ? disableTransitionsTemporarily()
-        : null
+      const current = root.classList.contains("dark") ? "dark" : root.classList.contains("light") ? "light" : null
+      if (current === resolvedTheme) return
 
-      root.classList.remove("light", "dark")
-      root.classList.add(resolvedTheme)
+      const swap = () => {
+        const restoreTransitions = disableTransitionOnChange
+          ? disableTransitionsTemporarily()
+          : null
 
-      if (restoreTransitions) {
-        restoreTransitions()
+        root.classList.remove("light", "dark")
+        root.classList.add(resolvedTheme)
+
+        if (restoreTransitions) {
+          restoreTransitions()
+        }
       }
+      // Al abrir la app se aplica sin animación.
+      if (current === null) swap()
+      else swapWithReveal(swap)
     },
     [disableTransitionOnChange]
   )

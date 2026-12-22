@@ -1,7 +1,7 @@
 // Pedidos que llegaron de Pedix y no se pudieron pasar solos: falta la cuenta, un artículo u otro dato.
 import { useState } from "react"
 import { Link } from "react-router"
-import { getPedixInbox, getProducts, mutate, type PedixPendingOrder, type Product, useData } from "@/api"
+import { getPedixInbox, getProducts, mutate, type PedixPendingOrder, type Product, type ProductVariant, useData } from "@/api"
 import { ContentCard } from "@/components/domain/content-card"
 import { Button } from "@/components/ui/button"
 import { FormDialog } from "@/features/settings/form-dialog"
@@ -33,7 +33,7 @@ export function PedixInbox() {
         </p>
       )}
       {orders.length > 0 && (
-        <ContentCard title={t.title} description={t.description} className="mb-4">
+        <ContentCard tour="pedix-inbox" title={t.title} description={t.description} className="mb-4">
           <ul className="divide-y">
             {orders.map(order => <PendingRow key={order.id} order={order} onLink={() => setLinking(order)} onDismiss={() => setDismissing(order)} />)}
           </ul>
@@ -99,15 +99,15 @@ const keyOf = (item: { productId: string; presentation: string }) => JSON.string
 
 function LinkDialog({ order, onClosed }: { order: PedixPendingOrder; onClosed: () => void }) {
   const products = useData(getProducts)
-  const [chosen, setChosen] = useState<Record<string, Product | undefined>>({})
+  const [chosen, setChosen] = useState<Record<string, { product: Product; variant?: ProductVariant } | undefined>>({})
   // Un producto repetido en el pedido se vincula una sola vez.
   const missing = [...new Map(order.items.filter(i => !i.sku).map(i => [keyOf(i), i])).values()]
 
   const save = async () => {
     const links = missing.map(item => {
-      const product = chosen[keyOf(item)]
-      if (!product) throw new Error(t.choose)
-      return { productId: item.productId, presentation: item.presentation, sku: product.sku }
+      const pick = chosen[keyOf(item)]
+      if (!pick) throw new Error(t.choose)
+      return { productId: item.productId, presentation: item.presentation, sku: pick.product.sku, variantId: pick.variant?.id ?? null }
     })
     await importOrder(order, links)
   }
@@ -116,17 +116,19 @@ function LinkDialog({ order, onClosed }: { order: PedixPendingOrder; onClosed: (
     <FormDialog title={fill(t.dialogTitle, { number: order.pedixOrderId })} description={t.dialogDescription} submitLabel={t.save} onSubmit={save} onClosed={onClosed}>
       {missing.map(item => {
         const key = keyOf(item)
-        const product = chosen[key]
+        const pick = chosen[key]
         return (
           <div key={key} role="group" aria-label={item.name} className="flex flex-col gap-2">
             <p className="text-sm font-medium break-words">{item.name}</p>
-            {product ? (
+            {pick ? (
               <div className="flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1.5 text-sm">
-                <span className="min-w-0 flex-1 break-words">{product.name} <span className="text-muted-foreground">{product.sku}</span></span>
+                <span className="min-w-0 flex-1 break-words">
+                  {pick.product.name}{pick.variant && ` · ${pick.variant.name}`} <span className="text-muted-foreground">{pick.product.sku}</span>
+                </span>
                 <Button type="button" variant="ghost" className="h-11" onClick={() => setChosen(c => ({ ...c, [key]: undefined }))}>{t.change}</Button>
               </div>
             ) : (
-              <ProductPicker products={products} available={() => null} invalid={false} onAdd={p => { setChosen(c => ({ ...c, [key]: p })); return 1 }} />
+              <ProductPicker products={products} available={() => null} invalid={false} onAdd={(product, variant) => { setChosen(c => ({ ...c, [key]: { product, variant } })); return 1 }} />
             )}
           </div>
         )

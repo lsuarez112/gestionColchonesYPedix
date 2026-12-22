@@ -7,6 +7,7 @@ import { ContentCard } from "@/components/domain/content-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { VariantBadges } from "@/features/catalog/variants"
 import { searchProducts } from "@/features/stock/stock-utils"
 import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { fill } from "@/lib/format"
@@ -50,6 +51,8 @@ export function ProductView({ product, storeId, onStore, onAction, onLabel, onCl
           </div>
         ))}
       </dl>
+
+      {product.variants.length > 0 && <div className="mt-3"><VariantBadges product={product} storeId={storeId} /></div>}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {can("documents", "edit") && (Object.keys(DOCUMENT_ICONS) as DocumentType[]).map(type => {

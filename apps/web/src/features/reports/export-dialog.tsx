@@ -1,21 +1,23 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Download, FileX } from "lucide-react"
 import type { Order, Seller, Settings } from "@/api/types"
 import { EmptyState } from "@/components/domain/empty-state"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fill, plural } from "@/lib/format"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import { Choice } from "@/components/domain/form-fields"
 import { PanelBody, PanelDialog, PanelFooter, PanelHeader } from "@/features/stock/panel-dialog"
 import copy from "./copy.json"
+import { downloadReport, EXPORT_FORMATS, FILE_EXTENSION, type ExportFormat } from "./export-files"
 import {
-  ALL_SELLERS, buildReport, downloadCsv, EXPORT_GROUPS, EXPORT_PERIODS, REPORT_TYPES,
+  ALL_SELLERS, buildReport, EXPORT_GROUPS, EXPORT_PERIODS, rangeLabel, REPORT_TYPES,
   type ExportGroup, type ExportOptions, type ExportPeriod, type ReportType,
 } from "./export-report"
-import { formatNumericDate, isoDate, type ReportData } from "./report-data"
+import { isoDate, type ReportData } from "./report-data"
 
 const d = copy.dialog
 
@@ -35,12 +37,21 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
     () => (open ? buildReport(orders, sellers, settings, options, data.today, data.firstDay) : null),
     [open, orders, sellers, settings, options, data.today, data.firstDay],
   )
-  const rows = report ? report.lines.length - 1 : 0
-  const download = () => {
+  const rows = report ? report.rows.length : 0
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
     if (!report || rows < 1) return
-    downloadCsv(report.fileName, report.lines)
-    onOpenChange(false)
-    toast.success(d.downloaded, { description: report.fileName })
+    const fileName = `${report.fileName}.${FILE_EXTENSION[options.format]}`
+    setBusy(true)
+    try {
+      await downloadReport(report, options.format, fileName)
+      onOpenChange(false)
+      toast.success(d.downloaded, { description: fileName })
+    } catch {
+      toast.error(d.failed, { description: d.failedHelp })
+    } finally {
+      setBusy(false)
+    }
   }
 
   const periodOptions = EXPORT_PERIODS.map(p => ({ value: p, label: d.periods[p] }))
@@ -110,6 +121,13 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
               </Field>
             </>
           )}
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <span className="text-[0.8125rem] font-medium">{d.format}</span>
+            <ToggleGroup variant="outline" spacing={0} className="w-full" value={[options.format]} onValueChange={v => { if (v[0]) set("format", v[0] as ExportFormat) }} aria-label={d.format}>
+              {EXPORT_FORMATS.map(f => <ToggleGroupItem key={f} value={f} className="flex-1 max-md:h-11">{d.formats[f].name}</ToggleGroupItem>)}
+            </ToggleGroup>
+            <p className="text-xs text-muted-foreground">{d.formats[options.format].help}</p>
+          </div>
         </div>
 
         {report && (rows < 1
@@ -119,7 +137,7 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
               {fill(d.summary, {
                 rows: plural(rows, d.rows[0], d.rows[1]),
                 orders: plural(report.orders, d.orders[0], d.orders[1]),
-                range: +report.from === +report.to ? formatNumericDate(report.from) : fill(d.range, { from: formatNumericDate(report.from), to: formatNumericDate(report.to) }),
+                range: rangeLabel(report.from, report.to),
               })}
             </p>
           ))}
@@ -127,9 +145,9 @@ export function ExportDialog({ open, onOpenChange, options, onChange, orders, se
 
         <PanelFooter>
           <Button variant="neutral" onClick={() => onOpenChange(false)}>{d.cancel}</Button>
-          <Button variant="primary" onClick={download} disabled={rows < 1}>
+          <Button variant="primary" onClick={download} disabled={rows < 1 || busy}>
             <Download data-icon="inline-start" />
-            {d.download}
+            {busy ? d.preparing : fill(d.download, { format: d.formats[options.format].name })}
           </Button>
         </PanelFooter>
       </>}

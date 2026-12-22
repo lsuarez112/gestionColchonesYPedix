@@ -8,10 +8,15 @@
   "noCategory": "Sin categoría",
   "category": "Categoría",
   "inactive": "De baja",
+  "stockFilter": { "label": "Disponibilidad", "options": { "all": "Con y sin stock", "available": "Con stock", "none": "Sin stock", "inactive": "De baja" } },
+  "detailFilter": { "label": "Ficha", "options": { "all": "Todas las fichas", "variants": "Con variantes", "noPhoto": "Sin foto", "noPrice": "Sin precio", "noBarcode": "Sin código de fábrica" } },
+  "clear": "Limpiar filtros",
+  "view": { "label": "Vista", "cards": "Ver como tarjetas", "table": "Ver como tabla" },
+  "columns": { "name": "Artículo", "variants": "Variantes", "available": "Disponible", "price": "Precio" },
   "open": "Abrir {name}",
   "empty": {
     "title": "No hay artículos para este filtro",
-    "description": "Probá con otra búsqueda o categoría.",
+    "description": "Probá con otra búsqueda u otros filtros.",
     "clear": "Ver todos",
     "firstTitle": "Todavía no hay artículos",
     "firstDescription": "Cargá el primero con su código, categoría y fotos."
@@ -27,6 +32,46 @@
     "stock": "Ver stock",
     "photo": "Foto {n} de {name}",
     "notFound": "No existe el artículo {code}"
+  },
+  "variants": {
+    "title": "Variantes",
+    "hint": "Versiones del mismo artículo que se eligen al vender, como con esquineros u otra tela. Comparten el código, y cada una tiene su stock (se carga con un ingreso o un conteo): el del artículo es la suma. El precio, si queda vacío, es el del artículo.",
+    "price": "Precio de {name}",
+    "samePrice": "Mismo precio",
+    "name": "Nombre de la variante",
+    "placeholder": "Por ejemplo, con esquineros",
+    "active": "{name} a la venta",
+    "inactive": "de baja",
+    "remove": "Quitar {name}",
+    "add": "Agregar variante",
+    "count": ["variante", "variantes"],
+    "none": "Sin variantes",
+    "unsplit": "Sin variante",
+    "units": "disponibles",
+    "unit": ["unidad", "unidades"],
+    "total": "Total {n}",
+    "split": {
+      "title": ["Hay 1 unidad sin variante", "Hay {n} unidades sin variante"],
+      "description": "Es stock de antes de crear las variantes. Un conteo lo reparte entre ellas.",
+      "count": "Contar en {store} ({n})"
+    },
+    "delete": {
+      "title": "¿Borrar {name}?",
+      "description": "Deja de existir al guardar los cambios.",
+      "hasStock": "Tiene {n} en stock y no se puede borrar: se perdería la cuenta. Desactivala para que no se venda más.",
+      "cancel": "Cancelar",
+      "confirm": "Borrar",
+      "deactivate": "Desactivar"
+    },
+    "edit": "Editar variantes",
+    "addFirst": "Agregar variantes",
+    "editElsewhere": "Se editan desde la ficha del artículo",
+    "back": "Volver al artículo",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "notFound": { "title": "No existe ese artículo", "description": "Puede que el enlace esté mal.", "action": "Ir al catálogo" },
+    "errors": { "empty": "Escribí el nombre de cada variante.", "repeated": "Cada variante necesita un nombre distinto.", "price": "Escribí el precio en pesos, o dejalo vacío para usar el del artículo." }
   },
   "photos": {
     "title": "Fotos",

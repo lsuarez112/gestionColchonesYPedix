@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "tours" jsonb DEFAULT '{"off":false,"seen":[]}'::jsonb NOT NULL;

@@ -7,6 +7,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 
 interface ContentCardProps {
+  /** Dónde se detiene el tutorial de la pantalla (components/layout/tour.tsx). */
+  tour?: string
   title: ReactNode
   description?: ReactNode
   /** A la derecha del encabezado (un badge, un filtro chico). */
@@ -32,10 +34,11 @@ interface ContentCardProps {
  * La única forma de tarjeta: encabezado, cuerpo con ScrollArea y pie de alto fijo con separador
  * con margen. Navegar va como botón de tipo link; actuar, como botón.
  */
-export function ContentCard({ title, description, headerAction, children, legend, to, linkLabel, actions, footerNote, bodyClassName, size = "default", className }: ContentCardProps) {
+export function ContentCard({ title, description, headerAction, children, legend, to, linkLabel, actions, footerNote, bodyClassName, size = "default", className, tour }: ContentCardProps) {
   const sm = size === "sm"
   return (
     <Card
+      data-tour={tour}
       size={size}
       className={cn("min-w-0 gap-0 py-0 [--card-spacing:--spacing(5)] data-[size=sm]:[--card-spacing:--spacing(4)]", className)}
       role="region"

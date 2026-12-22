@@ -23,6 +23,7 @@ const badgeVariants = cva(
         warning: "border-warning/45 bg-warning-soft text-warning-ink",
         error: "bg-delete-soft text-delete-ink",
         info: "bg-edit-soft text-edit-ink",
+        progress: "bg-progress-soft text-progress-ink",
         neutral: "bg-muted text-muted-foreground",
       },
     },

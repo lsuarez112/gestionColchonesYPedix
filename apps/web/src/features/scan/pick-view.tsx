@@ -16,9 +16,23 @@ import copy from "./copy.json"
 import { pending, type Line, type Picked } from "./lines"
 import { ActionBar, CloseButton, PickList, type Say } from "./parts"
 import { can } from "@/lib/permissions"
+import { itemLabel, unitsBySku } from "@/features/orders/order-rules"
 
 /** Clave con que se guarda lo tildado, o null si no hay nada que tildar. */
 export const orderPickKey = (order: Order) => (order.stockOut || order.status === "cancelled" ? null : `order ${order.id}`)
+/**
+ * Se tilda escaneando el código, y las variantes de un artículo comparten el suyo: van en un renglón, con el detalle
+ * de cuántas de cada una ("Colchón 140 (1 Con esquineros, 2 sin variante)").
+ */
+export const pickLines = (items: StockDocument["items"]): (Line & { name: string })[] =>
+  unitsBySku(items).map(({ sku, quantity }) => {
+    const lines = items.filter(i => i.sku === sku)
+    const name = lines.length === 1
+      ? itemLabel(lines[0])
+      : `${lines[0].name} (${lines.map(l => `${l.quantity} ${l.variant || copy.pick.plain}`).join(", ")})`
+    return { sku, quantity, name }
+  })
+
 export const documentPickKey = (doc: StockDocument) =>
   doc.type === "transfer" && (doc.status === "pending" || doc.status === "in_transit") ? `document ${doc.id} ${doc.status}` : null
 
@@ -38,9 +52,10 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
   const store = useStoreName()
   const { saving, run } = useSave(say)
   // Sin permiso para mover el pedido se ve lo que lleva, sin tildar ni despachar.
-  const picking = can("orders", "edit") && !!orderPickKey(order)
+  const picking = can("fulfillment", "edit") && !!orderPickKey(order)
   const missing = shortages(order, products)
-  const left = picking ? pending(order.items, picked) : 0
+  const items = pickLines(order.items)
+  const left = picking ? pending(items, picked) : 0
 
   const advance = (status: "dispatched" | "delivered") =>
     run(async () => {
@@ -60,7 +75,7 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
         bodyClassName="max-h-none"
         to={`/pedidos?pedido=${encodeURIComponent(order.number)}`}
         linkLabel={copy.order.details}
-        actions={left > 0 && <MarkAll items={order.items} onPicked={onPicked} />}
+        actions={left > 0 && <MarkAll items={items} onPicked={onPicked} />}
       >
         <div className="flex flex-wrap gap-1.5">
           <OrderStatusBadge status={order.status} />
@@ -70,7 +85,7 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
         {missing.length > 0 && (
           <Alert variant="warning" className="mt-3">
             <AlertTitle>{fill(copy.order.shortage, { store: store(order.storeId) })}</AlertTitle>
-            <ul>{missing.map(m => <li key={m.sku}>{m.missing} × {m.name}</li>)}</ul>
+            <ul>{missing.map(m => <li key={m.key}>{m.missing} × {m.name}</li>)}</ul>
             {transfers.length > 0 ? (
               <p className="mt-1">
                 {copy.order.openTransfers}{" "}
@@ -83,14 +98,14 @@ export function OrderView({ order, storeId, picked, onPicked, onDone, onClose, s
             )}
           </Alert>
         )}
-        <div className="mt-2"><PickList items={order.items} picked={picked} onPick={picking ? (sku, n) => onPicked({ ...picked, [sku]: n }) : undefined} /></div>
+        <div className="mt-2"><PickList items={items} picked={picked} onPick={picking ? (sku, n) => onPicked({ ...picked, [sku]: n }) : undefined} /></div>
       </ContentCard>
       {picking && (
         <ActionBar>
           {left > 0 ? <Left n={left} /> : order.deliveryMethod === "pickup" ? deliver : [dispatch, <Button key="deliver" variant="neutral" disabled={saving} onClick={() => advance("delivered")}>{copy.order.deliver}</Button>]}
         </ActionBar>
       )}
-      {order.status === "dispatched" && can("orders", "edit") && <ActionBar>{deliver}</ActionBar>}
+      {order.status === "dispatched" && can("fulfillment", "edit") && <ActionBar>{deliver}</ActionBar>}
     </div>
   )
 }
@@ -100,7 +115,8 @@ export function DocumentView({ doc, storeId, picked, onPicked, onDone, onClose, 
   const { saving, run } = useSave(say)
   const picking = can("documents", "edit") && !!documentPickKey(doc)
   const arriving = doc.status === "in_transit"
-  const left = picking ? pending(doc.items, picked) : 0
+  const items = pickLines(doc.items)
+  const left = picking ? pending(items, picked) : 0
   // Dónde hay que estar: en el origen para despachar, en el destino para recibir.
   const here = picking ? (arriving ? doc.toStoreId : doc.fromStoreId) : storeId
 
@@ -121,14 +137,14 @@ export function DocumentView({ doc, storeId, picked, onPicked, onDone, onClose, 
         legend={picking && arriving && <p className="text-[0.8125rem] text-muted-foreground text-pretty">{copy.document.shortReceipt}</p>}
         to={`/documentos?documento=${doc.id}`}
         linkLabel={copy.document.details}
-        actions={left > 0 && <MarkAll items={doc.items} onPicked={onPicked} />}
+        actions={left > 0 && <MarkAll items={items} onPicked={onPicked} />}
       >
         <div className="flex flex-wrap gap-1.5">
           <DocumentStatusBadge status={doc.status} />
           {doc.fromStoreId && <Place text={fill(copy.pick.from, { store: store(doc.fromStoreId) })} here={arriving || here === storeId} myStore={store(storeId)} />}
           {doc.toStoreId && <Place text={fill(copy.pick.to, { store: store(doc.toStoreId) })} here={!arriving || here === storeId} myStore={store(storeId)} />}
         </div>
-        <div className="mt-2"><PickList items={doc.items} picked={picked} onPick={picking ? (sku, n) => onPicked({ ...picked, [sku]: n }) : undefined} /></div>
+        <div className="mt-2"><PickList items={items} picked={picked} onPick={picking ? (sku, n) => onPicked({ ...picked, [sku]: n }) : undefined} /></div>
       </ContentCard>
       {picking && (
         <ActionBar>

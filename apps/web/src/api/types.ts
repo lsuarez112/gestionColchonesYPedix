@@ -14,6 +14,8 @@ export interface Store {
 export interface Seller {
   id: string
   name: string
+  /** Con el que se presenta ante los clientes. Vacío: `name`. */
+  publicName: string
   zone: string
   connection: Connection
   /** Minutos desde la última lectura buena de la tienda. */
@@ -46,7 +48,7 @@ export interface PedixPendingOrder {
   createdAt: Date
   /** Motivos, ya redactados. */
   problems: string[]
-  items: { productId: string; presentation: string; name: string; quantity: number | null; sku: string | null }[]
+  items: { productId: string; presentation: string; name: string; quantity: number | null; sku: string | null; variantId: number | null }[]
 }
 
 export interface PedixInbox {
@@ -62,6 +64,8 @@ export interface PedixProductLink {
   presentation: string
   name: string
   sku: string
+  /** Variante del artículo a la que va esa presentación. */
+  variantId: number | null
   sellerId: string | null
 }
 
@@ -72,9 +76,17 @@ export type PaymentMethod = "bank_transfer" | "mercado_pago" | "credit_card" | "
 
 export interface OrderItem {
   sku: string
+  /** Versión elegida del artículo: comparte su código y tiene su propio stock. */
+  variantId: number | null
   name: string
+  /** Nombre de la variante al venderla; vacío si no tiene. */
+  variant: string
   price: number
   quantity: number
+  /** Aclaraciones del renglón: opciones elegidas en Pedix ("Con funda"). */
+  details?: string | null
+  /** Bonificado: se entrega pero no se cobra; `price` conserva el de lista. */
+  bonus: boolean
 }
 
 export interface Order {
@@ -86,14 +98,28 @@ export interface Order {
   source: "manual" | "pedix"
   /** Número del pedido en Pedix, si vino de ahí. */
   externalRef: string | null
+  /** El pedido en Pedix, para ver todo lo que mandó. Solo en los que llegaron de ahí. */
+  externalUrl: string | null
   createdAt: Date
   customerName: string
   customerPhone: string
+  /** Solo números. */
+  customerDni: string | null
+  customerEmail: string | null
   customerAddress: string | null
   deliveryMethod: DeliveryMethod
   paymentMethod: PaymentMethod
   status: OrderStatus
+  /** Artículos más envío. */
   total: number
+  /** Se suma al total. */
+  shippingCost: number
+  /** Envío sin cargo: `shippingCost` queda en 0 y se informa como bonificado. */
+  shippingFree: boolean
+  /** El total que informa Pedix; si no coincide con `total`, se avisa. */
+  externalTotal: number | null
+  /** Lo que escribió el cliente. `notes` es solo del equipo. */
+  deliveryNote: string | null
   items: OrderItem[]
   /** Usuario que lo está siguiendo ("Lo tomo"). */
   claimedBy: string | null
@@ -105,6 +131,57 @@ export interface Order {
   /** La mercadería ya salió de la tienda: el físico ya bajó. */
   stockOut: boolean
   remito: { number: string; issuedAt: Date } | null
+}
+
+/** Cuotas y recargo que se ofrecen al generar un link de pago. */
+/** Cuotas sin interés: ninguna, todas hasta `installments`, o solo esa cantidad. */
+export type InterestFree = "none" | "upTo" | "only"
+
+export interface PaymentPlan {
+  id: number
+  name: string
+  /** Máximo: el cliente puede elegir menos. */
+  installments: number
+  surchargePercent: number
+  interestFree: InterestFree
+}
+
+export type PaymentLinkStatus = "active" | "paid" | "refunded" | "cancelled" | "expired"
+
+export interface PaymentLink {
+  id: number
+  /** Null: link suelto. */
+  orderId: number | null
+  orderNumber: string | null
+  title: string
+  /** Sin el recargo. */
+  amount: number
+  surchargePercent: number
+  interestFree: InterestFree
+  /** Lo que se cobra. */
+  total: number
+  installments: number
+  url: string
+  /** Hecho con las credenciales de prueba: no cobra de verdad. */
+  test: boolean
+  status: PaymentLinkStatus
+  expiresAt: Date | null
+  paymentId: string | null
+  paidAt: Date | null
+  /** Cuotas que eligió el cliente. */
+  paidInstallments: number | null
+  createdBy: string
+  createdAt: Date
+}
+
+/** Lo que ve el cliente al volver de pagar. */
+export interface PaymentReturn {
+  title: string
+  total: number
+  test: boolean
+  status: PaymentLinkStatus | "processing"
+  /** Para reintentar, si todavía se puede pagar. */
+  url: string | null
 }
 
 export type DocumentType = "entry" | "exit" | "count" | "transfer"
@@ -123,7 +200,15 @@ export interface StockDocument {
   notes: string | null
   createdBy: string
   createdAt: Date
-  items: { sku: string; name: string; quantity: number }[]
+  items: {
+    sku: string
+    /** null: el artículo solo, o lo que no se repartió entre sus variantes. */
+    variantId: number | null
+    name: string
+    /** Nombre de la variante; vacío si no tiene. */
+    variant: string
+    quantity: number
+  }[]
 }
 
 export interface Movement {
@@ -132,9 +217,10 @@ export interface Movement {
   userId: string | null
   storeId: string
   sku: string
+  variantId: number | null
   /** Con signo: lo que entró (+) o salió (−). */
   quantity: number
-  /** Físico que quedó después del movimiento. */
+  /** Físico que quedó (de esa variante) después del movimiento. */
   balance: number
   documentId: number | null
   orderId: number | null
@@ -189,6 +275,19 @@ export interface Product {
   categoryId: number | null
   /** Ids de sus fotos (hasta 3); la primera es la portada. */
   photos: string[]
+  /** Versiones que se eligen al vender (con esquineros, otra tela). Comparten el código. */
+  variants: ProductVariant[]
+  /** El total: el de sus variantes más lo que no se repartió entre ellas. */
+  stock: StoreStock[]
+}
+
+export interface ProductVariant {
+  id: number
+  name: string
+  /** Precio propio (una con detalles, más barata). null: el del artículo, o no se tiene permiso para verlo. */
+  price: number | null
+  /** Desactivada no se ofrece en pedidos nuevos. */
+  active: boolean
   stock: StoreStock[]
 }
 
@@ -217,7 +316,7 @@ export type Role = "admin" | "operations"
 export type UserStatus = "pending" | "active" | "disabled"
 
 /** Módulos con permiso propio (lib/permissions.ts). */
-export type Module = "orders" | "stock" | "prices" | "documents" | "sellers" | "reports"
+export type Module = "orders" | "fulfillment" | "cancel" | "payments" | "stock" | "prices" | "documents" | "sellers" | "reports"
 export type Level = "none" | "view" | "edit"
 export type Permissions = Partial<Record<Module, Level>>
 
@@ -229,6 +328,10 @@ export interface User {
   status: UserStatus
   /** Al administrador no se le aplica. */
   permissions: Permissions
+  /** Tutoriales: secciones ya recorridas y si pidió no verlos más. */
+  tours: { off: boolean; seen: string[] }
+  /** Al cargar un pedido, repetir un artículo agrega otro renglón en vez de sumar cantidad. */
+  separateLines: boolean
   lastSeenAt: Date | null
   createdAt: Date
 }

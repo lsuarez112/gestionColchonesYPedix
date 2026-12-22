@@ -1,9 +1,9 @@
-import { Clock, TriangleAlert } from "lucide-react"
+import { Ban, CircleCheck, Clock, Hourglass, PackageCheck, TriangleAlert, Truck } from "lucide-react"
 import type { DocumentStatus, Order, OrderStatus, Seller, Settings } from "@/api/types"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import labels from "@/data/labels.json"
-import { formatDuration, formatLastRead, formatShortDate, plural } from "@/lib/format"
+import { formatLastRead, formatShortDate, formatSince, plural } from "@/lib/format"
 import { isOverdue, waitMinutes } from "@/lib/metrics"
 import { cn } from "@/lib/utils"
 
@@ -20,17 +20,17 @@ export function CatalogBadge({ outOfSync }: { outOfSync: number }) {
   return <Badge variant="warning">{plural(outOfSync, "desincronizado", "desincronizados")}</Badge>
 }
 
-const STATUS_DOT: Record<OrderStatus, string> = {
-  pending: "bg-warning",
-  confirmed: "bg-muted-foreground",
-  dispatched: "bg-edit",
-  delivered: "bg-accept",
-  cancelled: "",
-}
+const ORDER_STATUS = {
+  pending: { variant: "warning", icon: Hourglass },
+  confirmed: { variant: "progress", icon: CircleCheck },
+  dispatched: { variant: "info", icon: Truck },
+  delivered: { variant: "success", icon: PackageCheck },
+  cancelled: { variant: "error", icon: Ban },
+} as const satisfies Record<OrderStatus, unknown>
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  if (status === "cancelled") return <Badge variant="neutral">{labels.orderStatus.cancelled}</Badge>
-  return <Badge variant="outline"><Dot className={STATUS_DOT[status]} />{labels.orderStatus[status]}</Badge>
+  const { variant, icon: Icon } = ORDER_STATUS[status]
+  return <Badge variant={variant}><Icon />{labels.orderStatus[status]}</Badge>
 }
 
 const DOCUMENT_DOT: Record<DocumentStatus, string> = { pending: "bg-warning", in_transit: "bg-edit", done: "bg-accept", cancelled: "" }
@@ -41,7 +41,8 @@ export function DocumentStatusBadge({ status }: { status: DocumentStatus }) {
 }
 
 /** Cuánto espera confirmación un pedido. En rojo cuando pasó el umbral de la configuración. */
-export function WaitChip({ order, settings }: { order: Order; settings: Settings }) {
+/** Cuánto lleva esperando confirmación ("7 días"); en rojo si pasó el límite. `label` lo antepone donde no hay título de columna. */
+export function WaitChip({ order, settings, label }: { order: Order; settings: Settings; label?: string }) {
   const late = isOverdue(order, settings)
   return (
     <Tooltip>
@@ -51,7 +52,7 @@ export function WaitChip({ order, settings }: { order: Order; settings: Settings
         }
       >
         <Clock />
-        {formatDuration(waitMinutes(order))}
+        {label && `${label} `}{formatSince(waitMinutes(order))}
       </TooltipTrigger>
       <TooltipContent>
         Espera confirmación desde {formatShortDate(order.createdAt).toLowerCase()}

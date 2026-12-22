@@ -131,8 +131,8 @@ export default function Page() {
   }
 
   const toolbar = (
-    <div className="flex flex-col gap-2 max-md:mb-3 md:flex-row">
-      <SearchField label={copy.search} value={query} onChange={setQuery} className="md:w-64" />
+    <div className="flex w-full flex-col gap-2 max-md:mb-3 md:flex-row md:flex-wrap">
+      <SearchField label={copy.search} value={query} onChange={setQuery} />
       {stores.length > 1 && (
         <Choice
           label={copy.store}

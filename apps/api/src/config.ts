@@ -17,6 +17,14 @@ const esquema = z
     SKIP_JWT_VERIFY: flag,
     /** Token fijo para pedidos de prueba (Postman). Vacía: apagado. */
     WEBHOOK_TEST_TOKEN: z.preprocess(vacioComoAusente, z.string().regex(/^[A-Za-z0-9]{32,}$/, "32 letras o números como mínimo").optional()),
+    /** Dirección pública del gestor: el cliente vuelve a ella después de pagar. Vacía: se queda en Mercado Pago. */
+    PUBLIC_URL: z.preprocess(vacioComoAusente, z.url({ protocol: /^https$/ }).optional()),
+    /** Credencial de la cuenta de Mercado Pago que cobra. Vacía: no se pueden generar links de pago. */
+    MERCADOPAGO_ACCESS_TOKEN: z.preprocess(vacioComoAusente, z.string().optional()),
+    /** Credencial de prueba de la misma aplicación: los administradores pueden generar links que no cobran de verdad. */
+    MERCADOPAGO_TEST_ACCESS_TOKEN: z.preprocess(vacioComoAusente, z.string().optional()),
+    /** Clave secreta de los Webhooks (Tus integraciones). Vacía: se rechazan todos los avisos de pago. */
+    MERCADOPAGO_WEBHOOK_SECRET: z.preprocess(vacioComoAusente, z.string().optional()),
     /** Obligatoria en producción. Sin ella se usa PGlite (Postgres embebido). */
     DATABASE_URL: z.preprocess(vacioComoAusente, z.url({ protocol: /^postgres(ql)?$/ }).optional()),
     /** Carpeta de PGlite, o "memory". */

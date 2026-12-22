@@ -14,8 +14,9 @@ import { ItemEditor, type DraftItem, type ItemNote } from "@/features/stock/item
 import { findProduct } from "@/lib/codes"
 import { fill } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
-import { createDocument, shortages, stockOf } from "@/lib/stock"
+import { createDocument, shortages, stockOf, variantChoices } from "@/lib/stock"
 import { dismissToast, useToasts } from "@/lib/toast"
+import { lineKey } from "@/features/orders/order-rules"
 import copy from "./copy.json"
 import { bestOrigin, pendingNeeds, type Need } from "./transfer-plan"
 
@@ -33,7 +34,13 @@ function useInitial(type: DocumentType, params: URLSearchParams) {
   const product = findProduct(products, params.get("articulo") ?? "")
   let fromStoreId = storeParam("desde")
   let toStoreId = order?.storeId || storeParam("hasta")
-  let items: DraftItem[] = product ? [{ sku: product.sku, quantity: type === "count" ? null : 1 }] : []
+  const choices = product ? variantChoices(product, type === "entry") : []
+  // Un conteo arranca con todas las variantes, y con lo que no se repartió en cero: al guardar queda repartido.
+  const variants = !!product?.variants.length
+  let items: DraftItem[] =
+    type === "count" ? choices.map(c => ({ sku: product!.sku, variantId: c.id, quantity: variants && c.id === null ? 0 : null }))
+    : choices.length === 1 ? [{ sku: product!.sku, variantId: choices[0].id, quantity: 1 }]
+    : []
 
   if (type === "entry" || type === "count") toStoreId ||= myStore
   if (type === "exit" || (type === "transfer" && !toStoreId)) fromStoreId ||= myStore
@@ -44,7 +51,10 @@ function useInitial(type: DocumentType, params: URLSearchParams) {
   if (type === "transfer" && toStoreId) {
     needs = order
       ? pendingNeeds(shortages(order, products), documents, order.id)
-      : product ? [{ sku: product.sku, missing: Math.max(1, -stockOf(product, toStoreId).available) }] : []
+      : product ? choices
+          .map(c => ({ sku: product.sku, variantId: c.id, missing: -stockOf(product, toStoreId, c.id).available }))
+          .flatMap(n => (n.missing > 0 ? [n] : choices.length === 1 ? [{ ...n, missing: 1 }] : []))
+      : []
     const origins = fromStoreId ? [fromStoreId] : stores.map(s => s.id)
     const best = bestOrigin(needs, products, origins.filter(id => id !== toStoreId))
     if (best) {
@@ -52,7 +62,7 @@ function useInitial(type: DocumentType, params: URLSearchParams) {
       items = best.items
     }
   }
-  return { order, needs, fromStoreId, toStoreId, items }
+  return { order, needs, fromStoreId, toStoreId, items, query: product && !items.length ? product.sku : "" }
 }
 
 export function DocumentForm({ type, params, onDone }: { type: DocumentType; params: URLSearchParams; onDone: (document: StockDocument) => void }) {
@@ -79,16 +89,16 @@ export function DocumentForm({ type, params, onDone }: { type: DocumentType; par
   const hasFrom = type === "exit" || type === "transfer"
   const hasTo = type !== "exit"
 
-  const note = (product: Product, quantity: number | null): ItemNote | null => {
-    const from = hasFrom && fromStoreId ? stockOf(product, fromStoreId).available : null
+  const note = (product: Product, variantId: number | null, quantity: number | null): ItemNote | null => {
+    const from = hasFrom && fromStoreId ? stockOf(product, fromStoreId, variantId).available : null
     if (from !== null) {
       const n = Math.max(0, from)
       if ((quantity ?? 0) > n) return { text: fill(n === 1 ? t.onlyAvailable : t.onlyAvailableMany, { n }), error: true }
-      const missing = needs.find(x => x.sku === product.sku)?.missing
+      const missing = needs.find(x => lineKey(x) === lineKey({ sku: product.sku, variantId }))?.missing
       return { text: [fill(t.available, { n }), ...(missing ? [fill(t.missing, { n: missing })] : [])].join(" · ") }
     }
     if (hasFrom || !toStoreId) return null
-    const { onHand } = stockOf(product, toStoreId)
+    const { onHand } = stockOf(product, toStoreId, variantId)
     if (type === "entry") return { text: fill(t.onHand, { n: onHand }) }
     const difference = quantity === null ? 0 : quantity - onHand
     return { text: fill(difference ? t.difference : t.system, { n: onHand, d: difference > 0 ? `+${difference}` : `−${-difference}` }) }
@@ -101,7 +111,7 @@ export function DocumentForm({ type, params, onDone }: { type: DocumentType; par
       ? t.errors.items
       : items.some(i => i.quantity === null || (i.quantity === 0 && type !== "count"))
         ? t.errors.quantity
-        : items.some(i => { const p = products.find(x => x.sku === i.sku); return p && note(p, i.quantity)?.error })
+        : items.some(i => { const p = products.find(x => x.sku === i.sku); return p && note(p, i.variantId ?? null, i.quantity)?.error })
           ? t.errors.available
           : "",
   }
@@ -122,7 +132,7 @@ export function DocumentForm({ type, params, onDone }: { type: DocumentType; par
         ...(hasTo && { toStoreId }),
         ...(order && { orderId: order.id }),
         ...(notes.trim() && { notes: notes.trim() }),
-        items: items as { sku: string; quantity: number }[],
+        items: items as (DraftItem & { quantity: number })[],
       })
       onDone(document)
     } catch (error) {
@@ -170,7 +180,7 @@ export function DocumentForm({ type, params, onDone }: { type: DocumentType; par
             {hasFrom && storeField("from", fromStoreId, setFromStoreId)}
             {hasTo && storeField("to", toStoreId, setToStoreId)}
           </div>
-          <ItemEditor products={products} items={items} onChange={setItems} note={note} count={type === "count"} invalid={tried} />
+          <ItemEditor products={products} items={items} onChange={setItems} choices={p => variantChoices(p, type === "entry")} initialQuery={initial.query} note={note} count={type === "count"} invalid={tried} />
           <FormField id="d-notes" label={t.notes}>
             <Textarea id="d-notes" value={notes} onChange={e => setNotes(e.target.value)} placeholder={t.notesPlaceholder[type]} maxLength={2000} />
           </FormField>

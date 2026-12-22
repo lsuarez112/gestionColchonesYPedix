@@ -9,7 +9,9 @@ import { daysAgo } from "./modules/manager/http.ts";
 import { createOrder, setOrderStatus } from "./modules/manager/orders.ts";
 
 const PRODUCTS = [
-  { sku: "COL-140", category: "Colchones", name: "Colchón Resortes Premium 140×190", price: 489900, barcode: "7791234500013", minStock: 4 },
+  { sku: "COL-140", category: "Colchones", name: "Colchón Resortes Premium 140×190", price: 489900, barcode: "7791234500013", minStock: 4,
+    // El mismo colchón y el mismo código; cada una con su stock.
+    variants: [{ name: "Con esquineros", active: true }, { name: "Tela jacquard", active: true }] },
   { sku: "COL-160", category: "Colchones", name: "Colchón Espuma Alta Densidad 160×200", price: 612000, barcode: "7791234500020", minStock: 3 },
   { sku: "SOM-140", category: "Sommiers y respaldos", name: "Sommier Clásico 140×190", price: 318400, barcode: "7791234500037", minStock: 4 },
   { sku: "SAB-QUE", category: "Blanquería", name: "Juego de sábanas Queen 400 hilos", price: 96000, barcode: "7791234500044", minStock: 6 },
@@ -71,15 +73,28 @@ export const seedDemo = (db: Db) =>
 
     const categoryIds = new Map<string, number>();
     for (const name of new Set(PRODUCTS.map((p) => p.category))) categoryIds.set(name, (await createCategory(tx, { name })).id);
-    for (const { category, ...product } of PRODUCTS) await createProduct(tx, { ...product, categoryId: categoryIds.get(category) });
+    const variantIds = new Map<string, number[]>();
+    for (const { category, ...product } of PRODUCTS) {
+      const { variants } = await createProduct(tx, { ...product, categoryId: categoryIds.get(category) });
+      variantIds.set(product.sku, variants.map((v) => v.id));
+    }
+    /** Con variantes, la que toca según `i`. */
+    const line = (sku: string, quantity: number, i = 0) => {
+      const ids = variantIds.get(sku)!;
+      return { sku, variantId: ids[i % ids.length] ?? null, quantity };
+    };
     for (const store of [central, paz, sur]) {
-      const items = COMMON.map((sku) => ({ sku, quantity: store === central ? 40 : 18 }));
-      if (store === central) items.push({ sku: "RES-140", quantity: 12 });
+      const items = COMMON.flatMap((sku) => {
+        const quantity = store === central ? 40 : 18;
+        const ids = variantIds.get(sku)!;
+        return ids.length === 0 ? [line(sku, quantity)] : ids.map((_, i) => line(sku, quantity / ids.length, i));
+      });
+      if (store === central) items.push(line("RES-140", 12));
       await createDocument(tx, { requestId: randomUUID(), type: "entry", toStoreId: store.id, notes: "Stock inicial", items }, userId);
     }
     await backdate(daysAgo(61));
 
-    const order = (i: number, createdAt: Date, sellerId: string, items: { sku: string; quantity: number }[]) => {
+    const order = (i: number, createdAt: Date, sellerId: string, items: ReturnType<typeof line>[]) => {
       const [customerName, address] = CUSTOMERS[i % CUSTOMERS.length]!;
       const deliveryMethod = i % 3 === 0 ? "pickup" : "delivery";
       return createOrder(tx, {
@@ -98,8 +113,8 @@ export const seedDemo = (db: Db) =>
     // Del más viejo al más nuevo, así los saldos de los movimientos quedan en orden.
     for (let i = 0; i < ORDERS - 1; i++) {
       const createdAt = daysAgo(60 * (1 - i / ORDERS) ** 2);
-      const items = [{ sku: COMMON[i % COMMON.length]!, quantity: 1 + (i % 2) }];
-      if (i % 3 === 0) items.push({ sku: COMMON[(i + 4) % COMMON.length]!, quantity: 1 });
+      const items = [line(COMMON[i % COMMON.length]!, 1 + (i % 2), i / COMMON.length | 0)];
+      if (i % 3 === 0) items.push(line(COMMON[(i + 4) % COMMON.length]!, 1, i));
       const { id } = await order(i, createdAt, sellerIds[i % sellerIds.length]!, items);
 
       const recent = ORDERS - i <= 12;
@@ -111,12 +126,12 @@ export const seedDemo = (db: Db) =>
       if (status !== "pending") await setOrderStatus(tx, id, status, userId);
       await backdate(createdAt);
     }
-    await order(ORDERS, daysAgo(0.1), sellerIds[2]!, [{ sku: "RES-140", quantity: 2 }]);
+    await order(ORDERS, daysAgo(0.1), sellerIds[2]!, [line("RES-140", 2)]);
 
     const transfer = (toStoreId: string, sku: string) =>
       createDocument(
         tx,
-        { requestId: randomUUID(), type: "transfer", fromStoreId: central.id, toStoreId, items: [{ sku, quantity: 3 }] },
+        { requestId: randomUUID(), type: "transfer", fromStoreId: central.id, toStoreId, items: [line(sku, 3)] },
         userId,
       );
     await transfer(paz.id, "ALM-VIS");

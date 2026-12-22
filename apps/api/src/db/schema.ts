@@ -13,6 +13,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -116,6 +117,10 @@ export const users = pgTable(
     status: text("status", { enum: ["pending", "active", "disabled"] }).notNull().default("pending"),
     /** Nivel por módulo (modules/manager/permissions.ts). Al administrador no se le aplica. */
     permissions: jsonb("permissions").$type<Permissions>().notNull().default({}),
+    /** Tutoriales: las secciones ya recorridas y si pidió no verlos más (se pueden repetir a mano). */
+    tours: jsonb("tours").$type<{ off: boolean; seen: string[] }>().notNull().default({ off: false, seen: [] }),
+    /** Al cargar un pedido, repetir un artículo agrega otro renglón (para bonificar uno) en vez de sumar cantidad. */
+    separateLines: boolean("separate_lines").notNull().default(false),
     lastSeenAt: momento("last_seen_at"),
     createdAt: creado(),
   },
@@ -151,6 +156,8 @@ export const sellers = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    /** Con el que se presenta ante los clientes en los mensajes. Vacío: `name`. */
+    publicName: text("public_name").notNull().default(""),
     zone: text("zone").notNull().default(""),
     contactName: text("contact_name").notNull().default(""),
     phone: text("phone").notNull().default(""),
@@ -232,6 +239,30 @@ export const productPhotos = pgTable(
   (t) => [index("product_photos_sku_idx").on(t.sku, t.position)],
 );
 
+/**
+ * Versiones de un artículo que comparten su código: el mismo colchón con esquineros, por ejemplo. Cada una tiene su
+ * stock, y el del artículo es la suma. Sin variantes, el stock es del artículo (`variant_id` null).
+ */
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    sku: text("sku")
+      .notNull()
+      .references(() => products.sku, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    /** Precio propio (una con detalles, más barata). Null: el del artículo. */
+    price: importe("price"),
+    /** Desactivada no se ofrece en pedidos nuevos; los que ya la tienen la conservan. */
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex("product_variants_sku_name_key").on(t.sku, sql`lower(${t.name})`),
+    check("product_variants_price_check", sql`${t.price} >= 0`),
+  ],
+);
+
 /** A qué artículo corresponde cada producto de una cuenta de Pedix. Cada cuenta tiene sus propios códigos. */
 export const pedixProductLinks = pgTable(
   "pedix_product_links",
@@ -245,11 +276,16 @@ export const pedixProductLinks = pgTable(
     sku: text("sku")
       .notNull()
       .references(() => products.sku),
+    /** Variante del artículo, si la presentación de Pedix es una. Al borrarla, el vínculo se vuelve a pedir. */
+    variantId: integer("variant_id").references(() => productVariants.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.establishmentId, t.productId, t.presentation] })],
 );
 
-/** Físico por artículo y tienda. Solo lo escribe `applyMovements`. */
+/**
+ * Físico por artículo, variante y tienda. Solo lo escribe `applyMovements`. En un artículo con variantes, lo que tiene
+ * `variantId` null es lo que todavía no se repartió (lo que había antes de crearlas).
+ */
 export const stock = pgTable(
   "stock",
   {
@@ -259,9 +295,10 @@ export const stock = pgTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id),
+    variantId: integer("variant_id").references(() => productVariants.id),
     onHand: unidades("on_hand"),
   },
-  (t) => [primaryKey({ columns: [t.sku, t.storeId] }), check("stock_on_hand_check", sql`${t.onHand} >= 0`)],
+  (t) => [unique("stock_line_key").on(t.sku, t.storeId, t.variantId).nullsNotDistinct(), check("stock_on_hand_check", sql`${t.onHand} >= 0`)],
 );
 
 export const salesOrders = pgTable(
@@ -278,9 +315,14 @@ export const salesOrders = pgTable(
       .references(() => stores.id),
     source: text("source", { enum: ["manual", "pedix"] }).notNull().default("manual"),
     externalRef: text("external_ref"),
+    /** Dónde ver el pedido completo en Pedix (solo los que llegaron de ahí). */
+    externalUrl: text("external_url"),
     createdAt: creado(),
     customerName: text("customer_name").notNull(),
     customerPhone: text("customer_phone").notNull(),
+    /** Solo números. */
+    customerDni: text("customer_dni"),
+    customerEmail: text("customer_email"),
     customerAddress: text("customer_address"),
     deliveryMethod: text("delivery_method", { enum: ["delivery", "pickup"] }).notNull(),
     paymentMethod: text("payment_method", {
@@ -290,6 +332,14 @@ export const salesOrders = pgTable(
       .notNull()
       .default("pending"),
     claimedBy: uuid("claimed_by").references(() => users.id),
+    /** Indicaciones para entregar (tocar timbre, después de las 18); en Pedix, lo que escribió el cliente. `notes` es solo del equipo. */
+    deliveryNote: text("delivery_note"),
+    /** Se suma al total. */
+    shippingCost: importe("shipping_cost").notNull().default(0),
+    /** El envío corre por cuenta de la tienda: se informa como sin cargo y `shippingCost` queda en 0. */
+    shippingFree: boolean("shipping_free").notNull().default(false),
+    /** El total que informa Pedix, para avisar si no coincide con el de acá. */
+    externalTotal: importe("external_total"),
     notes: text("notes"),
     deliveryDate: date("delivery_date", { mode: "string" }),
     deliverySlot: text("delivery_slot"),
@@ -321,13 +371,22 @@ export const salesOrderItems = pgTable(
     sku: text("sku")
       .notNull()
       .references(() => products.sku),
-    /** Nombre y precio del momento de la venta. */
+    /** Variante elegida. Una que ya se vendió no se puede borrar, solo desactivar. */
+    variantId: integer("variant_id").references(() => productVariants.id),
+    /** Nombre, variante y precio del momento de la venta. */
     name: text("name").notNull(),
+    variant: text("variant").notNull().default(""),
     price: importe("price").notNull(),
     quantity: unidades("quantity"),
+    /** Aclaraciones del renglón: opciones elegidas en Pedix ("Con funda"), un pedido especial. */
+    details: text("details"),
+    /** Orden del renglón en el pedido, desde 1. Un mismo artículo puede ir en varios renglones (uno bonificado y otro no). */
+    line: integer("line").notNull(),
+    /** Bonificado: se entrega y reserva stock, pero no se cobra. `price` conserva el de lista. */
+    bonus: boolean("bonus").notNull().default(false),
   },
   (t) => [
-    primaryKey({ columns: [t.orderId, t.sku] }),
+    unique("sales_order_items_line_key").on(t.orderId, t.line),
     check("sales_order_items_quantity_check", sql`${t.quantity} > 0`),
     check("sales_order_items_price_check", sql`${t.price} >= 0`),
   ],
@@ -375,10 +434,11 @@ export const stockDocumentItems = pgTable(
     sku: text("sku")
       .notNull()
       .references(() => products.sku),
+    variantId: integer("variant_id").references(() => productVariants.id),
     quantity: unidades("quantity"),
   },
   (t) => [
-    primaryKey({ columns: [t.documentId, t.sku] }),
+    unique("stock_document_items_line_key").on(t.documentId, t.sku, t.variantId).nullsNotDistinct(),
     check("stock_document_items_quantity_check", sql`${t.quantity} >= 0`),
   ],
 );
@@ -396,6 +456,7 @@ export const stockMovements = pgTable(
     sku: text("sku")
       .notNull()
       .references(() => products.sku),
+    variantId: integer("variant_id").references(() => productVariants.id),
     quantity: unidades("quantity"),
     balance: unidades("balance"),
     documentId: bigint("document_id", { mode: "number" }).references(() => stockDocuments.id),
@@ -406,5 +467,70 @@ export const stockMovements = pgTable(
     index("stock_movements_store_idx").on(t.storeId, t.id),
     check("stock_movements_quantity_check", sql`${t.quantity} <> 0`),
     check("stock_movements_balance_check", sql`${t.balance} >= 0`),
+  ],
+);
+
+// --- Links de pago de Mercado Pago (modules/payments) ---
+
+/** Combinación de cuotas y recargo que se ofrece al crear un link. El link guarda su propia copia. */
+export const paymentPlans = pgTable(
+  "payment_plans",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    /** Máximo de cuotas: Mercado Pago no permite fijar una cantidad exacta. */
+    installments: integer("installments").notNull(),
+    surchargePercent: numeric("surcharge_percent", { precision: 5, scale: 2, mode: "number" }).notNull(),
+    /** Cuotas sin interés: ninguna, todas hasta `installments`, o solo esa cantidad. */
+    interestFree: text("interest_free", { enum: ["none", "upTo", "only"] }).notNull().default("none"),
+  },
+  (t) => [
+    check("payment_plans_interest_free_check", sql`${t.interestFree} in ('none', 'upTo', 'only')`),
+    uniqueIndex("payment_plans_name_key").on(sql`lower(${t.name})`),
+    check("payment_plans_installments_check", sql`${t.installments} between 1 and 36`),
+    check("payment_plans_surcharge_check", sql`${t.surchargePercent} between 0 and 200`),
+  ],
+);
+
+export const paymentLinks = pgTable(
+  "payment_links",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    /** También es el `external_reference` y la clave de idempotencia en Mercado Pago. */
+    requestId: uuid("request_id").notNull().unique(),
+    /** Null: link suelto. */
+    orderId: bigint("order_id", { mode: "number" }).references(() => salesOrders.id),
+    title: text("title").notNull(),
+    /** Sin el recargo. */
+    amount: importe("amount").notNull(),
+    surchargePercent: numeric("surcharge_percent", { precision: 5, scale: 2, mode: "number" }).notNull(),
+    /** Cuotas sin interés: ninguna, todas hasta `installments`, o solo esa cantidad. */
+    interestFree: text("interest_free", { enum: ["none", "upTo", "only"] }).notNull().default("none"),
+    /** Lo que se cobra: monto más recargo. */
+    total: importe("total").notNull(),
+    installments: integer("installments").notNull(),
+    /** Orden de Mercado Pago ("ORD…"): une cada aviso con su link. */
+    mpOrderId: text("mp_order_id").notNull(),
+    url: text("url").notNull(),
+    /** Hecho con las credenciales de prueba: no cobra de verdad. */
+    test: boolean("test").notNull().default(false),
+    status: text("status", { enum: ["active", "paid", "refunded", "cancelled"] }).notNull().default("active"),
+    expiresAt: momento("expires_at"),
+    /** Pago de Mercado Pago que lo cubrió. */
+    paymentId: text("payment_id"),
+    paidAt: momento("paid_at"),
+    /** Cuotas que eligió el cliente. */
+    paidInstallments: integer("paid_installments"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: creado(),
+  },
+  (t) => [
+    index("payment_links_order_idx").on(t.orderId),
+    index("payment_links_created_at_idx").on(t.createdAt),
+    check("payment_links_interest_free_check", sql`${t.interestFree} in ('none', 'upTo', 'only')`),
+    check("payment_links_status_check", sql`${t.status} in ('active', 'paid', 'refunded', 'cancelled')`),
+    check("payment_links_total_check", sql`${t.amount} > 0 and ${t.total} >= ${t.amount}`),
   ],
 );

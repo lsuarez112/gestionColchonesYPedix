@@ -49,6 +49,7 @@
     "undo": "Deshacer",
     "noPermission": "Nadie lo cargó todavía. Para darlo de alta hace falta permiso de Stock."
   },
+  "variant": { "title": "¿Qué variante es?", "none": "Sin variante", "choose": "{name}: elegí la variante" },
   "draft": {
     "storeLabel": { "entry": "Entra en", "exit": "Sale de", "count": "Se cuenta en", "transfer": "Sale de" },
     "destination": "Va a",
@@ -84,6 +85,7 @@
     "savedBeforeDescription": "Lo que leíste después quedó en la lista."
   },
   "pick": {
+    "plain": "sin variante",
     "of": "{n} de {total}",
     "complete": "Está todo",
     "notInOrder": "{name} no es de este pedido",

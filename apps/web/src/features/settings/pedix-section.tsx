@@ -73,7 +73,7 @@ function AccountDialog({ seller, detected, onClosed }: { seller: Seller; detecte
         <div className="flex flex-col gap-2">
           <p className="text-[0.8125rem] text-muted-foreground">{t.detected}</p>
           {detected.map(id => (
-            <Button key={id} type="button" variant="outline" className="h-11 justify-start" aria-pressed={id === account.trim()} onClick={() => setAccount(id)}>
+            <Button key={id} type="button" variant="outline" className="justify-start max-md:h-11" aria-pressed={id === account.trim()} onClick={() => setAccount(id)}>
               <Link2 />
               <span className="truncate">{id}</span>
             </Button>

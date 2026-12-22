@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { StickyNote } from "lucide-react"
+import { ClipboardPenLine } from "lucide-react"
 import type { Order, Product, Seller, Settings } from "@/api/types"
 import { SellerName } from "@/components/domain/seller-avatar"
 import { OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
@@ -50,13 +50,13 @@ export function OrderCards({ orders, sellers, settings, products, onOpen, empty 
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <OrderStatusBadge status={order.status} />
-                  {order.status === "pending" && <WaitChip order={order} settings={settings} />}
+                  {order.status === "pending" && <WaitChip order={order} settings={settings} label={copy.waitingLabel} />}
                   <ShortageBadge order={order} products={products} />
                 </span>
                 {/* La observación se edita en el detalle; acá solo se lee. */}
                 {order.notes && (
                   <span className="flex items-start gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
-                    <StickyNote className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                    <ClipboardPenLine className="mt-px size-3.5 shrink-0" aria-hidden="true" />
                     <span className="line-clamp-2">{order.notes}</span>
                   </span>
                 )}

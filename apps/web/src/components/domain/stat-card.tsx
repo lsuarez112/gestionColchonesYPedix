@@ -4,10 +4,13 @@ import { ArrowDown, ArrowUp } from "lucide-react"
 import { formatPercent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { ContentCard } from "./content-card"
+import { RollingNumber } from "./rolling-number"
 
 interface StatCardProps {
   label: string
+  /** Un número rueda al cambiar (con `format`); para algo armado, un nodo. */
   value: ReactNode
+  format?: "number" | "currency" | "percent"
   /** Variación % frente al período anterior; null = sin datos previos. */
   change?: number | null
   /** Para cancelados: bajar es bueno, así que el color se invierte (la flecha sigue diciendo hacia dónde fue). */
@@ -33,6 +36,7 @@ export function StatGrid({ children, className }: { children: ReactNode; classNa
   return (
     <InGrid value>
       <div
+        data-tour="stats"
         className={cn(
           "grid grid-cols-2 gap-4",
           "max-sm:gap-0 max-sm:overflow-hidden max-sm:rounded-xl max-sm:bg-panel max-sm:shadow-card max-sm:ring-1 max-sm:ring-foreground/10",
@@ -48,7 +52,7 @@ export function StatGrid({ children, className }: { children: ReactNode; classNa
 }
 
 /** Indicador: misma estructura que cualquier tarjeta (encabezado, cuerpo, pie), en tamaño chico. */
-export function StatCard({ label, value, change, lowerIsBetter, footnote, chart, to, linkLabel, className }: StatCardProps) {
+export function StatCard({ label, value, format, change, lowerIsBetter, footnote, chart, to, linkLabel, className }: StatCardProps) {
   const inGrid = useContext(InGrid)
   return (
     <ContentCard
@@ -63,7 +67,7 @@ export function StatCard({ label, value, change, lowerIsBetter, footnote, chart,
     >
       <div className="flex flex-col gap-2 max-sm:gap-1">
         <div className="flex items-end justify-between gap-3">
-          <b className={cn("shrink-0 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums", inGrid && "max-sm:text-xl")}>{value}</b>
+          <b className={cn("shrink-0 text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums", inGrid && "max-sm:text-xl")}>{typeof value === "number" ? <RollingNumber value={value} format={format} /> : value}</b>
           {chart && <div className={cn("max-w-24 min-w-10 flex-1", inGrid && "max-sm:hidden")}>{chart}</div>}
         </div>
         {(change !== undefined || footnote) && (

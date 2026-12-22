@@ -10,6 +10,7 @@ import { BottomNav } from "./bottom-nav"
 import { NAV, navItemForPath } from "./navigation"
 import { OrderAlerts } from "./order-alerts"
 import { TopBar } from "./top-bar"
+import { Tour } from "./tour"
 
 export function AppShell() {
   const { pathname } = useLocation()
@@ -37,6 +38,7 @@ export function AppShell() {
             </div>
           </SidebarInset>
           <BottomNav />
+          <Tour />
         </SidebarProvider>
       </DataProvider>
     </>

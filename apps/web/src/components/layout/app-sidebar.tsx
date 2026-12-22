@@ -28,6 +28,8 @@ import { initials } from "@/lib/format"
 import { signOut } from "@/lib/session"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
+import { RollingNumber } from "@/components/domain/rolling-number"
+import { BrandMark } from "./brand-mark"
 import { canOpen, NAV, NAV_ICONS, navItemForPath, type NavItem } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
@@ -37,10 +39,10 @@ export function AppSidebar() {
   const active = navItemForPath(pathname)
 
   return (
-    <Sidebar collapsible="icon" variant="floating">
+    <Sidebar data-tour="nav" collapsible="icon" variant="floating">
       <SidebarHeader>
         <div className="flex items-center gap-2.5 p-1 group-data-[collapsible=icon]:p-0">
-          <b className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">{NAV.brand.initials}</b>
+          <BrandMark />
           <span className="truncate leading-tight group-data-[collapsible=icon]:hidden">
             <span className="block text-sm font-semibold">{NAV.brand.name}</span>
             <small className="block text-xs text-muted-foreground">{NAV.brand.subtitle}</small>
@@ -155,7 +157,7 @@ function NavBadge({ count }: { count: string }) {
     <SidebarMenuBadge
       className={cn("rounded-full tabular-nums max-md:top-3!", count === "shortages" ? "bg-warning-soft text-warning-ink" : "bg-muted text-muted-foreground")}
     >
-      {n}
+      <RollingNumber value={n} />
     </SidebarMenuBadge>
   )
 }

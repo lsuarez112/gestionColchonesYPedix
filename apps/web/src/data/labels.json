@@ -32,6 +32,7 @@
     "ok": "Conectada",
     "error": "Sin conexión"
   },
+  "bonus": "bonificado",
   "offlineReason": "Pedix rechazó la clave de lectura",
   "noData": "Un guion significa que el dato no se pudo leer; no es un cero.",
   "period": {

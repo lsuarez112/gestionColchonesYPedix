@@ -1,0 +1,88 @@
+{
+  "labels": {
+    "back": "Atrás",
+    "next": "Siguiente",
+    "last": "Listo",
+    "close": "Cerrar el tutorial",
+    "stop": "No mostrar más tutoriales",
+    "progress": "{index} de {size}",
+    "replay": "Tutorial de esta pantalla",
+    "none": "Esta pantalla no tiene tutorial",
+    "stopped": "Listo, los tutoriales no se abren más solos",
+    "stoppedDescription": "Cuando quieras, los ves desde el menú del rayo, arriba a la derecha."
+  },
+  "sections": {
+    "hoy": [
+      { "target": "page", "title": "Tu día de un vistazo", "content": "Acá arrancás: lo que se vendió hoy y lo que está esperando que alguien lo resuelva." },
+      { "target": "actions", "title": "Cargar un pedido", "content": "Un pedido que llegó por teléfono o WhatsApp se carga desde acá. Los de Pedix entran solos." },
+      { "target": "stats", "title": "Los números del día", "content": "Ventas, pedidos y lo que falta. Tocá una tarjeta para ver la lista que la explica." },
+      { "target": "nav", "placement": "right", "title": "Las secciones", "content": "Pedidos, stock, documentos, reportes y configuración. Los números al lado avisan lo que espera." },
+      { "target": "nav-mobile", "placement": "top", "title": "Las secciones", "content": "Abajo tenés lo de todos los días; en Más está el resto. Los números avisan lo que espera." },
+      { "target": "sync", "title": "Datos al día", "content": "Muestra cuándo se leyó por última vez. Se actualiza solo; tocalo para releer ya." },
+      { "target": "tools", "title": "Herramientas", "content": "El tema claro u oscuro, copiar el enlace de la pantalla y este tutorial de nuevo cuando lo necesites." }
+    ],
+    "alertas": [
+      { "target": "page", "title": "Alertas", "content": "Lo que no cuadra entre el catálogo de cada vendedor y el maestro: precios distintos, artículos faltantes." },
+      { "target": "actions", "title": "Cómo verlas", "content": "Agrupadas por vendedor o por artículo, según lo que te resulte más cómodo para resolverlas." }
+    ],
+    "pedidos": [
+      { "target": "page", "title": "Pedidos", "content": "Todos los pedidos: los que cargó el equipo y los que llegaron de Pedix." },
+      { "target": "actions", "title": "Período y alta", "content": "Elegí qué días ver y cargá un pedido nuevo desde acá." },
+      { "target": "pedix-inbox", "title": "Bandeja de Pedix", "content": "Pedidos de Pedix con artículos que todavía no vinculaste al catálogo. Vinculalos y entran como pedido." },
+      { "target": "filters", "title": "Buscar y filtrar", "content": "Por cliente, número o teléfono, por estado y por vendedor." },
+      { "target": "table", "title": "La lista", "content": "Tocá un pedido para ver el detalle. Con el menú de los tres puntos lo avanzás de estado sin abrirlo, y con el ícono de la libreta le dejás una observación." }
+    ],
+    "pedido": [
+      { "target": "total", "title": "Total y guardar", "content": "Queda fijo arriba mientras cargás: el total se actualiza con cada artículo." },
+      { "target": "sale", "title": "Quién vende y de dónde sale", "content": "El vendedor define en qué tiendas se puede reservar. En Automática elegimos la que tiene todo." },
+      { "target": "products", "title": "Artículos", "content": "Escribí para buscar, tildá varios y agregalos juntos, o leé los códigos con la cámara." },
+      { "target": "customer", "title": "Cliente", "content": "Nombre y teléfono alcanzan. DNI y correo son opcionales." },
+      { "target": "delivery", "title": "Entrega y pago", "content": "Envío o retiro, el día y la franja, y cómo paga." }
+    ],
+    "cobros": [
+      { "target": "page", "title": "Links de pago", "content": "Los links de Mercado Pago que generó el equipo, con su estado." },
+      { "target": "actions", "title": "Generar un link", "content": "Para cobrar algo suelto. Para un pedido, generalo desde el detalle del pedido y queda vinculado." }
+    ],
+    "escanear": [
+      { "target": "scan-modes", "title": "Qué querés hacer", "content": "Consultar un artículo, o cargar un ingreso, una salida, un conteo o un traslado leyendo códigos con la cámara o una pistola lectora." }
+    ],
+    "stock": [
+      { "target": "page", "title": "Stock", "content": "Cuánto hay de cada artículo en cada tienda, lo reservado por pedidos y lo disponible." },
+      { "target": "actions", "title": "Alta y etiquetas", "content": "Dá de alta un artículo o imprimí sus etiquetas con código." },
+      { "target": "filters", "title": "Filtrar", "content": "Buscá por nombre o código y mirá solo lo que falta o lo que está por debajo del mínimo." },
+      { "target": "table", "title": "Cada artículo", "content": "Tocalo para ver sus movimientos y mover stock: ingreso, salida, conteo o traslado." }
+    ],
+    "catalogo": [
+      { "target": "page", "title": "Catálogo", "content": "Los artículos como los ve el cliente: fotos, categoría, variantes y precio." },
+      { "target": "actions", "title": "Alta, categorías y vista", "content": "Dá de alta artículos, ordená las categorías y cambiá entre tarjetas y tabla." }
+    ],
+    "variantes": [
+      { "target": "page", "title": "Variantes", "content": "Medidas, colores o terminaciones del artículo, cada una con su stock y, si hace falta, su precio." }
+    ],
+    "documentos": [
+      { "target": "page", "title": "Documentos de stock", "content": "Cada ingreso, salida, conteo y traslado queda registrado acá." },
+      { "target": "actions", "title": "Cargar uno", "content": "Elegí el tipo de documento. También se cargan leyendo códigos desde Escanear." },
+      { "target": "filters", "title": "Buscar", "content": "Por tipo, tienda o estado. Los que esperan algo van primero." },
+      { "target": "table", "title": "El detalle", "content": "Tocá un documento para verlo, recibir un traslado o anularlo." }
+    ],
+    "vendedores": [
+      { "target": "page", "title": "Vendedores", "content": "Cómo le va a cada vendedor en el período que elijas." },
+      { "target": "actions", "title": "Período", "content": "Hoy, la semana o el mes." },
+      { "target": "table", "title": "El día de cada uno", "content": "Tocá un vendedor para ver su detalle: pedidos, tienda y lo que tiene por resolver." }
+    ],
+    "vendedor": [
+      { "target": "page", "title": "Detalle del vendedor", "content": "Sus ventas, sus pedidos y su tienda en Pedix." },
+      { "target": "tabs", "title": "Pestañas", "content": "Resumen, pedidos y tienda. Lo que mirás queda en el enlace para compartirlo." }
+    ],
+    "reportes": [
+      { "target": "page", "title": "Reportes", "content": "Ventas por período, por vendedor y por día." },
+      { "target": "actions", "title": "Período y exportar", "content": "Elegí el período y bajá los datos a Excel o CSV." },
+      { "target": "tabs", "title": "Vistas", "content": "El resumen con sus gráficos o el calendario día por día." },
+      { "target": "stats", "title": "Comparado", "content": "Cada número se compara con el período anterior. Tocalo para ver los pedidos." }
+    ],
+    "configuracion": [
+      { "target": "page", "title": "Configuración", "content": "Quién entra y qué puede hacer, las tiendas, los vendedores y tu cuenta." },
+      { "target": "tabs", "title": "Secciones", "content": "En Usuarios se aprueba a quien pide entrar y se le dan permisos por módulo. En Mi cuenta están tu contraseña y los avisos." }
+    ]
+  }
+}

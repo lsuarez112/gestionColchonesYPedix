@@ -9,6 +9,7 @@ import { arrangePhotos, MAX_PHOTOS, photoIds } from "./photos.ts";
 import { ApiError, idParam, name, notFound, optionalText, parse, price, sku, slugId, slugify } from "./http.ts";
 import { assertCan, can } from "./permissions.ts";
 import { stockLevels } from "./stock.ts";
+import { arrangeVariants, changesPrices, variantList, variantsOf } from "./variants.ts";
 
 const text = (max: number) => z.string().trim().max(max).optional();
 // El front los usa como enlaces: solo http(s).
@@ -63,6 +64,7 @@ const deleteStore = (db: Db, id: string) =>
 
 const sellerBody = z.object({
   name,
+  publicName: text(120),
   zone: text(120),
   contactName: text(120),
   phone: text(40),
@@ -149,6 +151,8 @@ const productBody = z.object({
   minStock: z.number().int().min(0).max(100_000).optional(),
   description: text(2000),
   categoryId: z.number().int().positive().nullish(),
+  /** Versiones que se eligen al vender; comparten el código y cada una tiene su stock. */
+  variants: variantList.optional(),
 });
 const productChanges = productBody
   .omit({ sku: true })
@@ -168,14 +172,30 @@ async function listProducts(db: Db, onlySku?: string) {
   const storeIds = await db.select({ id: stores.id }).from(stores).orderBy(asc(stores.name));
   const levels = await stockLevels(db, onlySku === undefined ? undefined : [onlySku]);
   const photos = await photoIds(db, onlySku);
+  const variants = await variantsOf(db, onlySku);
   return rows.map((p) => ({
     ...p,
     photos: photos(p.sku),
-    stock: storeIds.map(({ id: storeId }) => {
-      const { onHand, reserved } = levels(p.sku, storeId);
-      return { storeId, onHand, reserved };
-    }),
+    ...stockByVariant(variants(p.sku), (variantId) =>
+      storeIds.map(({ id: storeId }) => {
+        const { onHand, reserved } = levels({ sku: p.sku, variantId }, storeId);
+        return { storeId, onHand, reserved };
+      }),
+    ),
   }));
+}
+
+type StoreStock = { storeId: string; onHand: number; reserved: number };
+/** Cada variante con su stock, y el del artículo, que es la suma (más lo que no se repartió entre ellas). */
+function stockByVariant<V extends { id: number }>(list: V[], stockOf: (variantId: number | null) => StoreStock[]) {
+  const variants = list.map((v) => ({ ...v, stock: stockOf(v.id) }));
+  const stock = stockOf(null).map((own, i) =>
+    variants.reduce(
+      (sum, v) => ({ ...sum, onHand: sum.onHand + v.stock[i]!.onHand, reserved: sum.reserved + v.stock[i]!.reserved }),
+      own,
+    ),
+  );
+  return { variants, stock };
 }
 
 /** Un código identifica un solo artículo, sea SKU o código de fábrica. */
@@ -195,7 +215,7 @@ async function checkCodes(tx: Db, ownSku: string, barcode: string | null | undef
   if (taken) throw new ApiError(409, "code_taken", `Ese código ya es del artículo ${taken.sku}.`);
 }
 
-export const createProduct = (db: Db, input: z.output<typeof productBody>) =>
+export const createProduct = (db: Db, { variants, ...input }: z.output<typeof productBody>) =>
   db.transaction(async (tx) => {
     await checkCodes(tx, input.sku, input.barcode);
     const [created] = await tx
@@ -204,13 +224,14 @@ export const createProduct = (db: Db, input: z.output<typeof productBody>) =>
       .onConflictDoNothing()
       .returning();
     if (!created) throw new ApiError(409, "sku_taken", `Ya existe el artículo ${input.sku}.`);
+    if (variants) await arrangeVariants(tx, input.sku, variants);
     return (await listProducts(tx, input.sku))[0]!;
   });
 
 /** El precio de lista lo ve quien tiene Precios, y quien vende (lo necesita para armar el pedido). */
-function withPrices<T extends { price: number }>(req: FastifyRequest, rows: T[]) {
+function withPrices<T extends { price: number; variants: { price: number | null }[] }>(req: FastifyRequest, rows: T[]) {
   if (can(req.user, "prices", "view") || can(req.user, "orders", "edit")) return rows;
-  return rows.map((p) => ({ ...p, price: null }));
+  return rows.map((p) => ({ ...p, price: null, variants: p.variants.map((v) => ({ ...v, price: null })) }));
 }
 
 export function catalogRoutes(app: FastifyInstance, db: Db) {
@@ -248,7 +269,7 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
       const [before] = await tx.select({ active: sellers.active }).from(sellers).where(eq(sellers.id, id)).for("update");
       const deactivated = changes.active === false && before?.active === true;
       // Cancela pedidos: pide también ese permiso.
-      if (deactivated) assertCan(req.user, ["orders", "edit"]);
+      if (deactivated) assertCan(req.user, ["cancel", "edit"]);
       await checkAccount(tx, changes.pedixEstablishmentId, id);
       const updated = await tx.update(sellers).set({ id, ...changes }).where(eq(sellers.id, id)).returning();
       if (updated.length === 0) throw notFound("ese vendedor");
@@ -288,7 +309,7 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
   app.get("/products", async (req) => withPrices(req, await listProducts(db)));
   app.post("/products", stockEdit, async (req) => {
     const input = parse(productBody, req.body);
-    if (input.price !== undefined) assertCan(req.user, ["prices", "edit"]);
+    if (input.price !== undefined || input.variants?.some((v) => v.price != null)) assertCan(req.user, ["prices", "edit"]);
     const product = await createProduct(db, input);
     // Un pedido de Pedix pudo estar esperando este artículo.
     await importPending(db);
@@ -296,10 +317,10 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
   });
   app.patch("/products/:sku", async (req) => {
     const params = parse(z.object({ sku }), req.params);
-    const { price: newPrice, photos, ...changes } = parse(productChanges, req.body);
+    const { price: newPrice, photos, variants, ...changes } = parse(productChanges, req.body);
     // El precio lo cambia Precios; el resto del artículo, Stock.
-    if (newPrice !== undefined) assertCan(req.user, ["prices", "edit"]);
-    if (Object.keys(changes).length > 0 || photos || newPrice === undefined) assertCan(req.user, ["stock", "edit"]);
+    if (newPrice !== undefined || (variants && (await changesPrices(db, params.sku, variants)))) assertCan(req.user, ["prices", "edit"]);
+    if (Object.keys(changes).length > 0 || photos || variants || newPrice === undefined) assertCan(req.user, ["stock", "edit"]);
     const product = await db.transaction(async (tx) => {
       if (changes.barcode) await checkCodes(tx, params.sku, changes.barcode);
       const updated = await tx
@@ -309,6 +330,7 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
         .returning();
       if (updated.length === 0) throw notFound("ese artículo");
       if (photos) await arrangePhotos(tx, params.sku, photos);
+      if (variants) await arrangeVariants(tx, params.sku, variants);
       return (await listProducts(tx, params.sku))[0]!;
     });
     return withPrices(req, [product])[0];

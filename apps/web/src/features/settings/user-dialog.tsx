@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fill } from "@/lib/format"
-import { levelOf, MODULES, VIEW_ONLY } from "@/lib/permissions"
+import { ACTION_ONLY, levelOf, MODULES, VIEW_ONLY } from "@/lib/permissions"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { FormDialog, SwitchField } from "./form-dialog"
@@ -139,7 +139,8 @@ function PermissionsFields({ permissions, admin }: { permissions: Permissions; a
 /** Un módulo con su nivel: Nada, Ver o Editar (Reportes solo se mira). Cambiarlo redibuja solo este renglón. */
 function PermissionRow({ module, initial }: { module: Module; initial: Level }) {
   const [level, setLevel] = useState(initial)
-  const levels: Level[] = VIEW_ONLY.includes(module) ? ["none", "view"] : ["none", "view", "edit"]
+  const action = ACTION_ONLY.includes(module)
+  const levels: Level[] = action ? ["none", "edit"] : VIEW_ONLY.includes(module) ? ["none", "view"] : ["none", "view", "edit"]
   const { title, hint } = p.modules[module]
   const name = fieldName(module)
   return (
@@ -158,7 +159,7 @@ function PermissionRow({ module, initial }: { module: Module; initial: Level }) 
         className="w-full shrink-0 sm:w-fit"
       >
         {levels.map(l => (
-          <ToggleGroupItem key={l} value={l} className="h-11 flex-1 px-3 sm:h-8">{p.levels[l]}</ToggleGroupItem>
+          <ToggleGroupItem key={l} value={l} className="h-11 flex-1 px-3 sm:h-8">{action ? p.actionLevels[l as "none" | "edit"] : p.levels[l]}</ToggleGroupItem>
         ))}
       </ToggleGroup>
     </li>
@@ -177,7 +178,7 @@ function UserSkeleton() {
       ))}
       <div className="flex flex-col gap-2">
         <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-9 w-full max-md:h-11" />
       </div>
     </>
   )

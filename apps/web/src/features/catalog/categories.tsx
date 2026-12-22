@@ -150,10 +150,10 @@ export function CategoryField({ value, onChange, disabled }: { value: number | n
   const all = created && !categories.some(c => c.id === created.id) ? [...categories, created] : categories
 
   if (disabled) {
-    return <FormField id="p-category" label={copy.category}><Input id="p-category" disabled className="h-11 md:h-9" value={all.find(c => c.id === value)?.name ?? copy.noCategory} /></FormField>
+    return <FormField id="p-category" label={copy.category} className="flex-none"><Input id="p-category" disabled className="h-11 md:h-9" value={all.find(c => c.id === value)?.name ?? copy.noCategory} /></FormField>
   }
   return (
-    <FormField id="p-category" label={copy.category}>
+    <FormField id="p-category" label={copy.category} className="flex-none">
       {adding ? (
         <NameField
           autoFocus

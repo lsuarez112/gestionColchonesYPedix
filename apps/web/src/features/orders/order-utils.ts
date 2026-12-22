@@ -19,11 +19,12 @@ export interface OrderFilters {
 }
 
 export const ALL = "all"
-/** Qué se ve del pedido abierto: el detalle o el remito (`?ver=`). Editar es una página aparte. */
-export const ORDER_MODES = ["ver", "remito"] as const
+/** Qué se ve del pedido abierto: el detalle, el remito o un link de pago nuevo (`?ver=`). Editar es una página aparte. */
+export const ORDER_MODES = ["ver", "remito", "cobro"] as const
 export type OrderMode = (typeof ORDER_MODES)[number]
 export const orderLink = (number: string) => `/pedidos?pedido=${encodeURIComponent(number)}`
 export const editLink = (id: number) => `/pedidos/${id}/editar`
+export const newOrderLink = "/pedidos/nuevo"
 
 /** Lo que la lista recupera al volver atrás (de editar un pedido, por ejemplo). Se pierde al recargar. */
 export const listMemory: {
@@ -53,7 +54,7 @@ export function filterOrders(orders: Order[], { period, sellerId, status, query,
     return (
       o.number.toLowerCase().includes(q) ||
       o.customerName.toLowerCase().includes(q) ||
-      o.items.some(i => i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q))
+      o.items.some(i => `${i.name} ${i.variant}`.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q))
     )
   })
 }

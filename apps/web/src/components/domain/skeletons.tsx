@@ -218,7 +218,7 @@ export function OrdersSkeleton() {
       <HeaderSkeleton actions={<div className="hidden md:block">{pill("w-32")}</div>} />
       <ListSkeleton
         columns={["w-14", "w-20", "flex-1", "w-24", "w-24", "w-20", "w-5"]}
-        filters={["w-64", "w-40", "w-24", "w-44"]}
+        filters={["flex-1", "w-40", "w-24", "w-44"]}
         mobileFilters={<div className="flex gap-2">{pill("flex-1")}{pill("w-24")}</div>}
         lines={4}
       />
@@ -231,10 +231,21 @@ export function OrderEditSkeleton() {
     <Loading>
       <Skeleton className="mb-4 h-4 w-16" />
       <HeaderSkeleton />
+      <Skeleton className="mb-4 h-18 w-full rounded-xl" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <CardSkeleton body="list" rows={5} description={false} footer={false} />
         <CardSkeleton body="lines" rows={8} description={false} footer={false} />
       </div>
+    </Loading>
+  )
+}
+
+export function VariantsSkeleton() {
+  return (
+    <Loading>
+      <Skeleton className="mb-4 h-4 w-32" />
+      <HeaderSkeleton />
+      <CardSkeleton body="list" rows={3} description={false} footer={false} />
     </Loading>
   )
 }
@@ -300,7 +311,7 @@ export function StockSkeleton() {
   return (
     <Loading>
       <HeaderSkeleton actions={<div className="flex gap-2">{pill("w-24")}{pill("w-28")}</div>} />
-      <ListSkeleton columns={["flex-1", "w-20", "w-14", "w-14", "w-14", "w-20"]} filters={["w-64", "w-36", "w-56"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}{pill("w-full")}</>} lines={2} />
+      <ListSkeleton columns={["flex-1", "w-20", "w-14", "w-14", "w-14", "w-20"]} filters={["flex-1", "w-36", "w-56"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}{pill("w-full")}</>} lines={2} />
     </Loading>
   )
 }
@@ -309,7 +320,7 @@ export function CatalogSkeleton() {
   return (
     <Loading>
       <HeaderSkeleton actions={<div className="flex gap-2">{pill("w-28")}{pill("w-32")}</div>} />
-      <div className="mb-4 flex flex-col gap-2 md:flex-row">{pill("w-full md:w-64")}{pill("w-full md:w-44")}</div>
+      <div className="mb-4 flex flex-col gap-2 md:flex-row">{pill("w-full md:w-auto md:flex-1")}{pill("w-full md:w-44")}{pill("w-full md:w-36")}{pill("w-full md:w-36")}</div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
@@ -326,11 +337,20 @@ export function CatalogSkeleton() {
   )
 }
 
+export function PaymentsSkeleton() {
+  return (
+    <Loading>
+      <HeaderSkeleton actions={pill("w-28")} />
+      <CardSkeleton body="list" rows={6} />
+    </Loading>
+  )
+}
+
 export function DocumentsSkeleton() {
   return (
     <Loading>
       <HeaderSkeleton actions={pill("w-24")} />
-      <ListSkeleton columns={["w-32", "w-20", "flex-1", "w-44", "w-20"]} filters={["w-72", "w-36"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}</>} />
+      <ListSkeleton columns={["w-32", "w-20", "flex-1", "w-44", "w-20"]} filters={["flex-1", "w-36"]} mobileFilters={<>{pill("w-full")}{pill("w-full")}</>} />
     </Loading>
   )
 }

@@ -1,11 +1,15 @@
 // Permisos por módulo y por usuario: "none", "view" o "edit" (lo que no figura es "none"). El administrador puede todo.
+// Pedidos se reparte: "orders" es ver y cargar o editar; "fulfillment", confirmar, despachar, entregar y el remito;
+// "cancel", cancelar; "payments", los links de pago.
 // La API aplica las mismas reglas (apps/api/src/modules/manager/permissions.ts); acá solo se esconde lo que daría 403.
 import type { Level, Module, Permissions, User } from "@/api"
 import { currentUser } from "./session"
 
-export const MODULES: readonly Module[] = ["orders", "stock", "prices", "documents", "sellers", "reports"]
+export const MODULES: readonly Module[] = ["orders", "fulfillment", "cancel", "payments", "stock", "prices", "documents", "sellers", "reports"]
 /** Reportes solo se miran. */
 export const VIEW_ONLY: readonly Module[] = ["reports"]
+/** Acciones: se pueden o no; no hay nada que ver. */
+export const ACTION_ONLY: readonly Module[] = ["fulfillment", "cancel"]
 
 const RANK: Record<Level, number> = { none: 0, view: 1, edit: 2 }
 

@@ -1,6 +1,6 @@
 // Cálculos de Reportes: índice día × vendedor, fechas del calendario y mapa de calor. Sin JSX.
 import type { Order, Seller } from "@/api/types"
-import { daysAgo, startOfDay } from "@/lib/format"
+import { daysAgo, startOfDay } from "../../lib/format.ts" // relativo: lo usan los tests, que corren sin el alias
 
 /* ---------- Fechas ---------- */
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }

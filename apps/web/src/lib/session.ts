@@ -37,3 +37,14 @@ export async function signOut() {
 export function safeReturnPath(value: string | null): string {
   return value && /^\/(?![/\\])/.test(value) && !value.startsWith("/ingresar") ? value : "/hoy"
 }
+
+/** Se aplica enseguida en la sesión; si no llega al servidor, vuelve a como estaba la próxima vez que entre. */
+export async function saveSeparateLines(separateLines: boolean) {
+  if (!current) return
+  current.separateLines = separateLines
+  try {
+    await request("POST", "/auth/preferences", { separateLines })
+  } catch {
+    // Sin conexión: queda en esta sesión.
+  }
+}

@@ -26,6 +26,8 @@ export function handleError(error: unknown, req: FastifyRequest, reply: FastifyR
     };
     req.log.error({ err: { type: name, message, stack, code } }, "error no previsto");
   }
+  // Un servicio externo falló: al usuario le llega el mensaje, y el detalle queda en el log.
+  if (e.cause) req.log.warn({ cause: e.cause }, e.code);
   return reply.code(e.status).send({ error: e.code, message: e.message });
 }
 
@@ -79,16 +81,21 @@ export const sku = z
 export const price = z.number().min(0).max(1_000_000_000);
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 
-/** Renglones de un pedido o documento. `minQuantity` es 0 en los conteos. */
-export const lines = <T extends z.ZodRawShape>(extra: T, minQuantity = 1) =>
+/** Renglones de un pedido o documento. `minQuantity` es 0 en los conteos. En un pedido, cada variante va aparte. */
+/** `repeat`: el mismo artículo puede ir en varios renglones (en un pedido, uno bonificado y otro no). */
+export const lines = <T extends z.ZodRawShape>(extra: T, minQuantity = 1, repeat = false) =>
   z
     .array(z.object({ sku, quantity: z.number().int().min(minQuantity).max(100_000), ...extra }))
     .min(1)
     .max(200)
-    .refine(
-      (all) => new Set(all.map((line) => (line as { sku: string }).sku)).size === all.length,
-      "Cada artículo puede estar una sola vez.",
-    );
+    .refine((all) => {
+      if (repeat) return true;
+      const keys = all.map((line) => {
+        const { sku, variantId } = line as { sku: string; variantId?: number | null };
+        return `${sku} ${variantId ?? ""}`;
+      });
+      return new Set(keys).size === keys.length;
+    }, "Cada artículo (o variante) puede estar una sola vez.");
 
 export function slugify(text: string): string {
   const slug = text

@@ -7,6 +7,8 @@ import { sessions, users } from "../../db/schema.ts";
 import { ApiError, name, notFound, parse } from "./http.ts";
 import { assertCan, permissionsSchema, type Requirement } from "./permissions.ts";
 
+const toursBody = z.object({ seen: z.string().regex(/^[a-z-]{1,40}$/).optional(), off: z.boolean().optional() });
+
 const { passwordHash: _neverSent, ...userColumns } = getTableColumns(users);
 type User = Omit<typeof users.$inferSelect, "passwordHash">;
 
@@ -231,6 +233,28 @@ export function authRoutes(app: FastifyInstance, db: Db, secureCookies: boolean)
       await tx.delete(sessions).where(and(eq(sessions.userId, req.user.id), ne(sessions.tokenHash, req.tokenHash)));
     });
     return reply.code(204).send();
+  });
+
+  // Tutoriales: marca una sección como recorrida, o apaga/prende los que se abren solos. Cada uno, en su cuenta.
+  app.post("/auth/tours", async (req) => {
+    const { seen, off } = parse(toursBody, req.body);
+    return db.transaction(async (tx) => {
+      const [user] = await tx.select({ tours: users.tours }).from(users).where(eq(users.id, req.user.id)).for("update");
+      if (!user) throw unauthorized();
+      const tours = {
+        off: off ?? user.tours.off,
+        seen: seen && !user.tours.seen.includes(seen) ? [...user.tours.seen, seen].slice(-50) : user.tours.seen,
+      };
+      await tx.update(users).set({ tours }).where(eq(users.id, req.user.id));
+      return tours;
+    });
+  });
+
+  // Preferencias de cada uno al trabajar: hoy, si un artículo repetido en un pedido va en otro renglón.
+  app.post("/auth/preferences", async (req) => {
+    const { separateLines } = parse(z.object({ separateLines: z.boolean() }), req.body);
+    await db.update(users).set({ separateLines }).where(eq(users.id, req.user.id));
+    return { separateLines };
   });
 
   app.get("/users", () => db.select(userColumns).from(users).orderBy(asc(users.name)));

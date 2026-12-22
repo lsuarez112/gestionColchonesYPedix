@@ -1,6 +1,7 @@
 // Recursos de la API con versión: la misma versión devuelve siempre la misma promesa (para `use()` dentro
 // de Suspense); una versión nueva vuelve a pedir. Si una relectura falla (sin señal en el depósito), queda
-// en pantalla lo último que se leyó.
+// en pantalla lo último que se leyó; si falla la primera, el error queda guardado para esa versión (la pantalla
+// de error se muestra una vez, sin volver a pedir en cada render) y se reintenta con la próxima lectura.
 import { toast } from "@/lib/toast"
 
 let latest = 0
@@ -10,7 +11,7 @@ export function setLatestVersion(version: number) {
   latest = Math.max(latest, version)
 }
 
-type Tracked<T> = Promise<T> & { status?: "fulfilled"; value?: T }
+type Tracked<T> = Promise<T> & { status?: "fulfilled" | "rejected"; value?: T; reason?: unknown }
 const all: ((version: number) => Promise<unknown>)[] = []
 let warned = 0
 
@@ -21,10 +22,7 @@ export function resource<T>(load: () => Promise<T>): (version?: number) => Promi
     let promise = cache.get(version)
     if (!promise) {
       const created: Tracked<T> = load().catch((error: unknown) => {
-        if (!last) {
-          cache.delete(version) // reintentar vuelve a pedir
-          throw error
-        }
+        if (!last) throw error
         // Un solo aviso por lectura, aunque fallen todos los recursos.
         if (warned !== version) toast.error("No se pudo actualizar", { description: error instanceof Error ? error.message : undefined })
         warned = version
@@ -37,7 +35,10 @@ export function resource<T>(load: () => Promise<T>): (version?: number) => Promi
           created.status = "fulfilled"
           created.value = value
         },
-        () => {},
+        (error: unknown) => {
+          created.status = "rejected"
+          created.reason = error
+        },
       )
       promise = created
       cache.set(version, promise)

@@ -5,8 +5,11 @@ import { ApiError } from "./http.ts";
  * Permisos por módulo y por usuario. Cada usuario tiene, por módulo, "none", "view" o "edit"; lo que no figura es
  * "none". El administrador puede todo, sin importar lo guardado. Configuración (usuarios y tiendas) sigue siendo solo
  * de administradores. La misma lista vive en apps/web/src/lib/permissions.ts.
+ *
+ * Pedidos se reparte en partes que se dan por separado: "orders" es ver y cargar o editar; "fulfillment",
+ * confirmar, despachar, entregar y emitir el remito; "cancel", cancelar; "payments", los links de pago.
  */
-export const MODULES = ["orders", "stock", "prices", "documents", "sellers", "reports"] as const;
+export const MODULES = ["orders", "fulfillment", "cancel", "payments", "stock", "prices", "documents", "sellers", "reports"] as const;
 export const LEVELS = ["none", "view", "edit"] as const;
 
 export type Module = (typeof MODULES)[number];
@@ -17,13 +20,15 @@ const RANK: Record<Level, number> = { none: 0, view: 1, edit: 2 };
 
 /** Reportes solo se miran: no tiene "edit". */
 const VIEW_ONLY: readonly Module[] = ["reports"];
+/** Acciones: se pueden o no ("edit" o "none"); no hay nada que ver. */
+const ACTION_ONLY: readonly Module[] = ["fulfillment", "cancel"];
 
 export const permissionsSchema = z
   .partialRecord(z.enum(MODULES), z.enum(LEVELS))
   .transform((p) => {
     const clean: Permissions = {};
     for (const m of MODULES) {
-      const level = p[m] === "edit" && VIEW_ONLY.includes(m) ? "view" : p[m];
+      const level = p[m] === "edit" && VIEW_ONLY.includes(m) ? "view" : p[m] === "view" && ACTION_ONLY.includes(m) ? "none" : p[m];
       if (level && level !== "none") clean[m] = level;
     }
     return clean;

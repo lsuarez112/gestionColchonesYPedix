@@ -16,6 +16,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { DOCUMENT_ICONS } from "@/lib/document-icons"
 import { formatShortDate } from "@/lib/format"
+import { itemLabel } from "@/features/orders/order-rules"
 import copy from "./copy.json"
 import { DocumentForm } from "./document-form"
 import { DocumentPanel, Route, unitsOf } from "./document-panel"
@@ -42,7 +43,7 @@ export default function Page() {
     const search = query.trim().toLowerCase()
     return documents
       .filter(d => type === ALL || d.type === type)
-      .filter(d => !search || [d.number, storeName(d.fromStoreId), storeName(d.toStoreId), ...d.items.flatMap(i => [i.name, i.sku])].join(" ").toLowerCase().includes(search))
+      .filter(d => !search || [d.number, storeName(d.fromStoreId), storeName(d.toStoreId), ...d.items.flatMap(i => [i.name, i.variant, i.sku])].join(" ").toLowerCase().includes(search))
       .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a))) // el resto ya viene del más nuevo al más viejo
   }, [documents, stores, type, query])
 
@@ -100,8 +101,8 @@ export default function Page() {
   )
 
   const toolbar = (
-    <div className="flex flex-col gap-2 max-md:mb-3 md:flex-row">
-      <SearchField label={copy.search} value={query} onChange={setQuery} className="md:w-72" />
+    <div className="flex w-full flex-col gap-2 max-md:mb-3 md:flex-row md:flex-wrap">
+      <SearchField label={copy.search} value={query} onChange={setQuery} />
       <Choice
         label={copy.type}
         value={type}
@@ -217,7 +218,7 @@ function DocumentTable({ toolbar, documents, onOpen, empty }: ListProps & { tool
       id: "items",
       meta: { className: "max-w-56 truncate" },
       header: copy.columns.items,
-      cell: ({ row: { original: d } }) => <>{unitsOf(d)} <span className="text-muted-foreground">· {d.items.map(i => i.name).join(", ")}</span></>,
+      cell: ({ row: { original: d } }) => <>{unitsOf(d)} <span className="text-muted-foreground">· {d.items.map(itemLabel).join(", ")}</span></>,
     },
     { accessorKey: "createdAt", header: copy.columns.date, cell: ({ row }) => formatShortDate(row.original.createdAt) },
     // `onOpen` solo depende de setParams, que es estable.

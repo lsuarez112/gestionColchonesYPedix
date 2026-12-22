@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { Download, Link2, Monitor, Moon, PlugZap, Sun, Zap } from "lucide-react"
+import { Download, GraduationCap, Link2, Monitor, Moon, PlugZap, Sun, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 import { useTheme } from "@/components/theme-provider"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,6 +13,8 @@ import {
 } from "@/components/kokonutui/profile-dropdown"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
+import TOURS from "@/data/tours.json"
+import { replayTour } from "@/lib/tours"
 import { NAV, navItemForPath } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
@@ -38,10 +40,10 @@ export function TopBar() {
 
       {/* Frescura de los datos y herramientas: esperan los datos sin frenar el resto de la barra. */}
       <Suspense fallback={<Skeleton className="ml-auto h-8 w-44 rounded-full" />}>
-        <Freshness />
+        <span data-tour="sync" className="ml-auto flex min-w-0"><Freshness /></span>
       </Suspense>
       <Suspense fallback={<Skeleton className="size-8 rounded-lg" />}>
-        <QuickTools />
+        <span data-tour="tools" className="flex"><QuickTools /></span>
       </Suspense>
     </header>
   )
@@ -97,6 +99,8 @@ function QuickTools() {
       <ProfileDropdownItem icon={<Link2 />} label={t.copyLink} onSelect={copyLink} />
       <ProfileDropdownItem icon={<Download />} label={t.export} onSelect={() => navigate("/reportes?exportar=1")} />
       <ProfileDropdownItem icon={<PlugZap />} label={t.testConnections} onSelect={testConnections} />
+      <ProfileDropdownSeparator />
+      <ProfileDropdownItem icon={<GraduationCap />} label={TOURS.labels.replay} onSelect={replayTour} />
     </ProfileDropdown>
   )
 }

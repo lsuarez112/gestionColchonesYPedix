@@ -121,7 +121,7 @@
   },
   "dialog": {
     "title": "Exportar un reporte",
-    "description": "Se descarga un CSV con punto y coma, listo para abrir en Excel.",
+    "description": "Elegí qué querés ver y en qué formato descargarlo.",
     "type": "Qué reporte",
     "period": "Período",
     "seller": "Vendedor",
@@ -130,7 +130,7 @@
     "from": "Desde",
     "to": "Hasta",
     "cancel": "Cancelar",
-    "download": "Descargar",
+    "download": "Descargar {format}",
     "empty": "No hay datos para ese período y vendedor.",
     "summary": "{rows} · {orders} · {range}",
     "rows": [
@@ -143,6 +143,24 @@
     ],
     "range": "del {from} al {to}",
     "downloaded": "Reporte descargado",
+    "preparing": "Preparando…",
+    "failed": "No se pudo generar el reporte",
+    "failedHelp": "Revisá la conexión y probá de nuevo.",
+    "format": "Formato",
+    "formats": {
+      "excel": {
+        "name": "Excel",
+        "help": "Planilla .xlsx con importes y fechas listos para sumar y filtrar."
+      },
+      "pdf": {
+        "name": "PDF",
+        "help": "Hoja A4 apaisada, lista para imprimir o mandar."
+      },
+      "csv": {
+        "name": "CSV",
+        "help": "Texto separado por punto y coma, para importar en otros sistemas."
+      }
+    },
     "types": {
       "sellers": {
         "name": "Ventas por vendedor",
@@ -184,6 +202,7 @@
       "month": "Mes"
     }
   },
+  "pdfSubtitle": "{range} · {seller} · Emitido el {date}",
   "csv": {
     "yes": "Sí",
     "no": "No: sin conexión desde {when}",

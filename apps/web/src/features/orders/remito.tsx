@@ -15,6 +15,7 @@ import { issueRemito } from "@/lib/orders"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
+import { itemLabel, lineKey } from "./order-rules"
 import { TOUCH, useSave } from "./order-utils"
 import { can } from "@/lib/permissions"
 
@@ -77,11 +78,11 @@ function Document({ order, seller, store }: { order: Order; seller: Seller | und
           </tr>
         </thead>
         <tbody>
-          {order.items.map(item => (
-            <tr key={item.sku} className="border-b border-neutral-200 align-top">
+          {order.items.map((item, index) => (
+            <tr key={`${lineKey(item)} ${index}`} className="border-b border-neutral-200 align-top">
               <td className="py-2 pr-3 tabular-nums">{item.quantity}</td>
               <td className="py-2 pr-3 font-mono text-[12px]">{item.sku}</td>
-              <td className="py-2">{item.name}</td>
+              <td className="py-2">{itemLabel(item)}{item.bonus && <span className="text-neutral-600"> ({t.bonus})</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -127,7 +128,7 @@ export function RemitoView({ order, seller, onSaved, onBack }: { order: Order; s
         <Button variant="ghost" onClick={onBack}>{t.back}</Button>
         {order.remito ? (
           <Button variant="primary" className="max-sm:flex-1" onClick={() => setPrinting(true)}><Printer />{t.print}</Button>
-        ) : can("orders", "edit") && (
+        ) : can("fulfillment", "edit") && (
           <Button variant="primary" className="max-sm:flex-1" disabled={saving} onClick={issue}><FileText />{t.issue}</Button>
         )}
       </footer>

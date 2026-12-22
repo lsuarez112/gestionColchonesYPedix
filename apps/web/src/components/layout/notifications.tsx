@@ -52,10 +52,12 @@ export function Notifications() {
   const onExpandedChange = useCallback((open: boolean) => pauseToasts(open), [])
 
   return (
+    // Por encima de los diálogos (z-50): el aviso de lo que se hizo adentro tiene que verse y poder tocarse.
     <div
       aria-live="polite"
+      data-toasts=""
       className={cn(
-        "pointer-events-none fixed inset-x-4 z-50 flex justify-center",
+        "pointer-events-none fixed inset-x-4 z-60 flex justify-center",
         "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]",
         "md:inset-x-auto md:right-4 md:bottom-4 md:w-sm md:justify-end",
       )}

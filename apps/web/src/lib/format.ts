@@ -38,6 +38,12 @@ export function formatDuration(minutes: number) {
   return h ? `${d} d ${h} h` : `${d} d`
 }
 
+/** Para leer de corrido: "20 minutos", "3 horas", "7 días". Sin abreviar, porque va dentro de una frase. */
+export function formatSince(minutes: number) {
+  const [count, unit] = minutes < 60 ? [Math.max(1, Math.round(minutes)), ["minuto", "minutos"]] : minutes < 1440 ? [Math.floor(minutes / 60), ["hora", "horas"]] : [Math.floor(minutes / 1440), ["día", "días"]]
+  return `${count} ${unit[count === 1 ? 0 : 1]}`
+}
+
 const DAY_MONTH = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit" })
 const TIME = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })
 const LONG_DATE = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" })

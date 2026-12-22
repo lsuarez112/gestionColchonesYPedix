@@ -52,9 +52,13 @@
     "adminNote": "Un administrador puede todo, sin importar esto.",
     "noneShort": "Sin acceso a ningún módulo",
     "levels": { "none": "Nada", "view": "Ver", "edit": "Editar" },
+    "actionLevels": { "none": "No", "edit": "Sí" },
     "summary": { "view": "ve", "edit": "edita" },
     "modules": {
-      "orders": { "title": "Pedidos", "hint": "Cargar, preparar, despachar y entregar pedidos." },
+      "orders": { "title": "Pedidos", "hint": "Verlos. Editar: cargar pedidos nuevos y cambiar los que están." },
+      "fulfillment": { "title": "Preparar y entregar", "hint": "Confirmar, despachar y entregar pedidos, y emitir el remito." },
+      "cancel": { "title": "Cancelar pedidos", "hint": "Devuelve la mercadería al stock. Desactivar un vendedor también lo pide." },
+      "payments": { "title": "Links de pago", "hint": "Verlos. Editar: generar, anular y verificar links de Mercado Pago." },
       "stock": { "title": "Stock", "hint": "Artículos y cantidades por tienda. Editar: dar de alta y cambiar artículos." },
       "prices": { "title": "Precios", "hint": "El precio de lista de cada artículo. Quien carga pedidos lo ve igual." },
       "documents": { "title": "Documentos", "hint": "Ingresos, salidas, conteos y traslados, también desde Escanear." },
@@ -103,6 +107,8 @@
     "removeText": "No se puede deshacer. Solo se borra si nunca tuvo pedidos; si tuvo, se desactiva.",
     "zone": "Zona",
     "contactName": "Contacto",
+    "publicName": "Nombre para los clientes",
+    "publicNameHint": "Con el que les escribís por WhatsApp. Vacío: el nombre del vendedor.",
     "data": "Datos",
     "links": "Enlaces",
     "active": "Activo",
@@ -144,7 +150,13 @@
     "title": "Avisos de pedidos nuevos",
     "description": "Con la app abierta. Vale solo para este equipo.",
     "sound": "Sonido",
-    "soundHint": "Un timbre cuando entra un pedido.",
+    "soundHint": "Suena cuando entra un pedido.",
+    "tone": "Cuál",
+    "tones": { "bell": "Timbre", "ding": "Ding", "chime": "Campanita", "alarm": "Alerta" },
+    "volume": "Volumen",
+    "volumes": { "low": "Bajo", "medium": "Medio", "high": "Alto" },
+    "vibrate": "Vibrar",
+    "vibrateHint": "En el teléfono, además del sonido.",
     "system": "Notificación del sistema",
     "systemHint": "Aunque estés en otra pestaña o programa.",
     "denied": "El navegador las tiene bloqueadas. Se cambia en los permisos del sitio, al lado de la dirección.",
@@ -159,6 +171,18 @@
     "nextHint": "10 caracteres o más.",
     "submit": "Cambiar contraseña",
     "saved": "Contraseña cambiada",
-    "savedDescription": "Se cerró tu sesión en los otros equipos."
+    "savedDescription": "Se cerró tu sesión en los otros equipos.",
+    "orders": {
+      "title": "Pedidos",
+      "description": "Cómo cargás los pedidos. Vale para tu cuenta, en cualquier equipo.",
+      "separate": "Artículo repetido en otro renglón",
+      "separateHint": "Al volver a agregar un artículo que ya está en el pedido, va en un renglón aparte en vez de sumar cantidad, para poder bonificarlo."
+    },
+    "tours": {
+      "title": "Tutoriales",
+      "description": "Una guía corta de cada pantalla. Vale para tu cuenta, en cualquier equipo.",
+      "auto": "Mostrarlos la primera vez",
+      "autoHint": "Al entrar por primera vez a cada pantalla. Desde el menú del rayo los ves cuando quieras."
+    }
   }
 }

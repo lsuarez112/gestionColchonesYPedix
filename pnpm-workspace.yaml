@@ -2,5 +2,7 @@ packages:
   - apps/*
 
 # esbuild llega por drizzle-kit (solo desarrollo) y funciona sin su script de instalación.
+# core-js llega por jspdf (opcional): su script solo imprime un aviso.
 allowBuilds:
+  core-js: false
   esbuild: false

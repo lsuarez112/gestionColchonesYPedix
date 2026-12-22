@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { CategoryField } from "@/features/catalog/categories"
 import { photoDrafts, PhotoPicker } from "@/features/catalog/photo-picker"
+import { VariantsSummary } from "@/features/catalog/variants"
 import { formatCurrency } from "@/lib/format"
 import { can } from "@/lib/permissions"
 import copy from "./copy.json"
@@ -118,7 +119,7 @@ export function ProductForm({ product, barcode = "", onDone, onCancel }: {
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <PanelHeader title={product ? t.editTitle : t.newTitle} description={product ? <span className="font-mono">{product.sku}</span> : t.newDescription} />
       <PanelBody>
-        {/* En escritorio, qué es a la izquierda y cómo se vende a la derecha. */}
+        {/* En escritorio, fotos y cómo se vende a la izquierda, como en la ficha; en el teléfono, primero el nombre. */}
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
           <div className="flex flex-col gap-4">
             <FormField {...field("name")} className="flex-none">
@@ -141,8 +142,9 @@ export function ProductForm({ product, barcode = "", onDone, onCancel }: {
             <FormField id="p-description" label={t.description}>
               <Textarea id="p-description" disabled={!editStock} className="max-h-60 min-h-24 flex-1" value={draft.description} onChange={e => set({ description: e.target.value })} maxLength={2000} />
             </FormField>
+            {product && <VariantsSummary product={product} link={false} />}
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 md:order-first">
             <PhotoPicker photos={photos} onChange={setPhotos} disabled={!editStock || saving} />
             <div className="flex gap-3">
               {editPrice && (

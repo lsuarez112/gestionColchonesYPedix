@@ -2,17 +2,20 @@ import { and, asc, desc, eq, getTableColumns, gte, notInArray, or, type SQL } fr
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { products, stockDocumentItems, stockDocuments, stockMovements } from "../../db/schema.ts";
-import { ApiError, daysAgo, idParam, lines, notFound, optionalText, padNumber, parse, sku, slugId } from "./http.ts";
+import { products, productVariants, stockDocumentItems, stockDocuments, stockMovements } from "../../db/schema.ts";
+import { ApiError, daysAgo, idParam, invalid, lines, notFound, optionalText, padNumber, parse, sku, slugId } from "./http.ts";
 import { applyMovements, insufficientStock, lockProducts, negative, stockLevels } from "./stock.ts";
+import { lineVariants, withActiveVariants } from "./variants.ts";
 
 const PREFIX = { entry: "ING", exit: "SAL", count: "CON", transfer: "TRA" };
 
-const common = { requestId: z.uuid(), notes: optionalText(2000), items: lines({}) };
+/** `variantId`: de qué variante es el stock, si el artículo tiene. */
+const variant = { variantId: z.number().int().positive().nullish().transform((v) => v ?? null) };
+const common = { requestId: z.uuid(), notes: optionalText(2000), items: lines(variant) };
 const newDocument = z.discriminatedUnion("type", [
   z.object({ ...common, type: z.literal("entry"), toStoreId: slugId }),
   z.object({ ...common, type: z.literal("exit"), fromStoreId: slugId }),
-  z.object({ ...common, type: z.literal("count"), toStoreId: slugId, items: lines({}, 0) }),
+  z.object({ ...common, type: z.literal("count"), toStoreId: slugId, items: lines(variant, 0) }),
   z
     .object({
       ...common,
@@ -33,17 +36,18 @@ async function listDocuments(db: Db, where: SQL | undefined) {
     .where(where)
     .orderBy(desc(stockDocuments.createdAt), desc(stockDocuments.id));
   const itemRows = await db
-    .select({ ...getTableColumns(stockDocumentItems), name: products.name })
+    .select({ ...getTableColumns(stockDocumentItems), name: products.name, variant: productVariants.name })
     .from(stockDocumentItems)
     .innerJoin(stockDocuments, eq(stockDocuments.id, stockDocumentItems.documentId))
     .innerJoin(products, eq(products.sku, stockDocumentItems.sku))
+    .leftJoin(productVariants, eq(productVariants.id, stockDocumentItems.variantId))
     .where(where)
-    .orderBy(asc(stockDocumentItems.sku));
+    .orderBy(asc(stockDocumentItems.sku), asc(productVariants.position));
   const itemsOf = Map.groupBy(itemRows, (i) => i.documentId);
   return rows.map(({ requestId: _r, ...document }) => ({
     ...document,
     number: `${PREFIX[document.type]}-${padNumber(document.id)}`,
-    items: (itemsOf.get(document.id) ?? []).map(({ documentId: _d, ...item }) => item),
+    items: (itemsOf.get(document.id) ?? []).map(({ documentId: _d, ...item }) => ({ ...item, variant: item.variant ?? "" })),
   }));
 }
 
@@ -52,7 +56,7 @@ const getDocument = async (db: Db, id: number) => (await listDocuments(db, eq(st
 export const createDocument = (db: Db, { items, ...input }: z.output<typeof newDocument>, userId: string) =>
   db.transaction(async (tx) => {
     // Bloquear primero: dos salidas no usan el mismo disponible, y un reintento simultáneo encuentra lo ya creado.
-    const skus = items.map((i) => i.sku);
+    const skus = [...new Set(items.map((i) => i.sku))];
     await lockProducts(tx, skus);
     const [existing] = await tx
       .select({ id: stockDocuments.id })
@@ -60,10 +64,20 @@ export const createDocument = (db: Db, { items, ...input }: z.output<typeof newD
       .where(eq(stockDocuments.requestId, input.requestId));
     if (existing) return getDocument(tx, existing.id);
 
+    await lineVariants(tx, items);
     const levels = await stockLevels(tx, skus);
+    if (input.type === "entry" || input.type === "count") {
+      // Lo que entra es de una variante. Lo que quedó sin repartir solo se puede contar para abajo.
+      const { type, toStoreId } = input;
+      const split = await withActiveVariants(tx, skus);
+      const loose = items.find(
+        (i) => i.variantId === null && split.has(i.sku) && (type === "entry" || i.quantity > levels(i, toStoreId).onHand),
+      );
+      if (loose) throw invalid(`Elegí de qué variante de ${loose.sku} es el stock.`);
+    }
     if ("fromStoreId" in input) {
-      const short = items.filter((i) => levels(i.sku, input.fromStoreId).available < i.quantity);
-      if (short.length > 0) throw insufficientStock(short.map((i) => i.sku));
+      const short = items.filter((i) => levels(i, input.fromStoreId).available < i.quantity);
+      if (short.length > 0) throw await insufficientStock(tx, short);
     }
 
     const [document] = await tx
@@ -78,7 +92,7 @@ export const createDocument = (db: Db, { items, ...input }: z.output<typeof newD
     if (input.type === "exit") await applyMovements(tx, input.fromStoreId, negative(items), origin);
     if (input.type === "count") {
       const { toStoreId } = input;
-      const differences = items.map((i) => ({ sku: i.sku, quantity: i.quantity - levels(i.sku, toStoreId).onHand }));
+      const differences = items.map((i) => ({ ...i, quantity: i.quantity - levels(i, toStoreId).onHand }));
       await applyMovements(tx, toStoreId, differences, origin);
     }
     return getDocument(tx, documentId);
@@ -90,7 +104,7 @@ export const setDocumentStatus = (db: Db, id: number, status: z.output<typeof st
     if (!document) throw notFound("ese documento");
     if (document.status !== status) {
       const items = await tx
-        .select({ sku: stockDocumentItems.sku, quantity: stockDocumentItems.quantity })
+        .select({ sku: stockDocumentItems.sku, variantId: stockDocumentItems.variantId, quantity: stockDocumentItems.quantity })
         .from(stockDocumentItems)
         .where(eq(stockDocumentItems.documentId, id));
       const origin = { userId, documentId: id };

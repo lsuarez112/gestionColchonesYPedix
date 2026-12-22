@@ -1,5 +1,7 @@
 import { Link, useLocation, useNavigate, useParams } from "react-router"
-import { Clock, Download, ExternalLink, MessageCircle, Store, TriangleAlert, UserX } from "lucide-react"
+import { Clock, Download, ExternalLink, Store, TriangleAlert, UserX } from "lucide-react"
+import { RollingNumber } from "@/components/domain/rolling-number"
+import { WhatsAppIcon } from "@/components/domain/whatsapp-icon"
 import { getAccount, getOrders, getSellers, getStores, useData } from "@/api"
 import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
@@ -84,7 +86,7 @@ export default function Page() {
                 aria-label={fill(t.contact, { name: seller.contactName })}
                 className="inline-flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
               >
-                <MessageCircle className="size-3.5" aria-hidden="true" />
+                <WhatsAppIcon className="size-3.5" />
                 {seller.contactName}
               </a>
             )}
@@ -129,12 +131,12 @@ export default function Page() {
                 {t.offline.test}
               </Button>
               <Button
-                variant="ghost"
+                variant="ghost" className="text-whatsapp hover:text-whatsapp"
                 size="sm"
                 nativeButton={false}
                 render={<a href={whatsappUrl(seller.phone, fill(t.offline.newKeyMessage, { contact, when }))} target="_blank" rel="noopener noreferrer" />}
               >
-                <MessageCircle />
+                <WhatsAppIcon />
                 {t.offline.newKey}
               </Button>
               <Button variant="link" size="sm" nativeButton={false} render={<Link to="/configuracion" />}>
@@ -165,7 +167,7 @@ export default function Page() {
           {
             id: "pedidos",
             title: t.tabs.pedidos,
-            badge: pending > 0 && <Badge variant="neutral" className="tabular-nums">{pending}</Badge>,
+            badge: pending > 0 && <Badge variant="neutral"><RollingNumber value={pending} /></Badge>,
             content: <OrdersTab seller={seller} orders={orders} sellers={sellers} settings={settings} period={period} />,
           },
           ...(seller.storeUrl ? [{ id: "tienda", title: t.tabs.tienda, content: <StoreTab seller={seller} /> }] : []),
