@@ -3,6 +3,8 @@ import type { Order, Seller, Settings } from "@/api/types"
 import labels from "@/data/labels.json"
 import { daysAgo, fill, formatLastRead, formatPhone, formatTime, startOfDay } from "@/lib/format"
 import { isOverdue, summarize, waitMinutes } from "@/lib/metrics"
+import { NO_SELLER, sellerIdOf } from "@/lib/no-seller"
+import { paymentLabel } from "@/lib/payment-label"
 import copy from "./copy.json"
 import type { ColumnKind, ExportFormat, ReportCell, ReportTable } from "./export-files"
 import { addDays, capitalize, formatNumericDate, isoDate, mondayOf, parseIso } from "./report-data"
@@ -71,7 +73,7 @@ export function buildReport(orders: Order[], sellers: Seller[], settings: Settin
   const bySeller = new Map(sellers.map(s => [s.id, s]))
   const list = sellers.filter(s => o.sellerId === ALL_SELLERS || s.id === o.sellerId)
   const inRange = orders.filter(p => daysAgo(p.createdAt) >= a && daysAgo(p.createdAt) < b)
-  const mine = inRange.filter(p => o.sellerId === ALL_SELLERS || p.sellerId === o.sellerId)
+  const mine = inRange.filter(p => o.sellerId === ALL_SELLERS || sellerIdOf(p) === o.sellerId)
   const valid = mine.filter(p => p.status !== "cancelled")
   const cancelled = (l: Order[]) => l.filter(p => p.status === "cancelled").length
   const dateOf = (p: Order) => startOfDay(p.createdAt)
@@ -81,8 +83,8 @@ export function buildReport(orders: Order[], sellers: Seller[], settings: Settin
     const total = summarize(inRange).sales
     const hasPrevious = b + (b - a) <= daysAgo(firstDay) + 1 // el período anterior, de igual duración
     rows = list.map(s => {
-      const own = mine.filter(p => p.sellerId === s.id), r = summarize(own)
-      const before = hasPrevious ? summarize(orders.filter(p => p.sellerId === s.id && daysAgo(p.createdAt) >= b && daysAgo(p.createdAt) < b + (b - a))).sales : null
+      const own = mine.filter(p => sellerIdOf(p) === s.id), r = summarize(own)
+      const before = hasPrevious ? summarize(orders.filter(p => sellerIdOf(p) === s.id && daysAgo(p.createdAt) >= b && daysAgo(p.createdAt) < b + (b - a))).sales : null
       return [s.name, s.zone, r.sales, total ? (r.sales / total) * 100 : null, r.orders, Math.round(r.averageTicket), r.cancelled,
         r.orders ? (r.cancelled / r.orders) * 100 : 0, r.pending, before, before ? ((r.sales - before) / before) * 100 : null,
         s.connection === "ok" ? copy.csv.yes : fill(copy.csv.no, { when: formatLastRead(s.minutesSinceRead) })]
@@ -96,7 +98,7 @@ export function buildReport(orders: Order[], sellers: Seller[], settings: Settin
         : o.group === "week" ? fill(copy.csv.weekOf, { date: formatNumericDate(parseIso(k)) })
         : capitalize(parseIso(`${k}-01`).toLocaleDateString("es-AR", { month: "long", year: "numeric" }))
     const byKey = new Map<string, Order[]>()
-    for (const p of mine) { const k = `${key(dateOf(p))}|${p.sellerId}`; byKey.set(k, [...(byKey.get(k) ?? []), p]) }
+    for (const p of mine) { const k = `${key(dateOf(p))}|${sellerIdOf(p)}`; byKey.set(k, [...(byKey.get(k) ?? []), p]) }
     // Se recorren todos los días del rango: los períodos sin pedidos salen en cero en vez de faltar.
     const keys = [...new Set(Array.from({ length: b - a }, (_, k) => key(addDays(from, k))))]
     rows = keys.flatMap(k => list.map(s => {
@@ -109,10 +111,10 @@ export function buildReport(orders: Order[], sellers: Seller[], settings: Settin
     const perSeller = o.type === "mix"
     const acc = new Map<string, { sellerId: string; sku: string; name: string; units: number; sales: number; orders: number; stores: Set<string> }>()
     for (const p of valid) for (const i of p.items) {
-      const k = (perSeller ? `${p.sellerId}|` : "") + i.sku
-      const x = acc.get(k) ?? { sellerId: p.sellerId, sku: i.sku, name: i.name, units: 0, sales: 0, orders: 0, stores: new Set<string>() }
+      const k = (perSeller ? `${sellerIdOf(p)}|` : "") + i.sku
+      const x = acc.get(k) ?? { sellerId: sellerIdOf(p), sku: i.sku, name: i.name, units: 0, sales: 0, orders: 0, stores: new Set<string>() }
       // Lo bonificado sale pero no suma ventas; un artículo en dos renglones cuenta un pedido.
-      x.units += i.quantity; x.sales += i.bonus ? 0 : i.price * i.quantity; x.stores.add(p.sellerId)
+      x.units += i.quantity; x.sales += i.bonus ? 0 : i.price * i.quantity; x.stores.add(sellerIdOf(p))
       if (p.items.find(j => j.sku === i.sku) === i) x.orders++
       acc.set(k, x)
     }
@@ -128,19 +130,19 @@ export function buildReport(orders: Order[], sellers: Seller[], settings: Settin
 
   if (o.type === "detail")
     rows = mine.flatMap(p => {
-      const s = bySeller.get(p.sellerId)
+      const s = bySeller.get(sellerIdOf(p))
       return p.items.map(i => [p.number, dateOf(p), formatTime(p.createdAt), s?.name ?? "", s?.zone ?? "", p.customerName,
-        formatPhone(p.customerPhone), labels.deliveryMethod[p.deliveryMethod], p.customerAddress ?? "", labels.paymentMethod[p.paymentMethod],
+        formatPhone(p.customerPhone), labels.deliveryMethod[p.deliveryMethod], p.customerAddress ?? "", paymentLabel(p),
         labels.orderStatus[p.status], i.sku, `${i.variant ? `${i.name} · ${i.variant}` : i.name}${i.bonus ? ` (${labels.bonus})` : ""}`, i.quantity, i.price, i.bonus ? 0 : i.price * i.quantity, p.total])
     })
 
   if (o.type === "pending")
     rows = mine.filter(p => p.status === "pending").sort((x, y) => waitMinutes(y) - waitMinutes(x)).map(p => [
       p.number, dateOf(p), formatTime(p.createdAt), waitMinutes(p) / 60, isOverdue(p, settings) ? copy.csv.yes : "No",
-      bySeller.get(p.sellerId)?.name ?? "", p.customerName, formatPhone(p.customerPhone), labels.deliveryMethod[p.deliveryMethod], p.total])
+      bySeller.get(sellerIdOf(p))?.name ?? "", p.customerName, formatPhone(p.customerPhone), labels.deliveryMethod[p.deliveryMethod], p.total])
 
   const base = o.type === "time" ? fill(copy.csv.files.time, { group: copy.csv.groupFile[o.group] }) : copy.csv.files[o.type]
-  const fileName = [base, isoDate(from), isoDate(to), ...(o.sellerId === ALL_SELLERS ? [] : [o.sellerId])].join("_")
+  const fileName = [base, isoDate(from), isoDate(to), ...(o.sellerId === ALL_SELLERS ? [] : [o.sellerId === NO_SELLER ? "sin-vendedor" : o.sellerId])].join("_")
   const kinds = KINDS[o.type]
   const columns = copy.csv.headers[o.type].map((header, k) => ({ header, kind: o.type === "time" && k === 0 && o.group !== "day" ? "text" : kinds[k] }))
   const subtitle = fill(copy.pdfSubtitle, {

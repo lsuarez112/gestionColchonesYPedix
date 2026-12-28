@@ -3,7 +3,7 @@ import { cargarConfig } from "./config.ts";
 import { conectar, conectarPglite } from "./db/client.ts";
 import { ensureAdmin } from "./modules/manager/auth.ts";
 import { createMercadoPago } from "./modules/payments/mercadopago.ts";
-import { crearRepositorioPedidos } from "./modules/pedix/orders.repository.ts";
+import { crearRepositorioPedidos, reprocesarFallidos } from "./modules/pedix/orders.repository.ts";
 import { conTokenDePrueba, crearVerificadorPubSub, sinConfigurar, sinVerificacion } from "./modules/pedix/verifyPubSubJwt.ts";
 
 const config = cargarConfig();
@@ -60,3 +60,10 @@ for (const señal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 await app.listen({ host: config.HOST, port: config.PORT });
+
+// Después de escuchar: si algo falla acá, la app sigue andando.
+reprocesarFallidos(db).then(
+  (n) => n > 0 && app.log.info(`Pedix: ${n} mensajes que no se habían podido leer ahora se procesaron`),
+  // Solo el nombre: el mensaje de la base puede traer datos del cliente.
+  (error: Error) => app.log.error({ type: error.name }, "Pedix: no se pudieron reprocesar los mensajes ilegibles"),
+);

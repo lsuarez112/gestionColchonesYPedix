@@ -55,7 +55,18 @@ export interface PedixInbox {
   orders: PedixPendingOrder[]
   /** Mensajes de los últimos 7 días que no se pudieron leer. */
   unreadable: { id: number; receivedAt: Date; error: string | null }[]
+  /** Cuentas que ya mandaron pedidos y no son de ningún vendedor. */
+  accounts: string[]
 }
+
+/** Qué hizo el gestor con un pedido de prueba. */
+export type PedixSimulation = { message: string } & (
+  | { result: "failed"; error: string }
+  | {
+      result: "created" | "updated" | "duplicate" | "outdated"
+      gestor: { status: "imported" | "existing"; number: string; seller: string | null } | { status: "cancelled"; number: string | null; shipped: boolean } | { status: "unresolved"; problems: string[] } | { status: "dismissed" }
+    }
+)
 
 /** A qué artículo corresponde un producto de una cuenta de Pedix. */
 export interface PedixProductLink {
@@ -72,7 +83,7 @@ export interface PedixProductLink {
 /** "dispatched" = la mercadería salió y está en camino. */
 export type OrderStatus = "pending" | "confirmed" | "dispatched" | "delivered" | "cancelled"
 export type DeliveryMethod = "delivery" | "pickup"
-export type PaymentMethod = "bank_transfer" | "mercado_pago" | "credit_card" | "cash_on_delivery"
+export type PaymentMethod = "bank_transfer" | "mercado_pago" | "credit_card" | "cash_on_delivery" | "other"
 
 export interface OrderItem {
   sku: string
@@ -92,7 +103,8 @@ export interface OrderItem {
 export interface Order {
   id: number
   number: string
-  sellerId: string
+  /** null: todavía no se sabe quién lo vendió. */
+  sellerId: string | null
   /** Tienda de la que sale la mercadería. */
   storeId: string
   source: "manual" | "pedix"
@@ -110,7 +122,7 @@ export interface Order {
   deliveryMethod: DeliveryMethod
   paymentMethod: PaymentMethod
   status: OrderStatus
-  /** Artículos más envío. */
+  /** Artículos más envío y ajuste de Pedix. */
   total: number
   /** Se suma al total. */
   shippingCost: number
@@ -118,6 +130,16 @@ export interface Order {
   shippingFree: boolean
   /** El total que informa Pedix; si no coincide con `total`, se avisa. */
   externalTotal: number | null
+  /** Descuentos (negativo) y recargos que Pedix aplicó al pedido entero. */
+  adjustment: number
+  /** El medio de pago como lo nombra Pedix. */
+  externalPaymentMethod: string | null
+  /** Pagado es solo "PAID". */
+  externalPaymentStatus: string | null
+  /** Lo que ya se cobró por Pedix. */
+  externalPaid: number
+  /** Cuándo se canceló en Pedix. Si la mercadería ya había salido, acá sigue abierto. */
+  externalCancelledAt: Date | null
   /** Lo que escribió el cliente. `notes` es solo del equipo. */
   deliveryNote: string | null
   items: OrderItem[]
@@ -328,6 +350,10 @@ export interface User {
   status: UserStatus
   /** Al administrador no se le aplica. */
   permissions: Permissions
+  /** Solo ve los pedidos de este vendedor; null, los de todos. Al administrador no se le aplica. */
+  sellerId: string | null
+  /** Con un vendedor asignado: también ve los pedidos sin vendedor. */
+  seesUnassigned: boolean
   /** Tutoriales: secciones ya recorridas y si pidió no verlos más. */
   tours: { off: boolean; seen: string[] }
   /** Al cargar un pedido, repetir un artículo agrega otro renglón en vez de sumar cantidad. */

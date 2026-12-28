@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.ts";
 import type { Db } from "../src/db/client.ts";
 import { orderItems, orders, pedixEvents } from "../src/db/schema.ts";
-import { aFecha, crearRepositorioPedidos } from "../src/modules/pedix/orders.repository.ts";
+import { aFecha, crearRepositorioPedidos, reprocesarFallidos } from "../src/modules/pedix/orders.repository.ts";
 import { sinVerificacion } from "../src/modules/pedix/verifyPubSubJwt.ts";
 import { crearDbDePrueba } from "./db.ts";
 import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
@@ -134,6 +134,39 @@ describe("persistencia idempotente", () => {
     expect(evento!.error).toContain("afterData.id");
     expect(evento!.payload).toEqual(push);
     expect((await contar()).pedidos).toBe(0);
+  });
+
+  it("una diferencia de tipo o un null no deja afuera el pedido", async () => {
+    const { attributes: _, ...message } = armarPush({
+      afterData: {
+        ...pedidoDeEjemplo,
+        establishmentId: 77,
+        coupon: null,
+        personalInformation: { name: "Ana\u0000", phone: 3510000000, address: null },
+        cartItems: [
+          { id: 1, productId: "COL-140", productName: null, price: "42000", qty: "2", selectedOptions: [{ option: null, items: null }] },
+          { productId: "PRO-IMP", price: "42.000,50", qty: 1 },
+        ],
+      },
+    }).message;
+    expect(await enviar({ message: { ...message, attributes: null } })).toBe(200);
+    expect(respuesta).toMatchObject({ result: "created", gestor: { status: "unresolved" } });
+    // Un precio ambiguo no se adivina: lo resuelve una persona.
+    expect(JSON.stringify(respuesta)).toContain("trae una cantidad o un precio que no se puede usar");
+    expect((await db.select().from(orders))[0]).toMatchObject({ establishmentId: "77", customerName: "Ana", customerPhone: "3510000000" });
+    expect((await db.select().from(orderItems).orderBy(orderItems.position)).map((i) => [i.price, i.qty])).toEqual([
+      [42000, 2],
+      [null, 1],
+    ]);
+  });
+
+  it("un pedido que quedó ilegible con una versión anterior se recupera al arrancar", async () => {
+    const push = armarPush({ messageId: "m-viejo" });
+    await db.insert(pedixEvents).values({ messageId: "m-viejo", payload: push, status: "failed", error: "versión anterior" });
+    expect(await reprocesarFallidos(db)).toBe(1);
+    expect(await contar()).toEqual({ eventos: 1, pedidos: 1, items: 2 });
+    expect((await db.select().from(pedixEvents))[0]).toMatchObject({ status: "processed", error: null });
+    expect(await reprocesarFallidos(db)).toBe(0);
   });
 
   it("un pedido sin establishmentId queda como failed", async () => {

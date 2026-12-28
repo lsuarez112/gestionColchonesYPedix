@@ -1,17 +1,20 @@
 import { useMemo } from "react"
 import { Link } from "react-router"
-import { Plus } from "lucide-react"
+import { KeyRound, Plus } from "lucide-react"
 import { getAccount, getDocuments, getOrders, getProducts, getSellers, getStores, useData } from "@/api"
 import { AreaSparkline, LineSparkline } from "@/components/charts/sparkline"
+import { EmptyState } from "@/components/domain/empty-state"
 import { PageHeader } from "@/components/domain/page-header"
 import { sellerColor } from "@/components/domain/seller-avatar"
 import { StatCard, StatGrid } from "@/components/domain/stat-card"
 import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/status-badges"
 import { Button } from "@/components/ui/button"
+import labels from "@/data/labels.json"
 import { fill, formatLongDate, plural } from "@/lib/format"
 import { offlineSellers, pendingOrders, percentChange, waitMinutes } from "@/lib/metrics"
+import { withNoSeller } from "@/lib/no-seller"
 import { itemLabel } from "@/features/orders/order-rules"
-import { can } from "@/lib/permissions"
+import { can, MODULES } from "@/lib/permissions"
 import { shortages } from "@/lib/stock"
 import { SalesBySellerCard, WaitingCard } from "./charts"
 import copy from "./copy.json"
@@ -34,7 +37,8 @@ export default function Page() {
   // Con Reportes pero sin Pedidos llegan los pedidos, pero acá no se muestran: los enlaces irían a una pantalla cerrada.
   const allOrders = useData(getOrders)
   const orders = can("orders") ? allOrders : NO_ORDERS
-  const sellerList = useData(getSellers)
+  const allSellers = useData(getSellers)
+  const sellerList = useMemo(() => withNoSeller(allSellers, orders, labels.noSeller), [allSellers, orders])
   const stores = useData(getStores)
   const products = useData(getProducts)
   const documents = useData(getDocuments)
@@ -68,6 +72,18 @@ export default function Page() {
 
   const ready = stores.length > 0 && sellerList.length > 0 && products.length > 0
   const k = copy.kpis
+
+  // Recién aprobado y sin ningún permiso: sin esto vería una pantalla vacía. Los permisos se leen al cargar la página.
+  if (!MODULES.some(module => can(module))) {
+    return (
+      <>
+        <PageHeader title={copy.title} description={formatLongDate(new Date())} />
+        <div className="rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
+          <EmptyState icon={KeyRound} title={copy.noAccess.title} description={copy.noAccess.description} action={{ label: copy.noAccess.action, onClick: () => window.location.reload() }} />
+        </div>
+      </>
+    )
+  }
 
   return (
     <>

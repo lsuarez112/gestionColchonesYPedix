@@ -1,4 +1,5 @@
 {
+  "noSeller": "Sin vendedor",
   "orderStatus": {
     "pending": "Por confirmar",
     "confirmed": "Confirmado",
@@ -26,7 +27,23 @@
     "bank_transfer": "Transferencia",
     "mercado_pago": "Mercado Pago",
     "credit_card": "Tarjeta de crédito",
-    "cash_on_delivery": "Efectivo al recibir"
+    "cash_on_delivery": "Efectivo al recibir",
+    "other": "Otro medio"
+  },
+  "pedixPaymentMethod": {
+    "UALA_LINK": "Ualá",
+    "ZENRISE_LINK": "Zenrise",
+    "DINELCO_LINK": "Dinelco",
+    "OTHER": "Otro medio"
+  },
+  "pedixPaymentStatus": {
+    "UNPAID": "sin pagar",
+    "PENDING": "pago pendiente",
+    "PARTIAL": "pagado en parte",
+    "PAID": "pagado",
+    "REFUNDED": "devuelto",
+    "REJECTED": "pago rechazado",
+    "CANCELLED": "pago cancelado"
   },
   "connection": {
     "ok": "Conectada",

@@ -6,7 +6,7 @@ import type { EventoPedix } from "../src/modules/pedix/types.ts";
 import { conTokenDePrueba, crearVerificadorPubSub, sinConfigurar, sinVerificacion, type VerificadorJwt } from "../src/modules/pedix/verifyPubSubJwt.ts";
 import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
 
-const AUDIENCE = "https://gestor.example/webhooks/pedix";
+const AUDIENCE = "colchones-y-hogar";
 const CUENTA = "pedix-push@proyecto.iam.gserviceaccount.com";
 
 /** Verificador real con un cliente de Google simulado: "bueno" devuelve los claims dados, el resto falla. */

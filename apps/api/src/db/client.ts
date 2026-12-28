@@ -12,9 +12,20 @@ export const carpetaMigraciones = fileURLToPath(new URL("../../migrations", impo
 
 /** Abre la conexión y aplica las migraciones pendientes. */
 export async function conectar(databaseUrl: string): Promise<{ db: Db; cerrar: () => Promise<void> }> {
-  const sql = postgres(databaseUrl, { max: 10, onnotice: () => {} });
+  // Las migraciones van en su propia conexión, sin los límites de tiempo de abajo.
+  const paraMigrar = postgres(databaseUrl, { max: 1, onnotice: () => {} });
+  try {
+    await migrate(drizzle(paraMigrar, { schema }), { migrationsFolder: carpetaMigraciones });
+  } finally {
+    await paraMigrar.end({ timeout: 5 });
+  }
+  // Con 10 conexiones, unas pocas consultas trabadas frenarían toda la API: Postgres las corta.
+  const sql = postgres(databaseUrl, {
+    max: 10,
+    onnotice: () => {},
+    connection: { statement_timeout: 15_000, lock_timeout: 5_000, idle_in_transaction_session_timeout: 30_000 },
+  });
   const db = drizzle(sql, { schema });
-  await migrate(db, { migrationsFolder: carpetaMigraciones });
   return { db, cerrar: () => sql.end({ timeout: 5 }) };
 }
 

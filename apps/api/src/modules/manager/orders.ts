@@ -1,12 +1,12 @@
-import { and, asc, desc, eq, gte, inArray, notInArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, notInArray, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { salesOrderItems, salesOrders, sellers, sellerStores, stores } from "../../db/schema.ts";
-import { ApiError, daysAgo, idParam, invalid, lines, name, notFound, optionalText, padNumber, parse, price, slugId } from "./http.ts";
+import { orders, salesOrderItems, salesOrders, sellers, sellerStores, stores } from "../../db/schema.ts";
+import { afterQuery, ApiError, daysAgo, idParam, invalid, lines, name, notFound, optionalText, padNumber, parse, price, slugId } from "./http.ts";
 import { applyMovements, lockProducts, negative, stockLevels, sumLines, type Line } from "./stock.ts";
 import { lineVariants } from "./variants.ts";
-import { assertCan } from "./permissions.ts";
+import { assertCan, inScope, scopeWhere, sellerScope, type Scope } from "./permissions.ts";
 
 const STATUSES = ["pending", "confirmed", "dispatched", "delivered", "cancelled"] as const;
 type Status = (typeof STATUSES)[number];
@@ -26,7 +26,7 @@ const fields = z.object({
   customerEmail: optionalText(254).pipe(z.email().nullish()),
   customerAddress: optionalText(300),
   deliveryMethod: z.enum(["delivery", "pickup"]),
-  paymentMethod: z.enum(["bank_transfer", "mercado_pago", "credit_card", "cash_on_delivery"]),
+  paymentMethod: z.enum(["bank_transfer", "mercado_pago", "credit_card", "cash_on_delivery", "other"]),
   deliveryDate: z.iso.date().nullish(),
   deliverySlot: optionalText(60),
   notes: optionalText(2000),
@@ -37,17 +37,36 @@ const fields = z.object({
   /** Sin precio se toma el del artículo. `variantId`: la versión elegida; sale de su propio stock. `details`: aclaraciones. */
   items: lines({ price: price.optional(), variantId: z.number().int().positive().nullish(), details: optionalText(300), bonus: z.boolean().optional() }, 1, true),
 });
-const newOrder = fields.extend({ requestId: z.uuid(), sellerId: slugId });
-const orderChanges = fields.extend({ sellerId: slugId, claimedBy: z.uuid().nullable() }).partial();
+/** `sellerId` va siempre: null es "sin vendedor", no un olvido. */
+const newOrder = fields.extend({ requestId: z.uuid(), sellerId: slugId.nullable() });
+const orderChanges = fields
+  .extend({
+    sellerId: slugId.nullable(),
+    claimedBy: z.uuid().nullable(),
+    /** Los renglones que tenía el pedido al abrirlo: si ya no son esos, otro lo cambió y no se pisa. */
+    itemsBefore: z
+      .array(z.object({ sku: z.string(), variantId: z.number().nullish(), quantity: z.number(), price: z.number(), bonus: z.boolean().optional(), details: z.string().nullish() }))
+      .max(200),
+  })
+  .partial();
+type LineRead = NonNullable<z.output<typeof orderChanges>["itemsBefore"]>[number];
+const fingerprint = (rows: LineRead[]) =>
+  JSON.stringify(rows.map((i) => [i.sku, i.variantId ?? null, i.quantity, i.price, i.bonus ?? false, i.details ?? null]));
 /** Bonificado y con costo no van juntos: lo bonificado deja el costo en 0, y cobrar el envío le saca la bonificación. */
 const shippingRule = <T extends { shippingCost?: number; shippingFree?: boolean }>(input: T): T =>
   input.shippingFree ? { ...input, shippingCost: 0 } : input.shippingCost ? { ...input, shippingFree: false } : input;
 const statusBody = z.object({ status: z.enum(STATUSES) });
 
+/** Lo que informa Pedix y se vuelve a copiar con cada cambio que manda. */
+export type ExternalState = Pick<
+  typeof salesOrders.$inferSelect,
+  "externalTotal" | "externalPaymentMethod" | "externalPaymentStatus" | "externalPaid"
+>;
+
 /** Un pedido nuevo, cargado a mano (`requestId`) o llegado de Pedix (`source` + `externalRef`). */
 export type NewOrder = Omit<z.output<typeof newOrder>, "requestId"> & { createdAt?: Date } & (
     | { requestId: string }
-    | { source: "pedix"; externalRef: string; externalUrl?: string | null; externalTotal?: number | null }
+    | ({ source: "pedix"; externalRef: string; externalUrl?: string | null; adjustment?: number } & Partial<ExternalState>)
   );
 
 async function listOrders(db: Db, where: SQL | undefined) {
@@ -65,8 +84,8 @@ async function listOrders(db: Db, where: SQL | undefined) {
       ...order,
       number: `#${padNumber(order.id)}`,
       items,
-      // El envío va como un renglón más del total; lo bonificado no se cobra.
-      total: Math.round((items.reduce((sum, i) => sum + (i.bonus ? 0 : i.price * i.quantity), 0) + order.shippingCost) * 100) / 100,
+      // El envío va como un renglón más del total, igual que los descuentos y recargos de Pedix; lo bonificado no se cobra.
+      total: Math.round((items.reduce((sum, i) => sum + (i.bonus ? 0 : i.price * i.quantity), 0) + order.shippingCost + order.adjustment) * 100) / 100,
       stockOut: isOut(order.status),
       remito: remitoIssuedAt && { number: `REM-${padNumber(order.id)}`, issuedAt: remitoIssuedAt },
     };
@@ -75,25 +94,28 @@ async function listOrders(db: Db, where: SQL | undefined) {
 
 const getOrder = async (db: Db, id: number) => (await listOrders(db, eq(salesOrders.id, id)))[0]!;
 
-async function lockOrder(tx: Db, id: number) {
+/** `scope`: el vendedor de quien lo pide. Un pedido de otro responde igual que uno que no existe. */
+async function lockOrder(tx: Db, id: number, scope: Scope) {
   const [order] = await tx.select().from(salesOrders).where(eq(salesOrders.id, id)).for("no key update");
-  if (!order) throw notFound("ese pedido");
+  if (!order || !inScope(scope, order.sellerId)) throw notFound("ese pedido");
   return order;
 }
 
-/** La primera tienda del vendedor que cubre todo con lo disponible; si ninguna, la preferida. */
-async function chooseStore(tx: Db, sellerId: string, items: Line[]) {
-  const assigned = await tx
-    .select({ id: stores.id, active: stores.active })
-    .from(sellerStores)
-    .innerJoin(stores, eq(stores.id, sellerStores.storeId))
-    .where(eq(sellerStores.sellerId, sellerId))
-    .orderBy(asc(sellerStores.position));
+/** La primera tienda del vendedor que cubre todo con lo disponible; si ninguna, la preferida. Sin vendedor, entre todas. */
+async function chooseStore(tx: Db, sellerId: string | null, items: Line[]) {
+  const assigned = sellerId === null
+    ? await tx.select({ id: stores.id, active: stores.active }).from(stores).where(eq(stores.active, true)).orderBy(asc(stores.name))
+    : await tx
+        .select({ id: stores.id, active: stores.active })
+        .from(sellerStores)
+        .innerJoin(stores, eq(stores.id, sellerStores.storeId))
+        .where(eq(sellerStores.sellerId, sellerId))
+        .orderBy(asc(sellerStores.position));
   const open = assigned.filter((s) => s.active);
   const levels = await stockLevels(tx, items.map((i) => i.sku));
   const chosen =
     open.find((s) => sumLines(items).every((i) => levels(i, s.id).available >= i.quantity)) ?? open[0] ?? assigned[0];
-  if (!chosen) throw invalid("No existe ese vendedor.");
+  if (!chosen) throw invalid(sellerId === null ? "No hay ninguna tienda activa." : "No existe ese vendedor.");
   return chosen.id;
 }
 
@@ -111,18 +133,18 @@ export const createOrder = (db: Db, { items, ...body }: NewOrder) =>
     const input = shippingRule(body);
     // Bloquear primero: un reintento simultáneo espera acá y después encuentra el pedido creado.
     const catalog = await lockProducts(tx, items.map((i) => i.sku));
-    const [existing] = await tx
-      .select({ id: salesOrders.id })
-      .from(salesOrders)
-      .where(
-        "requestId" in input
-          ? eq(salesOrders.requestId, input.requestId)
-          : and(eq(salesOrders.sellerId, input.sellerId), eq(salesOrders.externalRef, input.externalRef)),
-      );
+    const same =
+      "requestId" in input ? eq(salesOrders.requestId, input.requestId)
+      // Sin vendedor no se sabe de qué cuenta es ese número, que puede repetirse: ahí evita el duplicado la bandeja (importOrder).
+      : input.sellerId === null ? undefined
+      : and(eq(salesOrders.sellerId, input.sellerId), eq(salesOrders.externalRef, input.externalRef));
+    const [existing] = same ? await tx.select({ id: salesOrders.id }).from(salesOrders).where(same) : [];
     if (existing) return getOrder(tx, existing.id);
 
-    const seller = await lockSeller(tx, input.sellerId);
-    if (!seller.active) throw sellerInactive(seller.name);
+    if (input.sellerId !== null) {
+      const seller = await lockSeller(tx, input.sellerId);
+      if (!seller.active) throw sellerInactive(seller.name);
+    }
 
     const variants = await lineVariants(tx, items);
     const storeId = input.storeId ?? (await chooseStore(tx, input.sellerId, items));
@@ -141,14 +163,16 @@ export const createOrder = (db: Db, { items, ...body }: NewOrder) =>
     return getOrder(tx, order!.id);
   });
 
-const updateOrder = (db: Db, id: number, { items, ...patch }: z.output<typeof orderChanges>) =>
+const updateOrder = (db: Db, id: number, { items, itemsBefore, ...patch }: z.output<typeof orderChanges>, scope: Scope) =>
   db.transaction(async (tx) => {
     const changes = shippingRule(patch);
     // El vendedor primero, igual que al desactivarlo: en otro orden se trabarían entre sí.
     const seller = changes.sellerId ? await lockSeller(tx, changes.sellerId) : undefined;
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, id, scope);
+    if (changes.sellerId !== undefined && changes.sellerId !== order.sellerId && order.status === "cancelled") {
+      throw new ApiError(409, "order_closed", "El pedido está cancelado: no se puede cambiar el vendedor.");
+    }
     if (seller && changes.sellerId !== order.sellerId) {
-      if (order.status === "cancelled") throw new ApiError(409, "order_closed", "El pedido está cancelado: no se puede cambiar el vendedor.");
       if (!seller.active) throw sellerInactive(seller.name);
       if (order.externalRef !== null) {
         // Los números de Pedix se repiten entre cuentas: cada vendedor tiene uno solo con cada número.
@@ -167,7 +191,10 @@ const updateOrder = (db: Db, id: number, { items, ...patch }: z.output<typeof or
     if (items) {
       const catalog = await lockProducts(tx, items.map((i) => i.sku));
       const variants = await lineVariants(tx, items);
-      const before = await tx.delete(salesOrderItems).where(eq(salesOrderItems.orderId, id)).returning();
+      const before = (await tx.delete(salesOrderItems).where(eq(salesOrderItems.orderId, id)).returning()).sort((a, b) => a.line - b.line);
+      if (itemsBefore && fingerprint(itemsBefore) !== fingerprint(before)) {
+        throw new ApiError(409, "order_changed", "Otra persona cambió los artículos de este pedido mientras lo editabas. Volvé a abrirlo para ver cómo quedó.");
+      }
       // Cada renglón que ya estaba se usa una sola vez: el mismo artículo puede repetirse.
       const pending = [...before];
       await tx.insert(salesOrderItems).values(
@@ -188,9 +215,9 @@ const updateOrder = (db: Db, id: number, { items, ...patch }: z.output<typeof or
     return getOrder(tx, id);
   });
 
-export const setOrderStatus = (db: Db, id: number, status: Status, userId: string) =>
+export const setOrderStatus = (db: Db, id: number, status: Status, userId: string, scope: Scope = null) =>
   db.transaction(async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, id, scope);
     if (order.status !== status) {
       // "cancelled" es el último de la lista: se llega desde cualquiera y no se sale.
       if (STATUSES.indexOf(status) < STATUSES.indexOf(order.status)) {
@@ -221,9 +248,26 @@ export async function cancelUnshipped(tx: Db, sellerId: string) {
   return cancelled.length;
 }
 
-const issueRemito = (db: Db, id: number) =>
+/** Al vincular una cuenta de Pedix, los pedidos que ya habían entrado sin vendedor pasan a ser suyos. */
+export const adoptOrders = (db: Db, sellerId: string, establishmentId: string) =>
+  db
+    .update(salesOrders)
+    .set({ sellerId })
+    .where(
+      and(
+        isNull(salesOrders.sellerId),
+        inArray(salesOrders.id, db.select({ id: orders.salesOrderId }).from(orders).where(and(eq(orders.establishmentId, establishmentId), isNotNull(orders.salesOrderId)))),
+        // El vendedor pudo tener otra cuenta con ese mismo número: ese queda como está.
+        notInArray(
+          salesOrders.externalRef,
+          db.select({ ref: salesOrders.externalRef }).from(salesOrders).where(and(eq(salesOrders.sellerId, sellerId), isNotNull(salesOrders.externalRef))),
+        ),
+      ),
+    );
+
+const issueRemito = (db: Db, id: number, scope: Scope) =>
   db.transaction(async (tx) => {
-    const order = await lockOrder(tx, id);
+    const order = await lockOrder(tx, id, scope);
     if (!order.remitoIssuedAt) {
       await tx.update(salesOrders).set({ remitoIssuedAt: new Date() }).where(eq(salesOrders.id, id));
     }
@@ -234,16 +278,42 @@ export function orderRoutes(app: FastifyInstance, db: Db) {
   const view = { config: { can: [["orders", "view"], ["reports", "view"]] } } as const;
   const edit = { config: { can: [["orders", "edit"]] } } as const;
 
-  app.get("/orders", view, () =>
-    listOrders(db, or(notInArray(salesOrders.status, ["delivered", "cancelled"]), gte(salesOrders.createdAt, daysAgo(90)))),
-  );
-  app.post("/orders", edit, (req) => createOrder(db, parse(newOrder, req.body)));
-  app.patch("/orders/:id", edit, (req) => updateOrder(db, parse(idParam, req.params).id, parse(orderChanges, req.body)));
+  /** A quien tiene un vendedor asignado no le sirve cargar ni pasar pedidos a otro. */
+  const assertOwn = (scope: Scope, sellerId: string | null | undefined) => {
+    if (sellerId !== undefined && !inScope(scope, sellerId)) throw new ApiError(403, "forbidden", "Tu usuario trabaja con un solo vendedor.");
+  };
+
+  // `after`: solo los que entraron después de ese, para sumar los nuevos sin releer toda la lista.
+  app.get("/orders", view, (req) => {
+    const { after } = parse(afterQuery, req.query);
+    const scope = sellerScope(req.user);
+    return listOrders(
+      db,
+      and(
+        or(notInArray(salesOrders.status, ["delivered", "cancelled"]), gte(salesOrders.createdAt, daysAgo(90))),
+        scopeWhere(scope, salesOrders.sellerId),
+        after === undefined ? undefined : gt(salesOrders.id, after),
+      ),
+    );
+  });
+  app.post("/orders", edit, (req) => {
+    const input = parse(newOrder, req.body);
+    assertOwn(sellerScope(req.user), input.sellerId);
+    return createOrder(db, input);
+  });
+  app.patch("/orders/:id", edit, (req) => {
+    const scope = sellerScope(req.user);
+    const changes = parse(orderChanges, req.body);
+    assertOwn(scope, changes.sellerId);
+    return updateOrder(db, parse(idParam, req.params).id, changes, scope);
+  });
   // Cancelar es un permiso aparte de mover el pedido por sus pasos.
   app.post("/orders/:id/status", (req) => {
     const { status } = parse(statusBody, req.body);
     assertCan(req.user, status === "cancelled" ? ["cancel", "edit"] : ["fulfillment", "edit"]);
-    return setOrderStatus(db, parse(idParam, req.params).id, status, req.user.id);
+    return setOrderStatus(db, parse(idParam, req.params).id, status, req.user.id, sellerScope(req.user));
   });
-  app.post("/orders/:id/remito", { config: { can: [["fulfillment", "edit"]] } }, (req) => issueRemito(db, parse(idParam, req.params).id));
+  app.post("/orders/:id/remito", { config: { can: [["fulfillment", "edit"]] } }, (req) =>
+    issueRemito(db, parse(idParam, req.params).id, sellerScope(req.user)),
+  );
 }

@@ -3,9 +3,16 @@
 #   app  → la API: /api/* (con sesión), /health y /webhooks/* (Pedix, con JWT; Mercado Pago, con firma).
 #   web  → el front (todo lo demás); el ingreso lo pide la propia app.
 # El .env lo escribe el workflow de deploy con los secrets del repo (ver .env.example).
+# Los límites de CPU y memoria son para un KVM 2 (2 CPU, 8 GB), que comparte con las demos.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
 services:
   app:
     build: .
+    image: gestor-pedidos-app
+    logging: *logging
     restart: unless-stopped
     depends_on:
       db:
@@ -14,8 +21,9 @@ services:
       DATABASE_URL: postgres://gestor:${POSTGRES_PASSWORD}@db:5432/gestor
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-}
-      PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-}
+      # Datos de Pedix, no son secretos: la firma la valida Google.
+      PUBSUB_AUDIENCE: ${PUBSUB_AUDIENCE:-colchones-y-hogar}
+      PUBSUB_SERVICE_ACCOUNT_EMAIL: ${PUBSUB_SERVICE_ACCOUNT_EMAIL:-comprarporwhatsapp-19eb8@appspot.gserviceaccount.com}
       WEBHOOK_TEST_TOKEN: ${WEBHOOK_TEST_TOKEN:-}
       PUBLIC_URL: https://pedidos.lsuarez-tools.com
       MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
@@ -26,11 +34,12 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 512m
-    cpus: 0.75
+    mem_limit: 1g
+    cpus: 1.5
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
+      # Traefik no le manda pedidos hasta que está sana: con 30 s, cada deploy sería un corte más largo.
+      interval: 10s
       timeout: 5s
       retries: 3
       start_period: 30s
@@ -44,12 +53,17 @@ services:
       - traefik.http.routers.gestor-pedidos.tls.certresolver=le
       # Sin demo-ratelimit: Pub/Sub manda ráfagas y reintentos, y un 429 demoraría pedidos.
       # El webhook se protege con el JWT de Google.
+      # Las listas de pedidos y artículos pesan varias veces menos comprimidas. Las fotos ya lo están.
+      - traefik.http.routers.gestor-pedidos.middlewares=gestor-compress
+      - traefik.http.middlewares.gestor-compress.compress.excludedcontenttypes=image/jpeg,image/webp
       - traefik.http.services.gestor-pedidos.loadbalancer.server.port=3000
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    image: gestor-pedidos-web
+    logging: *logging
     restart: unless-stopped
     networks: [proxy]
     read_only: true
@@ -57,7 +71,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
-    cpus: 0.25
+    cpus: 0.5
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -78,6 +92,7 @@ services:
 
   db:
     image: postgres:17-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
       POSTGRES_USER: gestor
@@ -88,7 +103,7 @@ services:
     # Solo en la red interna: la base no es alcanzable desde Traefik ni desde otras apps.
     networks: [interna]
     security_opt: [no-new-privileges:true]
-    mem_limit: 512m
+    mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gestor -d gestor"]
       interval: 10s

@@ -27,27 +27,90 @@ export const pedidoDeEjemplo = {
   ],
 };
 
+/** El ejemplo que mandó Pedix el 28/12/2026, con presentación, opción, descuento y cupón. */
+export const ejemploDePedix = {
+  id: 1179,
+  created: "2026-12-28T17:30:00.000Z",
+  establishmentId: "JMnIks6JiZ69IPjNGEIv",
+  status: "new",
+  personalInformation: { name: "Cliente Ejemplo", phone: "+5493510000000", address: "Calle Falsa 123, Córdoba" },
+  isDelivery: true,
+  deliveryCost: 8000,
+  totalAmount: 289000,
+  totalProductDiscount: 30000,
+  promotionDiscount: 0,
+  paymentMethodDiscount: 0,
+  coupon: { code: "HOGAR10", discount: 25900 },
+  finalAmount: 241100,
+  paymentMethod: "MERCADOPAGO_LINK",
+  paymentStatus: "PENDING",
+  paidAmount: 0,
+  payments: [],
+  digitalPayment: { type: "link", provider: "mercadopago", status: "PENDING" },
+  observations: "",
+  customFields: [],
+  cartItems: [
+    {
+      id: "item-1",
+      productId: "producto-colchon",
+      productName: "Colchón de espuma",
+      price: null,
+      priceDiscount: null,
+      qty: 1,
+      details: "",
+      observations: "",
+      selectedPresentation: {
+        option: { id: "presentaciones" },
+        items: [{ id: "presentacion-2-plazas", name: "2 plazas", sku: "COL-2P", price: 250000, priceDiscount: 220000, quantity: 1 }],
+      },
+      selectedOptions: [
+        {
+          option: { id: "opcion-funda" },
+          items: [{ id: "funda-impermeable", name: "Funda impermeable", sku: "FUN-IMP", price: 15000, priceDiscount: null, quantity: 1 }],
+        },
+      ],
+    },
+    {
+      id: "item-2",
+      productId: "producto-almohada",
+      productName: "Almohada",
+      sku: "ALM-01",
+      price: 12000,
+      priceDiscount: null,
+      qty: 2,
+      details: "",
+      observations: "",
+      selectedPresentation: null,
+      selectedOptions: null,
+    },
+  ],
+};
+
 type OpcionesPush = {
   messageId?: string;
-  /** TODO(pedix): los eventType reales todavía no están confirmados; este valor es solo de prueba. */
+  /** Pedix manda create, update y delete. */
   eventType?: string;
+  /** El de Pedix no es el número del pedido. */
+  documentId?: string;
   afterData?: unknown;
+  beforeData?: unknown;
+  publishTime?: string;
 };
 
 /** Arma el cuerpo de un push de Pub/Sub como el que manda Pedix. */
-export function armarPush({ messageId = "msg-prueba-1", eventType = "prueba", afterData = pedidoDeEjemplo }: OpcionesPush = {}) {
-  const datos = { accountDetails: {}, beforeData: null, afterData, integration: {} };
-  const pedido = afterData as { id?: unknown; establishmentId?: unknown } | null;
+export function armarPush({ messageId = "msg-prueba-1", eventType = "prueba", documentId, afterData = pedidoDeEjemplo, beforeData = null, publishTime = new Date().toISOString() }: OpcionesPush = {}) {
+  const datos = { accountDetails: {}, beforeData, afterData, integration: {} };
+  const pedido = (afterData ?? beforeData) as { id?: unknown; establishmentId?: unknown } | null;
   return {
     message: {
       data: Buffer.from(JSON.stringify(datos), "utf8").toString("base64"),
       messageId,
-      publishTime: new Date().toISOString(),
+      publishTime,
       attributes: {
         provider: "pedix",
         eventType,
         topic: "orders",
-        documentId: String(pedido?.id ?? ""),
+        documentId: documentId ?? String(pedido?.id ?? ""),
         establishmentId: String(pedido?.establishmentId ?? ""),
       },
     },

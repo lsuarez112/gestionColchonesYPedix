@@ -42,10 +42,14 @@ devuelve lo ya creado: un corte de señal no duplica un ingreso.
 | `POST /auth/password` | `{ current, next }` | 204; cierra las otras sesiones |
 | `POST /auth/tours` | `{ seen?: sección, off?: boolean }` | `{ off, seen }`: los tutoriales de la propia cuenta. `seen` suma una sección recorrida; `off: true` no los abre más solos |
 | `POST /auth/preferences` | `{ separateLines: boolean }` | `{ separateLines }`: al cargar un pedido, un artículo repetido va en otro renglón en vez de sumar cantidad |
-| `GET /users` | | `User[]` |
-| `PATCH /users/:id` (A) | `{ status?, role?, permissions?, password? }` | `User`. Desactivar o cambiar la clave cierra sus sesiones. Un admin no puede quitarse el rol ni desactivarse |
+| `GET /users` | | `User[]`. Sin ser administrador, de los demás solo llega `{ id, name, role, status }` |
+| `PATCH /users/:id` (A) | `{ status?, role?, permissions?, sellerId?, seesUnassigned?, password? }` | `User`. Desactivar o cambiar la clave cierra sus sesiones. Un admin no puede quitarse el rol ni desactivarse |
 
 `User`: `{ id, name, email, role: "admin" | "operations", status: "pending" | "active" | "disabled", permissions, lastSeenAt, createdAt }`.
+`sellerId`: el único vendedor cuyos pedidos ve y toca (`null`, todos; al administrador no se le aplica). Alcanza a pedidos,
+bandeja y vínculos de Pedix, links de pago y vendedores: lo de otro da 404. Stock y documentos son de todos. `seesUnassigned` (`true` de entrada): con un
+vendedor asignado, también ve y toca los pedidos que no tienen vendedor.
+
 `permissions`: `{ orders?: "view" | "edit", fulfillment?: "edit", cancel?: "edit", payments?: "view" | "edit", stock?: …, prices?: …, documents?: …, sellers?: …, reports?: "view" }`; `none`
 no se guarda. Un registro aprobado empieza sin ningún módulo.
 
@@ -59,7 +63,7 @@ El primer administrador se crea al arrancar con `ADMIN_EMAIL` y `ADMIN_PASSWORD`
 | `POST /stores` (A) · `PATCH /stores/:id` (A) | `{ name, address?, active? }` | `Store` |
 | `DELETE /stores/:id` (A) | | 204. 409 `in_use` si tiene pedidos o documentos (se desactiva) o es la única de un vendedor |
 | `GET /sellers` | | `Seller[]` |
-| `POST /sellers` (P:sellers edit) · `PATCH /sellers/:id` (P:sellers edit) | `{ name, publicName?, zone?, contactName?, phone?, series?, color?, storeUrl?, adminUrl?, storeIds, pedixEstablishmentId? }`; `PATCH` también `active?` | `Seller`; `PATCH` suma `cancelledOrders`. `active: false` pide además P:cancel edit y cancela sus pedidos `pending` y `confirmed` (los despachados siguen). 409 `account_taken` si otro vendedor ya tiene esa cuenta |
+| `POST /sellers` (P:sellers edit) · `PATCH /sellers/:id` (P:sellers edit) | `{ name, publicName?, zone?, contactName?, phone?, series?, color?, storeUrl?, adminUrl?, storeIds, pedixEstablishmentId? }`; `PATCH` también `active?` | `Seller`; `PATCH` suma `cancelledOrders`. Al cargar `pedixEstablishmentId`, los pedidos de esa cuenta que habían entrado sin vendedor pasan a ser suyos. `active: false` pide además P:cancel edit y cancela sus pedidos `pending` y `confirmed` (los despachados siguen). 409 `account_taken` si otro vendedor ya tiene esa cuenta |
 | `DELETE /sellers/:id` (P:sellers edit) | | 204. 409 `in_use` si tiene pedidos |
 
 `Store`: `{ id, name, address, active }`. `Seller`: `{ id, name, publicName (vacío: se usa `name` en los mensajes a clientes), zone, contactName, phone, series (1–5),
@@ -107,10 +111,10 @@ Estados: `pending → confirmed → dispatched → delivered`, y `cancelled`. Se
 
 | Ruta | Cuerpo | Respuesta |
 |---|---|---|
-| `GET /orders` (P:orders o reports view) | | `Order[]`: los abiertos y los de los últimos 90 días, el más nuevo primero |
+| `GET /orders` (P:orders o reports view) | `?after=<id>` | `Order[]`: los abiertos y los de los últimos 90 días, el más nuevo primero. Con `after`, solo los de `id` mayor |
 | `GET /orders/latest` (P:orders view) | | `{ order, inbox }`: mayor `id` de los pedidos y de la bandeja de Pedix por resolver (0 si no hay). La app lo consulta cada 20 s para avisar de los nuevos |
 | `POST /orders` (P:orders edit; también `PATCH`) | `{ requestId, sellerId, storeId?, customerName, customerPhone, customerDni?, customerEmail?, customerAddress, deliveryMethod, paymentMethod, deliveryDate?, deliverySlot?, notes?, deliveryNote?, shippingCost?, shippingFree?, items }`; cada renglón acepta `details?` y `bonus?` (no se cobra). El mismo artículo puede ir en varios renglones; `shippingFree` deja el envío en 0 | `Order` |
-| `PATCH /orders/:id` | los mismos campos salvo `requestId`, más `claimedBy` | `Order`. `items` y `storeId` solo antes de salir (409). `sellerId`: se puede cambiar también en los de Pedix; no en los cancelados, a uno desactivado ni a uno que ya tiene ese número de Pedix (409 `external_ref_taken`) |
+| `PATCH /orders/:id` | los mismos campos salvo `requestId`, más `claimedBy` e `itemsBefore` | `Order`. `itemsBefore`: los renglones que tenía al abrirlo; si ya cambiaron, 409 `order_changed`. `items` y `storeId` solo antes de salir (409). `sellerId`: se puede cambiar también en los de Pedix; no en los cancelados, a uno desactivado ni a uno que ya tiene ese número de Pedix (409 `external_ref_taken`) |
 | `POST /orders/:id/status` (P:fulfillment edit; para `cancelled`, P:cancel edit) | `{ status }` | `Order`. Repetir el estado actual no hace nada |
 | `POST /orders/:id/remito` (P:fulfillment edit) | | `Order`. Emite el remito una sola vez |
 
@@ -118,11 +122,14 @@ Un vendedor desactivado no recibe pedidos: `POST /orders` da 409 `seller_inactiv
 hasta reactivarlo.
 
 Sin `storeId`, se elige la primera tienda del vendedor que cubra todo con lo disponible; si ninguna cubre, la preferida.
+Sin vendedor, se elige entre todas las activas.
 
-`Order`: `{ id, number: "#0001", sellerId, storeId, source: "manual" | "pedix", externalRef, createdAt, customerName,
+`sellerId: null` es un pedido sin vendedor. En `POST` hay que mandarlo explícito: si falta, 400. Se le puede poner uno después.
+
+`Order`: `{ id, number: "#0001", sellerId | null, storeId, source: "manual" | "pedix", externalRef, createdAt, customerName,
 customerPhone, customerDni | null (7 u 8 números, sin puntos), customerEmail | null, customerAddress | null, deliveryMethod: "delivery" | "pickup", paymentMethod: "bank_transfer" |
-"mercado_pago" | "credit_card" | "cash_on_delivery", status, total (artículos no bonificados + envío), shippingCost, shippingFree, externalTotal | null (el total que informó
-Pedix), deliveryNote | null (indicaciones para entregar; en Pedix, lo que escribió el cliente), externalUrl | null (el pedido en Pedix), items: { sku, variantId | null, name, variant, price, quantity, details | null }[], claimedBy |
+"mercado_pago" | "credit_card" | "cash_on_delivery" | "other", status, total (artículos no bonificados + envío + `adjustment`), adjustment, shippingCost, shippingFree, externalTotal | null (el total que informó
+Pedix), externalPaymentMethod | null, externalPaymentStatus | null, externalPaid (lo cobrado por Pedix), externalCancelledAt | null, deliveryNote | null (indicaciones para entregar; en Pedix, lo que escribió el cliente), externalUrl | null (el pedido en Pedix), items: { sku, variantId | null, name, variant, price, quantity, details | null }[], claimedBy |
 null, notes | null (solo del equipo), deliveryDate | null, deliverySlot | null, stockOut: boolean, remito: { number, issuedAt } | null }`.
 `stockOut` = la mercadería ya salió. Un SKU aparece una vez por variante (y una sin ninguna): en `items` del cuerpo,
 `variantId` opcional, que tiene que ser del mismo artículo (400 si no). `name` y `variant` son los del momento de la
@@ -131,25 +138,35 @@ venta: renombrar después no cambia el pedido.
 ## Pedix (multicuenta)
 
 Todas las cuentas mandan sus pedidos a `POST /webhooks/pedix` (fuera de `/api`, con el JWT de Google). El pedido va al
-vendedor cuyo `pedixEstablishmentId` es igual al `establishmentId` del mensaje. Cada renglón se busca por el vínculo
-guardado para esa cuenta (`productId` + presentación) y, si no hay y no trae presentación, por SKU igual a `productId`.
+vendedor cuyo `pedixEstablishmentId` es igual al `establishmentId` del mensaje; si no es de ninguno, entra sin vendedor. Cada renglón se busca por el vínculo
+guardado para esa cuenta (`productId` + presentación) y, si no hay y no trae presentación, por el `sku` de Pedix (el de la presentación, si tiene) o,
+sin presentación, por SKU igual a `productId`. Una opción cuyo `sku` está en el catálogo entra como otro renglón y baja su stock; las demás se suman al precio.
+
+El pedido se identifica por `establishmentId` + `attributes.documentId`. Precio: el de la presentación si tiene, y `priceDiscount` si viene. El total es
+siempre `finalAmount`: la diferencia con artículos y envío (cupón, promociones, recargos) queda en `adjustment`, y su detalle en `notes`.
+
+`eventType`: `create`, `update` o `delete`. Si el pedido ya está en el gestor, un cambio actualiza `externalTotal`, `externalPaymentStatus`,
+`externalPaymentMethod` y `externalPaid`; no toca artículos ni cliente. Cancelado (`status: canceled`) o borrado: se cancela si no salió; si salió, solo
+queda `externalCancelledAt`. Un `create` nunca pisa un pedido que ya está. Un `update` crea el pedido que falte, salvo que tenga más de 7 días.
 
 Respuesta 200: `{ result, message, messageId, pedixOrderId, gestor }`, o `result: "failed"` con `error` si no se pudo leer.
 
 - `result`: `created`, `updated`, `duplicate`, `outdated` o `failed` (qué pasó con el mensaje).
-- `gestor.status`: `imported` (pedido creado), `existing` (ya estaba; los cambios de Pedix no lo modifican),
-  `unresolved` (falta un dato, en `problems`) o `dismissed` (el equipo lo descartó).
+- `gestor.status`: `imported` (pedido creado; `seller` es `null` si entró sin vendedor), `existing` (ya estaba),
+  `cancelled` (`number: null` si nunca entró; `shipped` si ya había salido y sigue abierto), `unresolved` (falta un dato, en `problems`) o
+  `dismissed` (lo descartó el equipo, o es un cambio en un pedido viejo).
 
 Lo que queda `unresolved` se reintenta solo al guardar la cuenta de un vendedor, vincular un artículo o dar de alta uno.
-Envío, cupón y opciones no tienen campo propio: quedan escritos en `notes`, y `total` es la suma de los artículos.
 
 | Ruta | Cuerpo | Respuesta |
 |---|---|---|
-| `GET /pedix/inbox` (P:orders view) | | `{ orders, unreadable }`: pedidos por resolver (hasta 100) y mensajes ilegibles de los últimos 7 días |
+| `GET /pedix/inbox` (P:orders view) | `?after=<id>` | `{ orders, unreadable, accounts }`: pedidos por resolver (hasta 100), mensajes ilegibles de los últimos 7 días y cuentas que mandaron pedidos y no son de ningún vendedor |
 | `POST /pedix/inbox/:id/import` (P:orders edit) | `{ links?: { productId, presentation?, sku, variantId? }[] }` | `{ status, number, seller }`. Guarda los vínculos. 409 `unresolved` si todavía falta algo |
 | `POST /pedix/inbox/:id/dismiss` (P:orders edit) | | 204 |
 | `GET /pedix/links` (P:orders view) | | Artículos vinculados de todas las cuentas |
 | `POST /pedix/links/remove` (P:orders edit) | `{ establishmentId, productId, presentation? }` | 204. No cambia los pedidos ya creados |
+| `POST /pedix/simulate` (A) | un pedido de Pedix, `{ afterData }` o el push entero de Pub/Sub | Lo mismo que el webhook. Pasa por su mismo camino, salvo la firma de Google. El número queda como `PRUEBA-…`, así no tapa al verdadero |
+| `POST /pedix/simulate/clear` (A) | | `{ deleted, kept }`. Borra las pruebas; conserva las que movieron stock, tienen un link de pago o un traslado |
 
 ## Links de pago (Mercado Pago)
 

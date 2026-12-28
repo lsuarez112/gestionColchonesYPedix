@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { type Level, type Module, mutate, type Permissions, type User } from "@/api"
+import { getSellers, type Level, type Module, mutate, type Permissions, type User, useData } from "@/api"
+import { Choice, FormField } from "@/components/domain/form-fields"
 import { TextField } from "@/components/domain/text-field"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -35,6 +36,9 @@ export function UserDialog({ user, adminHint, defaultTab = "user", loading = fal
       role: data.has("admin") ? "admin" : "operations",
       status: data.has("active") ? "active" : "disabled",
       permissions: readPermissions(data),
+      sellerId: readSeller(data),
+      // Solo está a la vista con un vendedor elegido.
+      seesUnassigned: data.has("sees-unassigned-shown") ? data.has("seesUnassigned") : undefined,
       password: password || undefined,
     })
     if (!password) toast.success(d.saved)
@@ -82,7 +86,7 @@ export function UserDialog({ user, adminHint, defaultTab = "user", loading = fal
           id: "permissions",
           title: p.title,
           lazy: true,
-          content: loading ? <PermissionsSkeleton /> : <PermissionsFields permissions={user.permissions} admin={admin} />,
+          content: loading ? <PermissionsSkeleton /> : <PermissionsFields user={user} admin={admin} />,
         },
       ]}
       onSubmit={save}
@@ -122,15 +126,63 @@ const fieldName = (module: Module) => `permission-${module}`
 const readPermissions = (data: FormData): Permissions | undefined =>
   data.has(fieldName(MODULES[0])) ? Object.fromEntries(MODULES.map(m => [m, data.get(fieldName(m)) as Level])) : undefined
 
+const ALL_SELLERS = "all"
+/** Lo que muestra ventas o clientes: ahí importa de qué vendedor. */
+const SALES_MODULES: Module[] = ["orders", "fulfillment", "cancel", "payments", "reports"]
+
+/** El vendedor elegido, null si son todos, o undefined si no se cambia. Sin elegir no se guarda: vería lo de todos sin querer. */
+function readSeller(data: FormData): string | null | undefined {
+  if (data.has("admin") || !data.has("sellerId")) return undefined
+  const value = data.get("sellerId") as string
+  if (!value && SALES_MODULES.some(m => data.get(fieldName(m)) !== "none")) throw new Error(p.sellerMissing)
+  return value && value !== ALL_SELLERS ? value : null
+}
+
+/** Puntos de partida para no elegir módulo por módulo. */
+const PRESETS: { id: keyof typeof p.presets; permissions: Permissions }[] = [
+  { id: "seller", permissions: { orders: "view", reports: "view" } },
+  { id: "stock", permissions: { orders: "view", fulfillment: "edit", stock: "edit", documents: "edit" } },
+  { id: "office", permissions: { orders: "edit", fulfillment: "edit", cancel: "edit", payments: "edit", stock: "view", prices: "view", documents: "view", sellers: "view", reports: "view" } },
+]
+
 const ROW = "flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-4"
 
-function PermissionsFields({ permissions, admin }: { permissions: Permissions; admin: boolean }) {
+function PermissionsFields({ user, admin }: { user: User; admin: boolean }) {
+  const sellers = useData(getSellers)
+  // Elegir un punto de partida vuelve a montar los renglones con esos niveles.
+  const [start, setStart] = useState({ permissions: user.permissions, key: 0 })
+  const [seller, setSeller] = useState(user.sellerId ?? (SALES_MODULES.some(m => levelOf(user.permissions, m) !== "none") ? ALL_SELLERS : ""))
   return (
     <>
+      <div className="flex flex-col gap-4" hidden={admin}>
+        <div role="group" aria-label={p.presetsLabel} className="flex flex-wrap items-center gap-2">
+          <span className="text-[0.8125rem] text-muted-foreground">{p.presetsLabel}</span>
+          {PRESETS.map(({ id, permissions }) => (
+            <Button key={id} type="button" variant="outline" className="h-11 sm:h-8" onClick={() => setStart(s => ({ permissions, key: s.key + 1 }))}>{p.presets[id]}</Button>
+          ))}
+        </div>
+        <FormField id="user-seller" label={p.seller} hint={p.sellerHint}>
+          <input type="hidden" name="sellerId" value={seller} />
+          <Choice
+            id="user-seller"
+            className="h-11 w-full sm:h-9"
+            value={seller}
+            onChange={setSeller}
+            placeholder={p.sellerPlaceholder}
+            options={[{ value: ALL_SELLERS, label: p.allSellers }, ...sellers.map(s => ({ value: s.id, label: s.name }))]}
+          />
+        </FormField>
+        {seller && seller !== ALL_SELLERS && (
+          <>
+            <input type="hidden" name="sees-unassigned-shown" value="1" />
+            <SwitchField name="seesUnassigned" label={p.unassigned} hint={p.unassignedHint} defaultChecked={user.seesUnassigned} />
+          </>
+        )}
+      </div>
       {admin && <p className="text-[0.8125rem] text-muted-foreground">{p.adminNote}</p>}
       {/* Escondidos y no desmontados: si se apaga Administrador, sigue lo que se había elegido. */}
       <ul className="-my-2.5 divide-y" hidden={admin}>
-        {MODULES.map(module => <PermissionRow key={module} module={module} initial={levelOf(permissions, module)} />)}
+        {MODULES.map(module => <PermissionRow key={`${module}-${start.key}`} module={module} initial={levelOf(start.permissions, module)} />)}
       </ul>
     </>
   )

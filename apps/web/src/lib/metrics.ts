@@ -1,6 +1,7 @@
 // Reglas de negocio compartidas (las mismas que mockup/datos.js). Solo cálculos, sin JSX.
 import type { Alert, AlertField, ComparedField, FieldGroup, Order, Seller, Settings } from "@/api/types"
 import { daysAgo, startOfDay } from "./format"
+import { sellerIdOf } from "./no-seller"
 
 export type Period = "today" | "d7" | "d30"
 /** [desde, hasta) en días atrás. */
@@ -23,7 +24,7 @@ export type Summary = ReturnType<typeof summarize>
 export function getStats(orders: Order[], sellerId: string | null, period: Period, previous = false): Summary {
   let [from, to] = PERIOD_DAYS[period]
   if (previous) [from, to] = [to, to + (to - from)]
-  return summarize(orders.filter(o => (!sellerId || o.sellerId === sellerId) && daysAgo(o.createdAt) >= from && daysAgo(o.createdAt) < to))
+  return summarize(orders.filter(o => (!sellerId || sellerIdOf(o) === sellerId) && daysAgo(o.createdAt) >= from && daysAgo(o.createdAt) < to))
 }
 
 /** Variación % frente al período anterior; null si no hay base para comparar. */

@@ -79,6 +79,7 @@ export const sku = z
   .toUpperCase()
   .regex(/^[A-Z0-9._-]{1,40}$/, "código de artículo inválido");
 export const price = z.number().min(0).max(1_000_000_000);
+export const afterQuery = z.object({ after: z.coerce.number().int().min(0).optional() });
 export const idParam = z.object({ id: z.coerce.number().int().positive() });
 
 /** Renglones de un pedido o documento. `minQuantity` es 0 en los conteos. En un pedido, cada variante va aparte. */

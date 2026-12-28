@@ -2,12 +2,12 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { categories, products, salesOrders, sellers, sellerStores, stockDocuments, stores } from "../../db/schema.ts";
+import { categories, products, salesOrders, sellers, sellerStores, stockDocuments, stores, users } from "../../db/schema.ts";
 import { importPending } from "../pedix/inbox.ts";
-import { cancelUnshipped } from "./orders.ts";
+import { adoptOrders, cancelUnshipped } from "./orders.ts";
 import { arrangePhotos, MAX_PHOTOS, photoIds } from "./photos.ts";
 import { ApiError, idParam, name, notFound, optionalText, parse, price, sku, slugId, slugify } from "./http.ts";
-import { assertCan, can } from "./permissions.ts";
+import { assertCan, can, sellerScope } from "./permissions.ts";
 import { stockLevels } from "./stock.ts";
 import { arrangeVariants, changesPrices, variantList, variantsOf } from "./variants.ts";
 
@@ -127,6 +127,8 @@ const deleteSeller = (db: Db, id: string) =>
     if (!seller) throw notFound("ese vendedor");
     const [order] = await tx.select({ id: salesOrders.id }).from(salesOrders).where(eq(salesOrders.sellerId, id)).limit(1);
     if (order) throw inUse(`${seller.name} ya tiene pedidos y no se puede borrar. Desactivalo: no recibe más y su historial queda.`);
+    const [user] = await tx.select({ name: users.name }).from(users).where(eq(users.sellerId, id)).limit(1);
+    if (user) throw inUse(`${user.name} solo ve los pedidos de ${seller.name}. Cambiale el vendedor en Usuarios antes de borrarlo.`);
     await tx.delete(sellers).where(eq(sellers.id, id));
   });
 
@@ -256,14 +258,26 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
     return reply.code(204).send();
   });
 
-  app.get("/sellers", () => listSellers(db));
+  /** Con un vendedor asignado no hay otros: ni verlos ni tocarlos. */
+  const assertSeller = (req: FastifyRequest, id?: string) => {
+    const own = sellerScope(req.user);
+    if (own !== null && own.sellerId !== id) throw id === undefined ? new ApiError(403, "forbidden", "Tu usuario trabaja con un solo vendedor.") : notFound("ese vendedor");
+  };
+  app.get("/sellers", (req) => listSellers(db, sellerScope(req.user)?.sellerId));
+  /** Lo que ya había llegado de esa cuenta: los que entraron sin vendedor y los que esperan en la bandeja. */
+  const linkAccount = async (sellerId: string, account: string) => {
+    await adoptOrders(db, sellerId, account);
+    await importPending(db, account);
+  };
   app.post("/sellers", sellersEdit, async (req) => {
+    assertSeller(req);
     const seller = await createSeller(db, parse(sellerBody, req.body));
-    if (seller.pedixEstablishmentId) await importPending(db, seller.pedixEstablishmentId);
+    if (seller.pedixEstablishmentId) await linkAccount(seller.id, seller.pedixEstablishmentId);
     return seller;
   });
   app.patch("/sellers/:id", sellersEdit, async (req) => {
     const { id } = parse(slugParam, req.params);
+    assertSeller(req, id);
     const { storeIds, ...changes } = parse(sellerBody.extend({ active: z.boolean() }).partial(), req.body);
     const seller = await db.transaction(async (tx) => {
       const [before] = await tx.select({ active: sellers.active }).from(sellers).where(eq(sellers.id, id)).for("update");
@@ -281,13 +295,15 @@ export function catalogRoutes(app: FastifyInstance, db: Db) {
       return { ...(await listSellers(tx, id))[0]!, cancelledOrders };
     });
     // Los pedidos que esperaban esta cuenta, o que el vendedor volviera, entran ahora.
-    if (seller.pedixEstablishmentId && (changes.pedixEstablishmentId || changes.active)) {
-      await importPending(db, seller.pedixEstablishmentId);
+    if (seller.pedixEstablishmentId && seller.active && (changes.pedixEstablishmentId || changes.active)) {
+      await linkAccount(id, seller.pedixEstablishmentId);
     }
     return seller;
   });
   app.delete("/sellers/:id", sellersEdit, async (req, reply) => {
-    await deleteSeller(db, parse(slugParam, req.params).id);
+    const { id } = parse(slugParam, req.params);
+    assertSeller(req, id);
+    await deleteSeller(db, id);
     return reply.code(204).send();
   });
 

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { Db } from "./db/client.ts";
 import { authRoutes, requireSession } from "./modules/manager/auth.ts";
@@ -10,6 +11,7 @@ import type { MercadoPagoModes } from "./modules/payments/mercadopago.ts";
 import { paymentRoutes } from "./modules/payments/links.ts";
 import { mercadoPagoWebhook } from "./modules/payments/webhook.route.ts";
 import { pedixInboxRoutes } from "./modules/pedix/inbox.ts";
+import { pedixSimulatorRoutes } from "./modules/pedix/simulator.ts";
 import type { DestinoEventos } from "./modules/pedix/types.ts";
 import type { VerificadorJwt } from "./modules/pedix/verifyPubSubJwt.ts";
 import { rutaWebhookPedix } from "./modules/pedix/webhook.route.ts";
@@ -50,12 +52,18 @@ export async function crearApp({ verificar, destino, logger = false, db, secureC
         });
         acceptEmptyJson(api);
         requireSession(api, db);
+        // Para el monitoreo: a diferencia de /health, falla si no responde la base.
+        api.get("/health", { logLevel: "silent", config: { public: true } }, async () => {
+          await db.execute(sql`select 1`);
+          return { ok: true };
+        });
         authRoutes(api, db, secureCookies);
         catalogRoutes(api, db);
         photoRoutes(api, db);
         orderRoutes(api, db);
         documentRoutes(api, db);
         pedixInboxRoutes(api, db);
+        pedixSimulatorRoutes(api, db, destino);
         paymentRoutes(api, db, mercadoPago);
       },
       { prefix: "/api" },

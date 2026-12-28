@@ -1,6 +1,7 @@
 // Cálculos de Reportes: índice día × vendedor, fechas del calendario y mapa de calor. Sin JSX.
 import type { Order, Seller } from "@/api/types"
 import { daysAgo, startOfDay } from "../../lib/format.ts" // relativo: lo usan los tests, que corren sin el alias
+import { sellerIdOf } from "../../lib/no-seller.ts"
 
 /* ---------- Fechas ---------- */
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
@@ -46,7 +47,7 @@ export function buildReportData(orders: Order[], sellers: Seller[]): ReportData 
   const dataDays = Math.min(MAX_DAYS, Math.max(1, ...orders.map(o => daysAgo(o.createdAt))) + 1)
   const index = new Map<string, Cell>()
   for (const o of orders) {
-    const key = `${daysAgo(o.createdAt)}|${o.sellerId}`
+    const key = `${daysAgo(o.createdAt)}|${sellerIdOf(o)}`
     const c = index.get(key) ?? { orders: 0, sales: 0 }
     c.orders++
     if (o.status !== "cancelled") c.sales += o.total

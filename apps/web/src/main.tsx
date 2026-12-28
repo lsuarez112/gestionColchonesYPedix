@@ -11,6 +11,13 @@ import { registerSW } from "virtual:pwa-register"
 import "./index.css"
 
 const updateApp = registerSW({
+  // Instalada, la app queda abierta días: sin preguntar, no se enteraría de una versión nueva.
+  onRegisteredSW: (_url, registration) => {
+    if (!registration) return
+    const check = () => { if (!document.hidden) registration.update().catch(() => {}) }
+    document.addEventListener("visibilitychange", check)
+    window.setInterval(check, 30 * 60_000)
+  },
   onNeedRefresh: () => toast("Hay una versión nueva", { duration: 864e5, action: { label: "Actualizar", onClick: () => void updateApp(true) } }),
 })
 

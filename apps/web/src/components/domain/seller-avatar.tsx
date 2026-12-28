@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
-import type { Seller } from "@/api/types"
+import type { Order, Seller } from "@/api/types"
+import labels from "@/data/labels.json"
 import { initials } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -29,6 +30,12 @@ export function SellerAvatar({ seller, className }: { seller: Seller; className?
 /** Cuadradito de color delante del nombre del vendedor en tablas y listas. */
 export function SellerDot({ seller, className }: { seller: Colored; className?: string }) {
   return <i className={cn("inline-block size-2 shrink-0 rounded-[2px] bg-(--c)", className)} style={withColor(seller)} aria-hidden="true" />
+}
+
+/** De quién es un pedido. */
+export function OrderSeller({ order, seller, className }: { order: Pick<Order, "sellerId">; seller?: Seller; className?: string }) {
+  if (order.sellerId === null) return <span className={className}>{labels.noSeller}</span>
+  return seller ? <SellerName seller={seller} className={className} /> : null
 }
 
 /** Nombre del vendedor con su punto de color. */

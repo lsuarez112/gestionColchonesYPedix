@@ -1,5 +1,10 @@
 {
   "title": "Hoy",
+  "noAccess": {
+    "title": "Tu cuenta está activa, pero falta que te den permisos",
+    "description": "Pedile a un administrador que elija qué podés usar.",
+    "action": "Volver a comprobar"
+  },
   "nothingUrgent": "No hay nada urgente.",
   "summary": {
     "overdue": [

@@ -2,6 +2,7 @@
 import type { Order, Seller } from "@/api/types"
 import labels from "@/data/labels.json"
 import { fill, formatCurrency, formatPhone } from "@/lib/format"
+import { paymentLabel } from "@/lib/payment-label"
 import copy from "./copy.json"
 import { itemLabel, lineTotal } from "./order-rules"
 import { formatDeliveryDate } from "./remito"
@@ -14,13 +15,14 @@ function body(order: Order, { store, payUrl }: { store: string; payUrl?: string 
   return [
     ...order.items.map(i => `• ${i.quantity} × ${itemLabel(i)}${i.details ? ` (${i.details})` : ""}: ${i.bonus ? t.bonus : formatCurrency(lineTotal(i))}`),
     order.shippingFree ? `• ${t.shipping}: ${t.shippingFree}` : order.shippingCost > 0 ? `• ${t.shipping}: ${formatCurrency(order.shippingCost)}` : null,
+    order.adjustment ? `• ${order.adjustment < 0 ? t.discounts : t.surcharges}: ${formatCurrency(order.adjustment)}` : null,
     `*${t.total}: ${formatCurrency(order.total)}*`,
     "",
     `${t.delivery}: ${labels.deliveryMethod[order.deliveryMethod]}`,
     order.deliveryMethod === "pickup" ? `${t.pickup}: ${store}` : order.customerAddress ? `${t.address}: ${order.customerAddress}` : null,
     when ? `${t.date}: ${when}` : null,
     order.deliveryNote ? `${t.note}: ${order.deliveryNote}` : null,
-    `${t.payment}: ${labels.paymentMethod[order.paymentMethod]}`,
+    `${t.payment}: ${paymentLabel(order)}`,
     payUrl ? `${t.payLink}: ${payUrl}` : null,
   ]
 }
@@ -41,4 +43,4 @@ export const orderText = (order: Order, options: { store: string; payUrl?: strin
 
 /** Para el cliente: el saludo, con el nombre con que se presenta el vendedor, y el pedido sin número. */
 export const customerMessage = (order: Order, { seller, ...options }: { seller?: Seller; store: string; payUrl?: string }) =>
-  fill(t.greeting, { name: order.customerName.split(" ")[0], seller: seller?.publicName || seller?.name || "" }) + "\n\n" + lines(body(order, options))
+  fill(seller ? t.greeting : t.greetingNoSeller, { name: order.customerName.split(" ")[0], seller: seller?.publicName || seller?.name || "" }) + "\n\n" + lines(body(order, options))

@@ -1,8 +1,9 @@
 // Avisa cuando entra un pedido mientras la app está abierta. Los datos completos se releen cada varios minutos, así que
-// cada 20 s se pregunta solo cuál es el último; si hay uno nuevo, se relee todo y se avisa.
+// cada 20 s se pregunta solo cuál es el último; si hay uno nuevo, se piden solo los que entraron y se suman a la lista.
+// Con cientos de equipos abiertos, releer todo en cada pedido frenaría el servidor.
 import { useEffect } from "react"
 import { useNavigate } from "react-router"
-import { getOrders, getPedixInbox, getSellers, request } from "@/api"
+import { getOrders, getPedixInbox, getProducts, getSellers, type Order, type PedixInbox, request } from "@/api"
 import { refreshData } from "@/api/data-provider"
 import { fill, formatCurrency } from "@/lib/format"
 import { alertOutside, alertSettings, enableSystemAlerts, loadSound, setAlertSettings, systemPermission } from "@/lib/order-alerts"
@@ -13,6 +14,10 @@ import { NAV } from "./navigation"
 
 const t = NAV.orderAlerts
 const EVERY_MS = 20_000
+/** Si falla, se espera cada vez más, hasta esto: insistir juntos no deja que el servidor se recupere. */
+const MAX_WAIT_MS = 5 * 60_000
+/** Los equipos no piden el pedido nuevo todos a la vez. */
+const SPREAD_MS = 10_000
 const LAST_KEY = "gestor:ultimo-aviso"
 
 interface Latest {
@@ -33,11 +38,32 @@ function claim({ order, inbox }: Latest) {
   return true
 }
 
-/** Lo que entró después de `seen`, como avisos para mostrar, y hasta dónde se leyó. */
-async function readNew(seen: Latest) {
-  const [orders, sellers, inbox] = await Promise.all([getOrders(), getSellers(), getPedixInbox()])
-  const fresh = orders.filter(o => o.id > seen.order && !isOwnOrder(o.number))
-  const unresolved = inbox.orders.filter(o => o.id > seen.inbox)
+/** Lo que entró después de `seen`, sumado a los datos en pantalla, y los avisos para mostrar. */
+async function readNew(seen: Latest, latest: Latest) {
+  const [added, inbox, sellers] = await Promise.all([
+    latest.order > seen.order ? request<Order[]>("GET", `/orders?after=${seen.order}`) : [],
+    latest.inbox > seen.inbox ? request<PedixInbox>("GET", `/pedix/inbox?after=${seen.inbox}`) : null,
+    getSellers(),
+  ])
+  const ids = new Set(added.map(o => o.id))
+  const changes = new Map<unknown, "reload" | ((before: never) => unknown)>([
+    [getOrders, (before: Order[]) => [...added, ...before.filter(o => !ids.has(o.id))]],
+    [getPedixInbox, (before: PedixInbox): PedixInbox => {
+      const pending = inbox ? [...inbox.orders, ...before.orders.filter(o => !inbox.orders.some(x => x.id === o.id))] : before.orders
+      return {
+        unreadable: inbox?.unreadable ?? before.unreadable,
+        accounts: inbox?.accounts ?? before.accounts,
+        // Los que otro resolvió ya son pedidos.
+        orders: pending.filter(p => !added.some(o => o.externalRef === p.pedixOrderId && (p.sellerId ?? o.sellerId) === o.sellerId)),
+      }
+    }],
+  ])
+  // Un pedido nuevo reserva stock: lo relee quien arma, prepara o repone.
+  if (can("orders", "edit") || can("fulfillment", "edit") || can("stock") || can("documents")) changes.set(getProducts, "reload")
+  refreshData(changes)
+
+  const fresh = added.filter(o => !isOwnOrder(o.number))
+  const unresolved = inbox?.orders ?? []
   const alerts = []
   if (fresh.length === 1) {
     const [o] = fresh
@@ -58,8 +84,7 @@ async function readNew(seen: Latest) {
   }
   return {
     alerts,
-    // Si la relectura falló, acá vuelven los datos viejos y se reintenta en la próxima vuelta.
-    read: { order: Math.max(seen.order, ...orders.map(o => o.id)), inbox: Math.max(seen.inbox, ...inbox.orders.map(o => o.id)) },
+    read: { order: Math.max(latest.order, ...ids), inbox: Math.max(latest.inbox, ...unresolved.map(o => o.id)) },
   }
 }
 
@@ -83,14 +108,16 @@ export function OrderAlerts() {
     let timer = 0
     let stopped = false
     let seen: Latest | null = null
+    let failures = 0
     const check = async () => {
       try {
         const latest = await request<Latest>("GET", "/orders/latest")
         if (stopped) return
         if (!seen) seen = latest
         else if (latest.order > seen.order || latest.inbox > seen.inbox) {
-          refreshData()
-          const { alerts, read } = await readNew(seen)
+          await new Promise(resolve => window.setTimeout(resolve, Math.random() * SPREAD_MS))
+          if (stopped) return
+          const { alerts, read } = await readNew(seen, latest)
           if (stopped) return
           seen = read
           if (alerts.length && claim(latest)) {
@@ -98,10 +125,12 @@ export function OrderAlerts() {
             await alertOutside(alerts[0], open)
           }
         }
+        failures = 0
       } catch {
-        // Sin señal: se prueba de nuevo en la próxima vuelta.
+        // Sin señal o el servidor no da abasto: se prueba de nuevo, cada vez más espaciado.
+        failures++
       }
-      if (!stopped) timer = window.setTimeout(check, EVERY_MS)
+      if (!stopped) timer = window.setTimeout(check, Math.min(MAX_WAIT_MS, EVERY_MS * 2 ** failures))
     }
     void check()
 

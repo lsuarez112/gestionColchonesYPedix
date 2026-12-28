@@ -1,3 +1,5 @@
+import { eq, isNull, or } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { ApiError } from "./http.ts";
 
@@ -33,6 +35,17 @@ export const permissionsSchema = z
     }
     return clean;
   });
+
+/** El único vendedor cuyos pedidos puede ver y tocar (y si además los que no tienen vendedor), o null si no tiene ese límite. */
+export type Scope = { sellerId: string; unassigned: boolean } | null;
+export const sellerScope = (user: { role: "admin" | "operations"; sellerId: string | null; seesUnassigned: boolean }): Scope =>
+  user.role === "admin" || user.sellerId === null ? null : { sellerId: user.sellerId, unassigned: user.seesUnassigned };
+/** `sellerId`: el del pedido. */
+export const inScope = (scope: Scope, sellerId: string | null) =>
+  scope === null || (sellerId === null ? scope.unassigned : sellerId === scope.sellerId);
+/** La misma regla, como condición de una consulta. */
+export const scopeWhere = (scope: Scope, column: AnyPgColumn) =>
+  scope === null ? undefined : or(eq(column, scope.sellerId), scope.unassigned ? isNull(column) : undefined);
 
 type Subject = { role: "admin" | "operations"; permissions: Permissions };
 

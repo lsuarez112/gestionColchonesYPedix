@@ -1,6 +1,5 @@
-// Pedidos que llegaron de Pedix y no se pudieron pasar solos: falta la cuenta, un artículo u otro dato.
+// Pedidos que llegaron de Pedix y no se pudieron pasar solos: falta un artículo u otro dato.
 import { useState } from "react"
-import { Link } from "react-router"
 import { getPedixInbox, getProducts, mutate, type PedixPendingOrder, type Product, type ProductVariant, useData } from "@/api"
 import { ContentCard } from "@/components/domain/content-card"
 import { Button } from "@/components/ui/button"
@@ -81,9 +80,7 @@ function PendingRow({ order, onLink, onDismiss }: { order: PedixPendingOrder; on
       </div>
       {can("orders", "edit") && (
         <div className="flex gap-2 *:h-11 *:flex-1 md:*:h-9 md:*:flex-none">
-          {!order.sellerId && can("sellers", "edit") ? (
-            <Button variant="primary" nativeButton={false} render={<Link to="/configuracion?seccion=pedix" />}>{t.linkAccount}</Button>
-          ) : order.items.some(i => !i.sku) && order.sellerId ? (
+          {order.items.some(i => !i.sku) ? (
             <Button variant="primary" onClick={onLink}>{t.linkProducts}</Button>
           ) : (
             <Button variant="outline" disabled={saving} onClick={retry}>{t.retry}</Button>

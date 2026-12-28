@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, gte, isNull, ne, or, type SQL } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { paymentLinks, paymentPlans, salesOrders } from "../../db/schema.ts";
 import { ApiError, daysAgo, idParam, invalid, name, notFound, padNumber, parse } from "../manager/http.ts";
+import { inScope, scopeWhere, sellerScope } from "../manager/permissions.ts";
 import type { MercadoPago, MercadoPagoModes, Order } from "./mercadopago.ts";
 
 const cents = z.number().multipleOf(0.01);
@@ -98,8 +99,15 @@ export function paymentRoutes(app: FastifyInstance, db: Db, mercadoPago: Mercado
     if (!mp) throw new ApiError(409, "mercado_pago_off", `Mercado Pago todavía no está conectado${test ? " en modo de prueba" : ""}. Pedíselo a un administrador.`);
     return mp;
   };
-  const findLink = async (params: unknown) => {
-    const [link] = await db.select().from(paymentLinks).where(eq(paymentLinks.id, parse(idParam, params).id));
+  /** Con un vendedor asignado: los links de sus pedidos y los sueltos que generó. */
+  const ownLinks = ({ user }: FastifyRequest) => {
+    const scope = sellerScope(user);
+    if (scope === null) return undefined;
+    const ownOrders = db.select({ id: salesOrders.id }).from(salesOrders).where(scopeWhere(scope, salesOrders.sellerId));
+    return or(inArray(paymentLinks.orderId, ownOrders), and(isNull(paymentLinks.orderId), eq(paymentLinks.createdBy, user.id)));
+  };
+  const findLink = async (req: FastifyRequest, params: unknown = req.params) => {
+    const [link] = await db.select().from(paymentLinks).where(and(eq(paymentLinks.id, parse(idParam, params).id), ownLinks(req)));
     if (!link) throw notFound("ese link");
     return link;
   };
@@ -141,8 +149,8 @@ export function paymentRoutes(app: FastifyInstance, db: Db, mercadoPago: Mercado
     return reply.code(204).send();
   });
 
-  app.get("/payments/links", view, () =>
-    listLinks(db, or(eq(paymentLinks.status, "active"), gte(paymentLinks.createdAt, daysAgo(90)))),
+  app.get("/payments/links", view, (req) =>
+    listLinks(db, and(or(eq(paymentLinks.status, "active"), gte(paymentLinks.createdAt, daysAgo(90))), ownLinks(req))),
   );
   /** Anula un link en Mercado Pago y acá. Si justo se pagó, queda pagado; si se está pagando, 409. */
   const cancelLink = async (link: typeof paymentLinks.$inferSelect) => {
@@ -161,20 +169,25 @@ export function paymentRoutes(app: FastifyInstance, db: Db, mercadoPago: Mercado
   app.post("/payments/links", edit, async (req) => {
     const input = parse(newLink, req.body);
     if (input.test && req.user.role !== "admin") throw new ApiError(403, "forbidden", "Solo un administrador puede generar links de prueba.");
+    const scope = sellerScope(req.user);
+    if (scope !== null && input.orderId) {
+      const [order] = await db.select({ sellerId: salesOrders.sellerId }).from(salesOrders).where(eq(salesOrders.id, input.orderId));
+      if (!order || !inScope(scope, order.sellerId)) throw notFound("ese pedido");
+    }
     if (input.replaces) {
       const [before] = await listLinks(db, eq(paymentLinks.requestId, input.requestId));
       // Un reintento del mismo pedido: el viejo ya se anuló y el nuevo existe.
       if (before) return before;
-      const old = await findLink({ id: input.replaces });
+      const old = await findLink(req, { id: input.replaces });
       if (old.orderId !== (input.orderId ?? null)) throw invalid("Ese link es de otro pedido.");
       if ((await cancelLink(old)).status === "paid") throw new ApiError(409, "link_paid", "El link anterior ya se pagó: no hace falta otro.");
     }
     return createLink(db, connected(input), input, req.user.id);
   });
-  app.post("/payments/links/:id/cancel", edit, async (req) => cancelLink(await findLink(req.params)));
+  app.post("/payments/links/:id/cancel", edit, async (req) => cancelLink(await findLink(req)));
   /** Le pregunta a Mercado Pago, por si el aviso no llegó. */
   app.post("/payments/links/:id/check", edit, async (req) => {
-    const link = await findLink(req.params);
+    const link = await findLink(req);
     const order = await connected(link).getOrder(link.mpOrderId);
     if (order) await applyOrder(db, order);
     return getLink(db, link.id);

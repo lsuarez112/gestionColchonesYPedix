@@ -8,7 +8,7 @@ import { AnimatePresence, m } from "motion/react"
 import { WhatsAppIcon } from "@/components/domain/whatsapp-icon"
 import { CURRENT_USER_ID, getAccount, getDocuments, getPaymentLinks, getProducts, getStores, useData } from "@/api"
 import type { Order, Seller } from "@/api/types"
-import { SellerName } from "@/components/domain/seller-avatar"
+import { OrderSeller } from "@/components/domain/seller-avatar"
 import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/status-badges"
 import { Input } from "@/components/ui/input"
 import { RollingNumber } from "@/components/domain/rolling-number"
@@ -32,6 +32,7 @@ import { can } from "@/lib/permissions"
 import { shortages, stockOf } from "@/lib/stock"
 import { toast } from "@/lib/toast"
 import { cn } from "@/lib/utils"
+import { paymentLabel } from "@/lib/payment-label"
 import copy from "./copy.json"
 import { OrderNoteField } from "./order-note"
 import { coveringStore, isOpen, lineKey, nextStatus } from "./order-rules"
@@ -81,7 +82,7 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
   if (open && open !== shown) setShown(open)
   if (open && openMode !== mode) setShownMode(openMode)
   const order = shown
-  const seller = order ? sellers.get(order.sellerId) : undefined
+  const seller = order ? sellers.get(order.sellerId ?? "") : undefined
   const f = copy.form
   const { settings } = useData(getAccount)
   const late = !!order && isOverdue(order, settings)
@@ -114,7 +115,7 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
           <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]">
             {!order ? null : mode === "remito" ? copy.remito.description : mode === "cobro" ? order.customerName : (
               <>
-                {seller && <><SellerName seller={seller} className="max-w-full text-foreground" /><span aria-hidden="true">·</span></>}
+                {(seller || order.sellerId === null) && <><OrderSeller order={order} seller={seller} className="max-w-full text-foreground" /><span aria-hidden="true">·</span></>}
                 {/* Qué mide la espera, dicho entero: "Sin confirmar hace 7 días". */}
                 {order.status === "pending"
                   ? <span className={cn(late && "font-medium text-delete-ink")}>{fill(t.since, { time: formatSince(waitMinutes(order)) })}</span>
@@ -142,7 +143,7 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
 /** Propone lo que falta cobrar: el total menos lo ya pagado con otros links, sin sus recargos. */
 function OrderLinkForm({ order, onBack }: { order: Order; onBack: () => void }) {
   const links = useData(getPaymentLinks).filter(l => l.orderId === order.id)
-  const paid = links.filter(l => l.status === "paid" && !l.test).reduce((sum, l) => sum + l.amount, 0)
+  const paid = links.filter(l => l.status === "paid" && !l.test).reduce((sum, l) => sum + l.amount, order.externalPaid)
   // Con uno activo, el nuevo lo reemplaza: el cliente no puede pagar dos veces.
   const active = links.find(l => l.status === "active")
   return <LinkForm order={order} due={Math.max(0, Math.round((order.total - paid) * 100) / 100)} replaces={active} onBack={onBack} />
@@ -169,8 +170,8 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
   const next = nextStatus(order)
   const drops = !order.stockOut && (next === "dispatched" || next === "delivered")
 
-  // Otra tienda del vendedor que tenga todo.
-  const otherStores = seller?.storeIds.filter(id => id !== order.storeId && stores.find(s => s.id === id)?.active) ?? []
+  // Otra tienda del vendedor (o cualquiera, si no tiene) que tenga todo.
+  const otherStores = (order.sellerId === null ? stores.map(s => s.id) : (seller?.storeIds ?? [])).filter(id => id !== order.storeId && stores.find(s => s.id === id)?.active)
   const covering = coveringStore(otherStores, order.items, (item, id) => {
     const product = products.find(p => p.sku === item.sku)
     return product ? stockOf(product, id, item.variantId).available : 0
@@ -185,14 +186,17 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
     onSaved(saved)
   }
 
-  // Pago: lo cobrado con links reales, lo que falta, y el link que se puede pagar ahora.
-  const paid = links.filter(l => l.status === "paid" && !l.test).reduce((sum, l) => sum + l.amount, 0)
+  // Pago: lo cobrado por Pedix y con links reales, lo que falta, y el link que se puede pagar ahora.
+  const paid = links.filter(l => l.status === "paid" && !l.test).reduce((sum, l) => sum + l.amount, order.externalPaid)
   const due = Math.max(0, Math.round((order.total - paid) * 100) / 100)
   const active = links.find(l => l.status === "active")
   // Un link por otro monto que el que falta cobrar ya no sirve: se reemplaza, no se suma otro.
   const outdated = !!active && Math.abs(active.amount - due) >= 0.01
   const payUrl = active && !outdated ? active.url : undefined
   const byLink = order.paymentMethod === "mercado_pago"
+  const pedixStatus = order.externalPaymentStatus
+  // El cliente tiene cómo pagar por Pedix: otro link no es lo que sigue, y podría pagar dos veces.
+  const pedixCharges = due > 0 && (pedixStatus === "PENDING" || (pedixStatus === "UNPAID" && !!order.externalPaymentMethod?.endsWith("_LINK")))
   const step = next as keyof typeof t.steps | null
   const canEdit = editable && order.status !== "cancelled"
   // Mover el pedido por sus pasos, cancelarlo y cobrarlo son permisos aparte de editarlo.
@@ -217,6 +221,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <OrderStatusBadge status={order.status} />
               {order.claimedBy && <Badge variant="neutral"><User />{mine ? t.claimedByYou : `${t.claimedBy} ${users.find(u => u.id === order.claimedBy)?.name ?? ""}`}</Badge>}
+              {order.externalCancelledAt && <Badge variant="neutral"><Ban />{t.cancelledInPedix}</Badge>}
               {order.remito && <Badge variant="neutral"><FileText />{fill(t.remitoIssued, { number: order.remito.number, date: formatShortDate(order.remito.issuedAt) })}</Badge>}
             </div>
             {(canEdit || canCancel || canNotify || pedixUrl) && (
@@ -249,6 +254,8 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
               </DropdownMenu>
             )}
           </div>
+
+          {order.externalCancelledAt && order.status !== "cancelled" && <Notice text={t.cancelledShipped}>{null}</Notice>}
 
           {gap !== 0 && (
             <Notice
@@ -344,6 +351,12 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                 <span className="shrink-0 tabular-nums">{order.shippingFree ? t.shippingFree : formatCurrency(order.shippingCost)}</span>
               </li>
             )}
+            {order.adjustment !== 0 && (
+              <li className="flex items-baseline justify-between gap-3">
+                <span>{order.adjustment < 0 ? t.discounts : t.surcharges}</span>
+                <span className="shrink-0 tabular-nums">{formatCurrency(order.adjustment)}</span>
+              </li>
+            )}
           </ul>
           <Separator />
           <p className="flex items-baseline justify-between gap-3 font-semibold">
@@ -406,9 +419,15 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
         {/* Cómo paga y en qué está el cobro. */}
         <PanelBlock title={t.pay.title}>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{labels.paymentMethod[order.paymentMethod]}</span>
-            {(byLink || links.length > 0) && <PayState state={paid > 0 && due === 0 ? "paid" : active ? "waiting" : "none"} test={!!active?.test} />}
+            <span>{paymentLabel(order)}</span>
+            {(byLink || links.length > 0 || paid > 0) && <PayState state={paid > 0 && due === 0 ? "paid" : active ? "waiting" : "none"} test={!!active?.test} />}
           </p>
+          {pedixStatus && due > 0 && (
+            <p className="text-[0.8125rem] text-muted-foreground text-pretty">
+              {fill(t.pay.inPedix, { status: labels.pedixPaymentStatus[pedixStatus as keyof typeof labels.pedixPaymentStatus] ?? pedixStatus })}
+              {pedixCharges && order.status !== "cancelled" && ` ${t.pay.pedixLink}`}
+            </p>
+          )}
           {paid > 0 && due > 0 && <p className="text-[0.8125rem] text-muted-foreground">{fill(t.pay.partial, { paid: formatCurrency(paid), due: formatCurrency(due) })}</p>}
           {active && (
             <p className={cn("text-[0.8125rem]", outdated ? "text-warning-ink" : "text-muted-foreground")}>
@@ -428,7 +447,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                 </>
               ) : canPay && (byLink || active) && (
                 // Con un link activo no se ofrece otro: se reemplaza y el anterior se anula.
-                <Button variant={awaitingPay ? "primary" : "outline"} onClick={() => setMode("cobro")}>
+                <Button variant={awaitingPay && !pedixCharges ? "primary" : "outline"} onClick={() => setMode("cobro")}>
                   {active ? <RefreshCw /> : <Link2 />}
                   {active ? fill(t.pay.replace, { amount: formatCurrency(due) }) : t.pay.generate}
                 </Button>

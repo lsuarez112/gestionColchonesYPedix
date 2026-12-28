@@ -36,7 +36,7 @@ function Document({ order, seller, store }: { order: Order; seller: Seller | und
     <article className="paper-doc mx-auto flex w-full max-w-[42rem] flex-col gap-5 rounded-md bg-white p-4 text-[13px] leading-snug text-neutral-900 shadow-sm ring-1 ring-black/10 sm:p-8">
       <header className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 border-b border-neutral-300 pb-4">
         <div>
-          <p className="text-base font-semibold">{seller?.name}</p>
+          <p className="text-base font-semibold">{seller?.name ?? store}</p>
           <p className="text-neutral-600">{seller?.zone}</p>
           {seller?.phone && <p className="text-neutral-600">{formatPhone(seller.phone)}</p>}
         </div>

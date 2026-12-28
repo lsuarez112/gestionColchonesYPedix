@@ -17,7 +17,7 @@ Recibir en tiempo real los pedidos que entran a la tienda **Colchones y Hogar C�
   ```
   El pedido completo está en **`afterData`**. `message.attributes` trae `provider`, `eventType`, `topic`, `documentId`, `establishmentId`.
 - Estructura de `afterData` (ejemplo de la doc): `id` (número), `created`, `deliveryCost`, `establishmentId`, `finalAmount`, `totalAmount`, `paymentMethod`, `isDelivery`, `coupon.discount`, `observations`, `personalInformation {name, phone, address}`, `cartItems[] { id, productId, productName, price, qty, details, observations, selectedOptions[] { option.id, items[] { id, name, price, quantity } }, selectedPresentation }`.
-- `paymentMethod` ∈ `CASH | MERCADOPAGO | CARD` (hardcodeado por ahora).
+- `paymentMethod`: `CASH`, `CARD`, `TRANSFER`, `MERCADOPAGO`, `MERCADOPAGO_LINK`, `UALA_LINK`, `ZENRISE_LINK`, `DINELCO_LINK`, `OTHER` o el nombre de un medio propio de la tienda.
 - **Autenticación obligatoria**: Pub/Sub manda un JWT en `Authorization: Bearer <token>`. Se valida con `google-auth-library` (`OAuth2Client.verifyIdToken`) con un `audience` que definimos nosotros y comprobando `email_verified`.
 - El endpoint debe ser **idempotente** (entrega *at-least-once*).
 - **API de catálogo** (pública, sin auth). Solo existe el ambiente de desarrollo por ahora:
@@ -25,15 +25,18 @@ Recibir en tiempo real los pedidos que entran a la tienda **Colchones y Hogar C�
   Producción: URL e ID de tienda todavía por confirmar con Pedix.
 - Pedix avisa que la plataforma es nueva y las APIs pueden cambiar → aislar todo el contacto con Pedix en un módulo propio.
 
-## 3. Pendientes que dependen de Pedix (NO inventar valores)
+## 3. Lo que confirmó Pedix (28/12/2026)
 
-Estos puntos se pidieron por mail. Mientras no lleguen, usar variables de entorno y dejar `TODO(pedix)` en el código:
+- **Audience**: `colchones-y-hogar` (el nombre de la integración, no la URL). **Emisor**: `https://accounts.google.com`.
+- **Service account**, la misma para todas las cuentas: `comprarporwhatsapp-19eb8@appspot.gserviceaccount.com`.
+- **establishmentId** de Colchones y Hogar Córdoba: `JMnIks6JiZ69IPjNGEIv`. Los de las otras cuentas los pasan con el link de cada tienda.
+- **Plazo para responder**: 10 segundos. **Reintentos**: 5 en total, con esperas de 10 a 600 segundos. Después queda hasta 31 días en su dead-letter topic y lo reenvían si se lo pedimos.
+- **Eventos**: `create`, `update` y `delete`. Una cancelación es un `update` con `afterData.status` en `canceled`.
+- **Pago**: solo `paymentStatus: PAID` es pagado. Con link de pago el pedido nace en `PENDING` y se confirma en un `update`.
+- **Repetidos**: se descartan por `messageId`; el pedido se identifica por `attributes.documentId`.
+- **Precios**: se cobra `finalAmount`. Cómo se lee cada precio está en `docs/api-contract.md`, y su ejemplo, en `apps/api/test/ejemplos.ts`.
 
-1. Email de la **service account** que firma el JWT → `PUBSUB_SERVICE_ACCOUNT_EMAIL`.
-2. **Audience** acordado → `PUBSUB_AUDIENCE`.
-3. Qué `eventType` se notifican (¿solo creación o también cambios de estado?) y política de reintentos / plazo de ack.
-4. URL de producción del catálogo y `establishmentId` de producción.
-5. Acceso al ambiente de prueba.
+Falta: URL de producción del catálogo.
 
 ## 4. Stack y decisiones
 

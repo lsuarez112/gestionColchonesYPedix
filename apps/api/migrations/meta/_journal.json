@@ -162,6 +162,27 @@
       "when": 1797964665071,
       "tag": "0022_renglones_y_bonificados",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798476370548,
+      "tag": "0023_usuario_de_un_vendedor",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798477806604,
+      "tag": "0024_pedidos_sin_vendedor",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798491034641,
+      "tag": "0025_pedix_pagos_y_cambios",
+      "breakpoints": true
     }
   ]
 }

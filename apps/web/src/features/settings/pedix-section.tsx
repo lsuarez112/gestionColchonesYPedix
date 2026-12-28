@@ -8,10 +8,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { fill } from "@/lib/format"
 import { can } from "@/lib/permissions"
+import { isAdmin } from "@/lib/session"
 import { toast } from "@/lib/toast"
 import copy from "./copy.json"
 import { FormDialog } from "./form-dialog"
 import { ItemRow, ListCard } from "./item-list"
+import { PedixTestCard } from "./pedix-test"
 
 const t = copy.pedix
 
@@ -22,7 +24,6 @@ export function PedixSection() {
   const links = useData(getPedixLinks)
   const editable = can("sellers", "edit")
   const [editing, setEditing] = useState<Seller | null>(null)
-  const detected = [...new Set(inbox.orders.filter(o => !o.sellerId).map(o => o.establishmentId))]
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,8 +45,9 @@ export function PedixSection() {
           <EmptyState size="sm" icon={Users} title={t.empty} description={t.emptyDescription} action={{ label: t.goToSellers, to: "?seccion=vendedores" }} />
         )}
       </ListCard>
+      {isAdmin() && <PedixTestCard sellers={sellers} />}
       {links.length > 0 && <LinksCard links={links} sellers={sellers} />}
-      {editing && <AccountDialog seller={editing} detected={detected} onClosed={() => setEditing(null)} />}
+      {editing && <AccountDialog seller={editing} detected={inbox.accounts} onClosed={() => setEditing(null)} />}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { ClipboardPenLine } from "lucide-react"
 import type { Order, Product, Seller, Settings } from "@/api/types"
-import { SellerName } from "@/components/domain/seller-avatar"
+import { OrderSeller } from "@/components/domain/seller-avatar"
 import { OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
 import { useScrollPages } from "@/hooks/use-scroll-pages"
 import { formatCurrency, formatShortDate } from "@/lib/format"
@@ -28,7 +28,6 @@ export function OrderCards({ orders, sellers, settings, products, onOpen, empty 
     <div className="relative">
       <ul className="flex flex-col gap-2" aria-label={copy.title}>
         {visible.map(order => {
-          const seller = bySeller.get(order.sellerId)
           return (
             <li key={order.number}>
               <button
@@ -44,7 +43,7 @@ export function OrderCards({ orders, sellers, settings, products, onOpen, empty 
                 <span className="flex items-start justify-between gap-3">
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{order.customerName}</span>
-                    {seller && <SellerName seller={seller} className="text-[0.8125rem] text-muted-foreground" />}
+                    <OrderSeller order={order} seller={bySeller.get(order.sellerId ?? "")} className="text-[0.8125rem] text-muted-foreground" />
                   </span>
                   <span className="shrink-0 font-medium tabular-nums">{formatCurrency(order.total)}</span>
                 </span>

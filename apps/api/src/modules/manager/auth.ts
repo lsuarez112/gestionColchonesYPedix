@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
 import { sessions, users } from "../../db/schema.ts";
-import { ApiError, name, notFound, parse } from "./http.ts";
+import { ApiError, name, notFound, parse, slugId } from "./http.ts";
 import { assertCan, permissionsSchema, type Requirement } from "./permissions.ts";
 
 const toursBody = z.object({ seen: z.string().regex(/^[a-z-]{1,40}$/).optional(), off: z.boolean().optional() });
@@ -146,6 +146,9 @@ const userBody = z
     status: z.enum(["pending", "active", "disabled"]),
     role: z.enum(["admin", "operations"]),
     permissions: permissionsSchema,
+    /** Null: ve los pedidos de todos los vendedores. */
+    sellerId: slugId.nullable(),
+    seesUnassigned: z.boolean(),
     password: newPassword,
   })
   .partial();
@@ -160,7 +163,8 @@ export function authRoutes(app: FastifyInstance, db: Db, secureCookies: boolean)
     );
 
   app.post("/auth/register", { config: { public: true } }, async (req, reply) => {
-    limiter.take(`register ${clientOf(req)}`, 10);
+    // Un equipo entero puede registrarse desde el mismo wifi, y los celulares comparten IP con otros clientes de la red.
+    limiter.take(`register ${clientOf(req)}`, 100);
     const { password, ...user } = parse(registerBody, req.body);
     const passwordHash = await hashPassword(password);
     await db.insert(users).values({ ...user, passwordHash }).onConflictDoNothing({ target: users.email });
@@ -169,7 +173,7 @@ export function authRoutes(app: FastifyInstance, db: Db, secureCookies: boolean)
 
   app.post("/auth/login", { config: { public: true } }, async (req, reply) => {
     const client = clientOf(req);
-    limiter.take(`login ${client}`, 100);
+    limiter.take(`login ${client}`, 600);
     const body = parse(loginBody, req.body);
     const key = `login ${client} ${body.email}`;
     limiter.take(key, 10);
@@ -257,7 +261,12 @@ export function authRoutes(app: FastifyInstance, db: Db, secureCookies: boolean)
     return { separateLines };
   });
 
-  app.get("/users", () => db.select(userColumns).from(users).orderBy(asc(users.name)));
+  // Los nombres los usa toda la app; el mail, los permisos y el último acceso de los demás, solo el administrador.
+  app.get("/users", async (req) => {
+    const all = await db.select(userColumns).from(users).orderBy(asc(users.name));
+    if (req.user.role === "admin") return all;
+    return all.map((u) => (u.id === req.user.id ? u : { id: u.id, name: u.name, role: u.role, status: u.status }));
+  });
 
   app.patch("/users/:id", { config: { admin: true } }, async (req) => {
     const { id } = parse(z.object({ id: z.uuid() }), req.params);

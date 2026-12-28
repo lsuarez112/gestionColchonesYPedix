@@ -15,7 +15,7 @@ import { findProduct } from "@/lib/codes"
 import { fill } from "@/lib/format"
 import { useMyStore } from "@/lib/my-store"
 import { createDocument, shortages, stockOf, variantChoices } from "@/lib/stock"
-import { dismissToast, useToasts } from "@/lib/toast"
+import { dismissToast, toast, useToasts } from "@/lib/toast"
 import { lineKey } from "@/features/orders/order-rules"
 import copy from "./copy.json"
 import { bestOrigin, pendingNeeds, type Need } from "./transfer-plan"
@@ -134,6 +134,10 @@ export function DocumentForm({ type, params, onDone }: { type: DocumentType; par
         ...(notes.trim() && { notes: notes.trim() }),
         items: items as (DraftItem & { quantity: number })[],
       })
+      // El servidor ya tenía este `requestId`: se cortó la señal en un intento anterior y después cambió la lista.
+      const same = document.items.length === items.length && items.every(i => document.items.some(x => lineKey(x) === lineKey({ sku: i.sku, variantId: i.variantId ?? null }) && x.quantity === i.quantity))
+        && (!hasFrom || document.fromStoreId === fromStoreId) && (!hasTo || document.toStoreId === toStoreId)
+      if (!same) toast.warning(fill(t.savedBefore, { number: document.number }), { description: t.savedBeforeDescription, duration: 20_000 })
       onDone(document)
     } catch (error) {
       setFailure((error as ApiError).message)

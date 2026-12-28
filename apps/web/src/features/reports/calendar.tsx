@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { createOrderColumns, HIDDEN_ORDER_COLUMNS } from "@/features/orders/columns"
 import { fill, formatCurrency, formatCurrencyCompact, plural } from "@/lib/format"
 import { summarize } from "@/lib/metrics"
+import { sellerIdOf } from "@/lib/no-seller"
 import { cn } from "@/lib/utils"
 import copy from "./copy.json"
 import { addDays, formatDayMonthLong, formatMonthYear, formatWeekdayLong, isMissingToday, mondayOf, weekdayShort, type Cell, type ReportData } from "./report-data"
@@ -204,7 +205,7 @@ function DayDetail({ orders, sellers, settings, data, date }: { orders: Order[];
   const ago = data.ago(date)
   const ofDay = useMemo(() => orders.filter(o => data.ago(o.createdAt) === ago), [orders, data, ago])
   const rows: DayRow[] = useMemo(() => sellers.map(seller => {
-    const r = summarize(ofDay.filter(o => o.sellerId === seller.id))
+    const r = summarize(ofDay.filter(o => sellerIdOf(o) === seller.id))
     return { seller, orders: r.orders, sales: r.sales, averageTicket: r.averageTicket, pending: r.pending, missing: isMissingToday(seller, ago) }
   }), [sellers, ofDay, ago])
   const columns = useMemo(

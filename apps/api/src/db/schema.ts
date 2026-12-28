@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -50,12 +51,19 @@ export const orders = pgTable(
   {
     id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     establishmentId: text("establishment_id").notNull(),
+    /** Identifica al pedido en Pedix (`attributes.documentId`). El número es para las personas. */
+    documentId: text("document_id").notNull(),
     pedixOrderId: text("pedix_order_id").notNull(),
     totalAmount: importe("total_amount"),
     finalAmount: importe("final_amount"),
     deliveryCost: importe("delivery_cost"),
     couponDiscount: importe("coupon_discount"),
     paymentMethod: text("payment_method"),
+    /** PAID es el único que significa pagado; en PARTIAL, `paidAmount` es lo ya cobrado. */
+    paymentStatus: text("payment_status"),
+    paidAmount: importe("paid_amount"),
+    /** Cancelado o borrado en Pedix. */
+    cancelled: boolean("cancelled").notNull().default(false),
     isDelivery: boolean("is_delivery"),
     customerName: text("customer_name"),
     customerPhone: text("customer_phone"),
@@ -75,8 +83,10 @@ export const orders = pgTable(
     dismissedAt: momento("dismissed_at"),
   },
   (t) => [
-    uniqueIndex("orders_establishment_pedix_order_key").on(t.establishmentId, t.pedixOrderId),
+    uniqueIndex("orders_establishment_document_key").on(t.establishmentId, t.documentId),
     index("orders_created_at_pedix_idx").on(t.createdAtPedix),
+    // La app consulta cada pocos segundos el último sin resolver.
+    index("orders_unresolved_idx").on(t.id).where(sql`${t.salesOrderId} is null and ${t.dismissedAt} is null`),
   ],
 );
 
@@ -91,7 +101,10 @@ export const orderItems = pgTable(
     pedixItemId: text("pedix_item_id"),
     productId: text("product_id"),
     productName: text("product_name"),
+    sku: text("sku"),
     price: importe("price"),
+    /** Si está, es el precio que se cobra. */
+    priceDiscount: importe("price_discount"),
     qty: numeric("qty", { precision: 12, scale: 3, mode: "number" }),
     details: text("details"),
     observations: text("observations"),
@@ -117,6 +130,10 @@ export const users = pgTable(
     status: text("status", { enum: ["pending", "active", "disabled"] }).notNull().default("pending"),
     /** Nivel por módulo (modules/manager/permissions.ts). Al administrador no se le aplica. */
     permissions: jsonb("permissions").$type<Permissions>().notNull().default({}),
+    /** Solo ve y trabaja con los pedidos de este vendedor. Null: con los de todos. Al administrador no se le aplica. */
+    sellerId: text("seller_id").references((): AnyPgColumn => sellers.id),
+    /** Con un vendedor asignado: además de los suyos, los pedidos que no tienen vendedor. */
+    seesUnassigned: boolean("sees_unassigned").notNull().default(true),
     /** Tutoriales: las secciones ya recorridas y si pidió no verlos más (se pueden repetir a mano). */
     tours: jsonb("tours").$type<{ off: boolean; seen: string[] }>().notNull().default({ off: false, seen: [] }),
     /** Al cargar un pedido, repetir un artículo agrega otro renglón (para bonificar uno) en vez de sumar cantidad. */
@@ -307,9 +324,8 @@ export const salesOrders = pgTable(
     /** También es el número que ve el equipo (#0001). */
     id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     requestId: uuid("request_id").unique(),
-    sellerId: text("seller_id")
-      .notNull()
-      .references(() => sellers.id),
+    /** Null: todavía no se sabe quién lo vendió. */
+    sellerId: text("seller_id").references(() => sellers.id),
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id),
@@ -326,7 +342,7 @@ export const salesOrders = pgTable(
     customerAddress: text("customer_address"),
     deliveryMethod: text("delivery_method", { enum: ["delivery", "pickup"] }).notNull(),
     paymentMethod: text("payment_method", {
-      enum: ["bank_transfer", "mercado_pago", "credit_card", "cash_on_delivery"],
+      enum: ["bank_transfer", "mercado_pago", "credit_card", "cash_on_delivery", "other"],
     }).notNull(),
     status: text("status", { enum: ["pending", "confirmed", "dispatched", "delivered", "cancelled"] })
       .notNull()
@@ -340,6 +356,15 @@ export const salesOrders = pgTable(
     shippingFree: boolean("shipping_free").notNull().default(false),
     /** El total que informa Pedix, para avisar si no coincide con el de acá. */
     externalTotal: importe("external_total"),
+    /** Descuentos (negativo) y recargos que Pedix aplicó al pedido entero. Se suma al total: así es lo que hay que cobrar. */
+    adjustment: importe("adjustment").notNull().default(0),
+    /** El medio de pago como lo nombra Pedix; puede ser uno propio de la tienda. */
+    externalPaymentMethod: text("external_payment_method"),
+    externalPaymentStatus: text("external_payment_status"),
+    /** Lo que ya se cobró por Pedix. */
+    externalPaid: importe("external_paid").notNull().default(0),
+    /** Cuándo se canceló en Pedix. Si la mercadería ya había salido, el pedido sigue y se avisa. */
+    externalCancelledAt: momento("external_cancelled_at"),
     notes: text("notes"),
     deliveryDate: date("delivery_date", { mode: "string" }),
     deliverySlot: text("delivery_slot"),
@@ -353,7 +378,7 @@ export const salesOrders = pgTable(
     check("sales_orders_delivery_method_check", sql`${t.deliveryMethod} in ('delivery', 'pickup')`),
     check(
       "sales_orders_payment_method_check",
-      sql`${t.paymentMethod} in ('bank_transfer', 'mercado_pago', 'credit_card', 'cash_on_delivery')`,
+      sql`${t.paymentMethod} in ('bank_transfer', 'mercado_pago', 'credit_card', 'cash_on_delivery', 'other')`,
     ),
     check(
       "sales_orders_status_check",
@@ -387,6 +412,7 @@ export const salesOrderItems = pgTable(
   },
   (t) => [
     unique("sales_order_items_line_key").on(t.orderId, t.line),
+    index("sales_order_items_sku_idx").on(t.sku),
     check("sales_order_items_quantity_check", sql`${t.quantity} > 0`),
     check("sales_order_items_price_check", sql`${t.price} >= 0`),
   ],
@@ -529,6 +555,7 @@ export const paymentLinks = pgTable(
   (t) => [
     index("payment_links_order_idx").on(t.orderId),
     index("payment_links_created_at_idx").on(t.createdAt),
+    index("payment_links_mp_order_idx").on(t.mpOrderId),
     check("payment_links_interest_free_check", sql`${t.interestFree} in ('none', 'upTo', 'only')`),
     check("payment_links_status_check", sql`${t.status} in ('active', 'paid', 'refunded', 'cancelled')`),
     check("payment_links_total_check", sql`${t.amount} > 0 and ${t.total} >= ${t.amount}`),

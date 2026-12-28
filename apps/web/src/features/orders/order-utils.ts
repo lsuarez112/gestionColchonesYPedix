@@ -3,6 +3,7 @@ import { useState } from "react"
 import type { Order, OrderStatus } from "@/api/types"
 import { daysAgo } from "@/lib/format"
 import { PERIOD_DAYS, waitMinutes, type Period } from "@/lib/metrics"
+import { sellerIdOf } from "@/lib/no-seller"
 import { isOpen, OPEN_STATUSES } from "./order-rules"
 
 /** open = por confirmar, confirmados y en camino; shortage = los que no se pueden cumplir con el stock de su tienda. */
@@ -44,7 +45,7 @@ export function filterOrders(orders: Order[], { period, sellerId, status, query,
   // Buscar un cliente o un número desde la vista de siempre encuentra también lo ya entregado.
   const everywhere = q !== "" && status === "open"
   return orders.filter(o => {
-    if (sellerId !== ALL && o.sellerId !== sellerId) return false
+    if (sellerId !== ALL && sellerIdOf(o) !== sellerId) return false
     if (!everywhere) {
       if (status === "open" ? !isOpen(o) : status === "shortage" ? !short.has(o.id) : status !== ALL && o.status !== status) return false
       const days = daysAgo(o.createdAt)

@@ -9,6 +9,7 @@ import { SmoothTab } from "@/components/kokonutui/smooth-tab"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import type { Period } from "@/lib/metrics"
+import { withNoSeller } from "@/lib/no-seller"
 import { CalendarView, type CalendarView as View } from "./calendar"
 import copy from "./copy.json"
 import { ExportDialog } from "./export-dialog"
@@ -27,7 +28,8 @@ const EXPORT_OF_PERIOD: Record<Period, ExportPeriod> = { today: "today", d7: "d7
  */
 export default function Page() {
   const orders = useData(getOrders)
-  const sellers = useData(getSellers)
+  const allSellers = useData(getSellers)
+  const sellers = useMemo(() => withNoSeller(allSellers, orders, labels.noSeller), [allSellers, orders])
   const { settings } = useData(getAccount)
   const [params, setParams] = useSearchParams()
   const data = useMemo(() => buildReportData(orders, sellers), [orders, sellers])

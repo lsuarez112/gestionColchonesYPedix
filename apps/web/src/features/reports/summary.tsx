@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import labels from "@/data/labels.json"
 import { fill, formatCurrency, formatLastRead, formatPercent, plural } from "@/lib/format"
 import { getStats, pendingOrders, percentChange, PERIOD_DAYS, type Period, type Summary } from "@/lib/metrics"
+import { NO_SELLER, sellerIdOf } from "@/lib/no-seller"
 import copy from "./copy.json"
 import { addDays, heatmapColumns, isoDate, weekdayShort, type ReportData } from "./report-data"
 
@@ -49,7 +50,7 @@ export function SummaryView({ orders, sellers, period, measure, onMeasure, data,
   const total = useMemo(() => getStats(orders, null, period), [orders, period])
   const previous = useMemo(() => getStats(orders, null, period, true), [orders, period])
   const rows = useMemo(
-    () => sellers.map(seller => ({ seller, stats: getStats(orders, seller.id, period), previous: getStats(orders, seller.id, period, true), pending: pendingOrders(orders).filter(o => o.sellerId === seller.id).length })),
+    () => sellers.map(seller => ({ seller, stats: getStats(orders, seller.id, period), previous: getStats(orders, seller.id, period, true), pending: pendingOrders(orders).filter(o => sellerIdOf(o) === seller.id).length })),
     [orders, sellers, period],
   )
   const offline = sellers.filter(s => s.connection !== "ok")
@@ -252,9 +253,11 @@ function SellerTable({ rows, total, period }: { rows: Row[]; total: Summary; per
         return (
           <span className="inline-flex items-center gap-2">
             <SellerName seller={seller} />
-            <Button variant="link" size="sm" className="h-auto px-0 text-[0.8125rem]" nativeButton={false} render={<Link to={`/vendedores/${seller.id}`} />}>
-              {t.openSeller}
-            </Button>
+            {seller.id !== NO_SELLER && (
+              <Button variant="link" size="sm" className="h-auto px-0 text-[0.8125rem]" nativeButton={false} render={<Link to={`/vendedores/${seller.id}`} />}>
+                {t.openSeller}
+              </Button>
+            )}
             {seller.connection !== "ok" && (
               <Tooltip>
                 <TooltipTrigger render={<Badge variant="error" className="cursor-help" />}>{copy.incomplete}</TooltipTrigger>

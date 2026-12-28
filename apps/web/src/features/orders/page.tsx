@@ -15,6 +15,7 @@ import labels from "@/data/labels.json"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { fill, formatCurrency, plural } from "@/lib/format"
 import { summarize, type Period } from "@/lib/metrics"
+import { withNoSeller } from "@/lib/no-seller"
 import { shortages } from "@/lib/stock"
 import { createOrderColumns, HIDDEN_ORDER_COLUMNS } from "./columns"
 import copy from "./copy.json"
@@ -55,7 +56,8 @@ export default function Page() {
   // ?vendedor=<id> y ?orden=espera.
   const presetStatus = STATUS_FILTERS.find(s => s === params.get("estado"))
   const presetPeriod = PERIODS.find(p => p === params.get("periodo"))
-  const presetSeller = sellers.find(s => s.id === params.get("vendedor"))?.id
+  const filterSellers = useMemo(() => withNoSeller(sellers, orders, labels.noSeller), [sellers, orders])
+  const presetSeller = filterSellers.find(s => s.id === params.get("vendedor"))?.id
   const [period, setPeriod] = useState<Period>(back?.period ?? presetPeriod ?? "d30")
   const [sellerId, setSellerId] = useState(back?.sellerId ?? presetSeller ?? ALL)
   const [status, setStatus] = useState<StatusFilter>(back?.status ?? presetStatus ?? (presetPeriod ? ALL : "open"))
@@ -152,7 +154,7 @@ export default function Page() {
 
   const filterSelects = (className?: string, sortValue: OrderSort | "" = sort, onSort: (v: OrderSort) => void = setSort) => (
     <>
-      <Choice label={copy.sellerLabel} value={sellerId} onChange={setSellerId} options={sellerOptions(sellers)} className={className} />
+      <Choice label={copy.sellerLabel} value={sellerId} onChange={setSellerId} options={sellerOptions(filterSellers)} className={className} />
       <Choice label={copy.statusLabel} value={status} onChange={v => setStatus(v as StatusFilter)} options={statusOptions} className={className} />
       <Choice
         label={copy.orderLabel}

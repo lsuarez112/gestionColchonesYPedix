@@ -13,6 +13,7 @@ import { SellerDot, sellerColor } from "@/components/domain/seller-avatar"
 import { WaitChip } from "@/components/domain/status-badges"
 import { Badge } from "@/components/ui/badge"
 import { fill, formatCurrency, formatLastRead, plural } from "@/lib/format"
+import { sellerIdOf } from "@/lib/no-seller"
 import { getStats } from "@/lib/metrics"
 import { listItem, staggerList } from "@/lib/motion"
 import { isAdmin } from "@/lib/session"
@@ -107,7 +108,7 @@ export function OldestOrdersCard({ pending, sellers, settings, userNames, classN
     >
       <m.ul variants={staggerList} initial="hidden" animate="visible" className="flex flex-col gap-0.5">
           {top.map(order => {
-            const seller = sellers.get(order.sellerId)
+            const seller = sellers.get(sellerIdOf(order))
             if (!seller) return null
             const notes = [
               order.claimedBy && (order.claimedBy === CURRENT_USER_ID ? t.claimedByMe : fill(t.claimedByOther, { name: userNames.get(order.claimedBy) ?? order.claimedBy })),

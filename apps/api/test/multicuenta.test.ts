@@ -6,7 +6,7 @@ import { ensureAdmin } from "../src/modules/manager/auth.ts";
 import { presentationKey } from "../src/modules/pedix/inbox.ts";
 import { crearRepositorioPedidos } from "../src/modules/pedix/orders.repository.ts";
 import { crearDbDePrueba } from "./db.ts";
-import { armarPush, pedidoDeEjemplo } from "./ejemplos.ts";
+import { armarPush, ejemploDePedix, pedidoDeEjemplo } from "./ejemplos.ts";
 
 let db: Db;
 let cerrar: () => Promise<void>;
@@ -87,20 +87,57 @@ describe("webhook multicuenta", () => {
     expect(await push({ establishmentId: "cuenta-1" }, "repetido")).toMatchObject({ result: "duplicate", gestor: { status: "existing", number: "#0001" } });
     const cambio = await push({ establishmentId: "cuenta-1", observations: "otra" });
     expect(cambio).toMatchObject({ result: "updated", gestor: { status: "existing" } });
-    expect(cambio.message).toContain("no se modificó");
+    expect(cambio.message).toContain("se actualizaron el pago y el total");
     expect(await pedidos()).toHaveLength(1);
   });
 
-  it("una cuenta sin vendedor espera en la bandeja y entra al configurarla", async () => {
+  it("el pedido de una cuenta sin vendedor entra igual, y al vincularla pasa a ser suyo", async () => {
     const r = await push({ establishmentId: "cuenta-3" });
-    expect(r.gestor).toMatchObject({ status: "unresolved", problems: [expect.stringContaining("cuenta-3")] });
-    expect(await pedidos()).toEqual([]);
-    expect((await bandeja()).orders).toMatchObject([{ establishmentId: "cuenta-3", sellerId: null, pedixOrderId: "1043", total: 539900 }]);
+    expect(r.gestor).toMatchObject({ status: "imported", seller: null });
+    expect(r.message).toContain("sin vendedor");
+    // El mismo número en otra cuenta sin vendedor es otro pedido; repetido, el mismo.
+    expect((await push({ establishmentId: "cuenta-4" })).gestor.number).toBe("#0002");
+    expect((await push({ establishmentId: "cuenta-4" })).gestor).toMatchObject({ status: "existing", number: "#0002", seller: null });
+    expect(await pedidos()).toMatchObject([{ sellerId: null, storeId: "centro" }, { sellerId: null, storeId: "centro" }]);
+    expect((await bandeja()).accounts.sort()).toEqual(["cuenta-3", "cuenta-4"]);
+
+    // Con un artículo sin vincular espera en la bandeja, y se resuelve sin tener vendedor.
+    await push({ id: 7, establishmentId: "cuenta-3", cartItems: [{ productId: "raro", productName: "Raro", price: 1, qty: 1 }] });
+    const [raro] = (await bandeja()).orders;
+    expect(raro).toMatchObject({ sellerId: null, pedixOrderId: "7" });
+    expect((await call("POST", `/pedix/inbox/${raro.id}/import`, { links: [{ productId: "raro", sku: "COL-140" }] })).body).toMatchObject({ status: "imported", seller: null });
 
     await call("POST", "/sellers", { name: "Tres", storeIds: ["centro"] });
     expect((await call("PATCH", "/sellers/tres", { pedixEstablishmentId: " cuenta-3 " })).body.pedixEstablishmentId).toBe("cuenta-3");
-    expect(await pedidos()).toMatchObject([{ sellerId: "tres" }]);
-    expect((await bandeja()).orders).toEqual([]);
+    expect((await pedidos()).map((o: { sellerId: string | null }) => o.sellerId)).toEqual(expect.arrayContaining(["tres", "tres", null]));
+    expect(await bandeja()).toMatchObject({ orders: [], accounts: ["cuenta-4"] });
+  });
+
+  it("el simulador crea el pedido como el webhook, sin tapar al verdadero, y se puede borrar", async () => {
+    const simular = (body: unknown) => call("POST", "/pedix/simulate", body);
+    const real = { ...pedidoDeEjemplo, establishmentId: "cuenta-1" };
+    // El pedido solo, el contenido del mensaje y el push entero de Pub/Sub dan lo mismo.
+    expect((await simular(real)).body).toMatchObject({ result: "created", gestor: { status: "imported", number: "#0001", seller: "Uno" } });
+    expect((await simular({ afterData: real })).body).toMatchObject({ result: "updated", gestor: { status: "existing", number: "#0001" } });
+    expect((await simular(armarPush({ messageId: "m-real", afterData: real }))).body).toMatchObject({ gestor: { status: "existing", number: "#0001" } });
+    expect((await pedidos())[0]).toMatchObject({ externalRef: "PRUEBA-1043", externalUrl: null });
+    expect(await push({ establishmentId: "cuenta-1" }, "m-real")).toMatchObject({ result: "created", gestor: { status: "imported", number: "#0002" } });
+
+    // Lo que no se entiende se informa, no se rompe.
+    expect((await simular({ hola: 1 })).body).toMatchObject({ result: "failed", error: expect.stringContaining("afterData.id") });
+    expect((await simular({ message: { data: "¿?" } })).body).toMatchObject({ result: "failed" });
+    expect((await simular([1])).status).toBe(400);
+
+    // Una prueba despachada movió stock: queda.
+    await simular({ ...real, id: "b" });
+    const entrada = { requestId: crypto.randomUUID(), type: "entry", toStoreId: "centro", items: ["COL-140", "PRO-IMP"].map((sku) => ({ sku, quantity: 5 })) };
+    expect((await call("POST", "/documents", entrada)).status).toBe(200);
+    expect((await call("POST", "/orders/3/status", { status: "dispatched" })).status).toBe(200);
+    await simular({ ...real, id: "c", cartItems: [{ productId: "raro", price: 1, qty: 1 }] });
+    expect((await bandeja()).orders).toHaveLength(1);
+    expect((await call("POST", "/pedix/simulate/clear")).body).toEqual({ deleted: 1, kept: 1 });
+    expect((await pedidos()).map((o: { externalRef: string }) => o.externalRef).sort()).toEqual(["1043", "PRUEBA-b"]);
+    expect(await bandeja()).toMatchObject({ orders: [], unreadable: [] });
   });
 
   it("los pedidos de un vendedor desactivado esperan en la bandeja y entran al reactivarlo", async () => {
@@ -171,13 +208,13 @@ describe("webhook multicuenta", () => {
   });
 
   it("junta los renglones repetidos sin cambiar el total", async () => {
-    await push({ establishmentId: "cuenta-1", cartItems: [{ productId: "COL-140", price: 100, qty: 1 }, { productId: "col-140", price: 200, qty: 3 }] });
+    await push({ establishmentId: "cuenta-1", finalAmount: 8700, cartItems: [{ productId: "COL-140", price: 100, qty: 1 }, { productId: "col-140", price: 200, qty: 3 }] });
     expect((await pedidos())[0]).toMatchObject({ total: 700 + 8000, shippingCost: 8000, items: [{ sku: "COL-140", quantity: 4, price: 175 }] });
   });
 
-  it("no adivina un medio de pago ni una cantidad", async () => {
-    const r = await push({ establishmentId: "cuenta-1", paymentMethod: "CRIPTO", cartItems: [{ productId: "COL-140", price: 1, qty: 0.5 }] });
-    expect(r.gestor.problems).toHaveLength(2);
+  it("no adivina una cantidad", async () => {
+    const r = await push({ establishmentId: "cuenta-1", cartItems: [{ productId: "COL-140", price: 1, qty: 0.5 }] });
+    expect(r.gestor.problems).toHaveLength(1);
     expect(await db.select().from(salesOrders)).toEqual([]);
   });
 
@@ -206,6 +243,129 @@ describe("webhook multicuenta", () => {
   });
 });
 
+describe("mensajes reales de Pedix", () => {
+  const cuenta = "cuenta-1";
+  let n = 0;
+  /** Un evento del mismo pedido, con el documentId de Pedix y publicado después que el anterior. */
+  const evento = async (eventType: string, cambios: object | null = {}, extra: object = {}) => {
+    const pedido = { ...ejemploDePedix, establishmentId: cuenta, ...cambios };
+    const res = await app.inject({
+      method: "POST",
+      url: "/webhooks/pedix",
+      headers: { authorization: "Bearer prueba" },
+      payload: armarPush({
+        messageId: `real-${++n}`,
+        eventType,
+        documentId: "Fh3kPq9",
+        afterData: cambios && pedido,
+        beforeData: eventType === "create" ? undefined : pedido,
+        publishTime: new Date(Date.parse(ejemploDePedix.created) + n * 1000).toISOString(),
+        ...extra,
+      }),
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  };
+  beforeEach(async () => {
+    for (const sku of ["COL-2P", "FUN-IMP", "ALM-01"]) await call("POST", "/products", { sku, name: sku, price: 1 });
+  });
+
+  it("el ejemplo que mandaron entra solo, con sus precios, el cupón y el total a cobrar", async () => {
+    expect(await evento("create")).toMatchObject({ result: "created", pedixOrderId: "1179", gestor: { status: "imported", seller: "Uno" } });
+    const [pedido] = await pedidos();
+    expect(pedido).toMatchObject({
+      externalRef: "1179",
+      paymentMethod: "mercado_pago",
+      shippingCost: 8000,
+      adjustment: -25900,
+      total: 241100,
+      externalTotal: 241100,
+      externalPaymentStatus: "PENDING",
+      externalPaid: 0,
+      notes: "En Pedix: cupón HOGAR10 -$25.900.",
+      items: [
+        { sku: "COL-2P", quantity: 1, price: 220000, details: null },
+        { sku: "FUN-IMP", quantity: 1, price: 15000, details: "Para Colchón de espuma · 2 plazas" },
+        { sku: "ALM-01", quantity: 2, price: 12000 },
+      ],
+    });
+  });
+
+  it("sin los SKU en el catálogo se vincula, y la opción desconocida se suma al precio", async () => {
+    const sinSku = JSON.parse(JSON.stringify(ejemploDePedix.cartItems).replace("COL-2P", "OTRO-1").replace("FUN-IMP", "OTRO-2"));
+    sinSku[0].qty = 2;
+    const r = await evento("create", { cartItems: sinSku });
+    expect(r.gestor.problems).toEqual(['Falta vincular el artículo "Colchón de espuma · 2 plazas".']);
+    const [{ id, items }] = (await bandeja()).orders;
+    expect(items[0]).toMatchObject({ presentation: "presentacion-2-plazas", sku: null });
+    await call("POST", `/pedix/inbox/${id}/import`, { links: [{ productId: "producto-colchon", presentation: "presentacion-2-plazas", sku: "COL-140" }] });
+    // Dos colchones a 220.000 y una sola funda de 15.000: la cantidad de la opción ya es la total.
+    expect((await pedidos())[0].items[0]).toMatchObject({ sku: "COL-140", quantity: 2, price: 227500, details: "Funda impermeable" });
+    expect((await pedidos())[0].total).toBe(241100);
+  });
+
+  it("el pago se confirma con un update, y MERCADOPAGO solo no es pagado", async () => {
+    await evento("create", { paymentMethod: "MERCADOPAGO", paymentStatus: "UNPAID" });
+    expect((await pedidos())[0].externalPaid).toBe(0);
+    await evento("update", { paymentStatus: "PARTIAL", paidAmount: 100000 });
+    expect((await pedidos())[0]).toMatchObject({ externalPaymentStatus: "PARTIAL", externalPaid: 100000 });
+    expect(await evento("update", { paymentStatus: "PAID", paidAmount: 241100 })).toMatchObject({ result: "updated", gestor: { status: "existing" } });
+    expect((await pedidos())[0]).toMatchObject({ externalPaymentStatus: "PAID", externalPaid: 241100, total: 241100 });
+    await evento("update", { paymentStatus: "REFUNDED" });
+    expect((await pedidos())[0].externalPaid).toBe(0);
+    expect(await pedidos()).toHaveLength(1);
+  });
+
+  it("un create que llega después del update no pisa el pago, aunque se haya reenviado más tarde", async () => {
+    expect((await evento("update", { paymentStatus: "PAID" })).gestor.status).toBe("imported");
+    expect((await evento("create")).result).toBe("outdated");
+    expect((await pedidos())[0].externalPaid).toBe(241100);
+  });
+
+  it("cancelar o borrar en Pedix cancela el pedido si no salió", async () => {
+    await evento("create");
+    const r = await evento("update", { status: "canceled" });
+    expect(r).toMatchObject({ gestor: { status: "cancelled", number: "#0001", shipped: false } });
+    expect((await pedidos())[0]).toMatchObject({ status: "cancelled", externalCancelledAt: expect.any(String) });
+    expect((await call("GET", "/products")).body.find((p: { sku: string }) => p.sku === "COL-2P").stock.every((s: { reserved: number }) => s.reserved === 0)).toBe(true);
+
+    // Borrado: solo viene el pedido anterior. Y uno que nunca entró no se crea.
+    await evento("create", { id: 2 }, { documentId: "doc-2" });
+    expect((await evento("delete", null, { documentId: "doc-2" })).gestor).toMatchObject({ status: "cancelled", number: "#0002" });
+    expect((await evento("update", { id: 3, status: "canceled" }, { documentId: "doc-3" })).gestor).toMatchObject({ status: "cancelled", number: null });
+    expect(await pedidos()).toHaveLength(2);
+    expect(await bandeja()).toMatchObject({ orders: [], unreadable: [] });
+  });
+
+  it("si la mercadería ya salió, avisa y no lo cancela", async () => {
+    await evento("create");
+    const items = ["COL-2P", "FUN-IMP", "ALM-01"].map((sku) => ({ sku, quantity: 5 }));
+    await call("POST", "/documents", { requestId: crypto.randomUUID(), type: "entry", toStoreId: "centro", items });
+    expect((await call("POST", "/orders/1/status", { status: "dispatched" })).status).toBe(200);
+    expect((await evento("update", { status: "canceled" })).gestor).toMatchObject({ status: "cancelled", shipped: true });
+    expect((await pedidos())[0]).toMatchObject({ status: "dispatched", externalCancelledAt: expect.any(String) });
+  });
+
+  it("un cambio en un pedido viejo que nunca se recibió no lo crea; en uno de esta semana, sí", async () => {
+    expect((await evento("update", { created: "2026-12-01T10:00:00.000Z" })).gestor.status).toBe("dismissed");
+    expect((await evento("update", { id: 5, created: "2026-12-26T10:00:00.000Z" }, { documentId: "doc-5" })).gestor.status).toBe("imported");
+  });
+
+  it("un medio de pago desconocido entra como otro, con su nombre", async () => {
+    await evento("create", { paymentMethod: "Cuenta corriente", finalAmount: 260000 });
+    expect((await pedidos())[0]).toMatchObject({ paymentMethod: "other", externalPaymentMethod: "Cuenta corriente", total: 260000 });
+    // Total mayor que lo esperado: son los recargos, que Pedix no manda aparte.
+    expect((await pedidos())[0].notes).toBe("En Pedix: cupón HOGAR10 -$25.900, recargos $18.900.");
+  });
+
+  it("probar con el mensaje de un borrado real no toca al pedido verdadero", async () => {
+    await evento("create");
+    const borrado = armarPush({ eventType: "delete", documentId: "Fh3kPq9", afterData: null, beforeData: { ...ejemploDePedix, establishmentId: cuenta } });
+    expect((await call("POST", "/pedix/simulate", borrado)).body.gestor).toMatchObject({ status: "cancelled", number: null });
+    expect((await pedidos())[0].status).toBe("pending");
+  });
+});
+
 it("la presentación se identifica por id, nombre o contenido", () => {
-  expect([null, undefined, "", {}, "160", { id: 7, name: "x" }, { name: "x" }, { medida: 1 }].map(presentationKey)).toEqual(["", "", "", "", "160", "7", "x", '{"medida":1}']);
+  expect([null, undefined, "", {}, "160", { id: 7, name: "x" }, { name: "x" }, { medida: 1 }, { items: [{ id: "a" }, { id: "b" }] }].map(presentationKey)).toEqual(["", "", "", "", "160", "7", "x", '{"medida":1}', "a+b"]);
 });

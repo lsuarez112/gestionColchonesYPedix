@@ -1,10 +1,11 @@
 import { TriangleAlert } from "lucide-react"
 import type { Order, Product, Seller, Settings } from "@/api/types"
-import { SellerName } from "@/components/domain/seller-avatar"
+import { OrderSeller } from "@/components/domain/seller-avatar"
 import { OrderStatusBadge, WaitChip } from "@/components/domain/status-badges"
 import { DataTableColumnHeader } from "@/components/data-table/column-header"
 import type { DataTableColumn } from "@/components/data-table/data-table"
 import { Badge } from "@/components/ui/badge"
+import labels from "@/data/labels.json"
 import { formatCurrency, formatShortDate } from "@/lib/format"
 import { shortages } from "@/lib/stock"
 import copy from "./copy.json"
@@ -60,16 +61,15 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
     {
       id: "customerName",
       // La búsqueda de la tabla encuentra también por vendedor o artículo.
-      accessorFn: o => [o.customerName, bySeller.get(o.sellerId)?.name, ...o.items.map(i => `${i.name} ${i.variant}`)].join(" "),
+      accessorFn: o => [o.customerName, o.sellerId === null ? labels.noSeller : bySeller.get(o.sellerId)?.name, ...o.items.map(i => `${i.name} ${i.variant}`)].join(" "),
       enableSorting: false,
       meta: { className: "w-full max-w-0 min-w-48" },
       header: c.customer,
       cell: ({ row }) => {
-        const seller = showSeller && bySeller.get(row.original.sellerId)
         return (
           <span className="flex flex-col">
             <span className="truncate font-medium">{row.original.customerName}</span>
-            {seller && <SellerName seller={seller} className="text-xs text-muted-foreground" />}
+            {showSeller && <OrderSeller order={row.original} seller={bySeller.get(row.original.sellerId ?? "")} className="text-xs text-muted-foreground" />}
           </span>
         )
       },
@@ -111,7 +111,7 @@ export function createOrderColumns({ sellers, settings, products, onOpen, showSe
       cell: ({ row }) => (
         <span className="flex items-center justify-end gap-0.5">
           <OrderNotePopover order={row.original} />
-          <OrderActions order={row.original} seller={bySeller.get(row.original.sellerId)} />
+          <OrderActions order={row.original} seller={bySeller.get(row.original.sellerId ?? "")} />
         </span>
       ),
     },

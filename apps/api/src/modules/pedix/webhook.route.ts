@@ -11,14 +11,20 @@ type Opciones = {
 };
 
 /** Qué pasó, en una frase. Sin datos del cliente. */
-function mensaje(r: Recepcion): string {
+export function mensaje(r: Recepcion): string {
   if (r.result === "failed") return "No se pudo leer el pedido. Se guardó el contenido original para revisarlo.";
   const { gestor } = r;
-  if (gestor.status === "imported") return `Pedido ${gestor.number} creado en el gestor para ${gestor.seller}.`;
-  if (gestor.status === "unresolved") return "Pedido recibido. Falta completar datos para pasarlo al gestor: ver `gestor.problems`.";
-  if (gestor.status === "dismissed") return "El equipo había descartado este pedido: no se pasó al gestor.";
+  if (gestor.status === "imported") return `Pedido ${gestor.number} creado en el gestor ${gestor.seller ? `para ${gestor.seller}` : "sin vendedor: ninguno tiene esa cuenta de Pedix"}.`;
+  if (gestor.status === "unresolved") return "Pedido recibido. Falta completar datos para pasarlo al gestor.";
+  if (gestor.status === "dismissed") return "No se pasó al gestor: el equipo lo había descartado, o es un cambio en un pedido de hace más de una semana.";
+  if (gestor.status === "cancelled") {
+    if (!gestor.number) return "El pedido está cancelado en Pedix: no se pasó al gestor.";
+    return gestor.shipped
+      ? `Pedix canceló el pedido ${gestor.number}, pero la mercadería ya había salido: queda como está, con un aviso.`
+      : `Pedix canceló el pedido ${gestor.number}: quedó cancelado y su stock, libre.`;
+  }
   return r.result === "updated"
-    ? `Pedix mandó cambios, pero el pedido ${gestor.number} ya estaba en el gestor y no se modificó.`
+    ? `Pedix mandó cambios del pedido ${gestor.number}: se actualizaron el pago y el total que informa. Los artículos y los datos del cliente no se tocan.`
     : `El pedido ya estaba en el gestor (${gestor.number}): no se hizo ningún cambio.`;
 }
 

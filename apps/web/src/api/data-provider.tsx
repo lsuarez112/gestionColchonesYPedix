@@ -2,7 +2,7 @@
 // recursos de la API piden de nuevo y la pantalla espera los datos nuevos sin volver a los esqueletos
 // (transición de React), mientras la barra superior muestra que se está actualizando.
 import { createContext, type ReactNode, use, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react"
-import { preload, setLatestVersion } from "./resource"
+import { type Changes, preload, setLatestVersion } from "./resource"
 
 interface DataState {
   /** Hay una lectura en curso (la pantalla sigue mostrando la anterior). */
@@ -16,9 +16,9 @@ interface DataState {
 const VersionContext = createContext(0)
 const DataContext = createContext<DataState>({ refreshing: false, refreshedAt: null, refresh: () => {} })
 
-let current: (() => void) | null = null
-/** Vuelve a leer desde afuera de React (después de guardar). */
-export const refreshData = () => current?.()
+let current: ((changes?: Changes) => void) | null = null
+/** Vuelve a leer desde afuera de React (después de guardar). Con `changes`, solo eso: el resto queda como estaba. */
+export const refreshData = (changes?: Changes) => current?.(changes)
 
 /** Al volver a la app después de este tiempo, se releen los datos: otro pudo mover stock. */
 const STALE_MS = 30_000
@@ -29,18 +29,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [refreshing, startTransition] = useTransition()
   const next = useRef(0)
 
-  const refresh = useCallback(() => {
+  const read = useCallback((changes?: Changes) => {
     next.current += 1
     const v = next.current
-    setLatestVersion(v)
+    setLatestVersion(v, changes)
     startTransition(() => {
       setVersion(v)
-      setRefreshedAt(new Date())
+      // Una lectura parcial no atrasa la próxima completa.
+      if (!changes) setRefreshedAt(new Date())
     })
   }, [])
+  const refresh = useCallback(() => read(), [read])
 
   useEffect(() => {
-    current = refresh
+    current = read
     let hiddenAt = 0
     const onVisibility = () => {
       if (document.hidden) hiddenAt = Date.now()
@@ -51,7 +53,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       current = null
       document.removeEventListener("visibilitychange", onVisibility)
     }
-  }, [refresh])
+  }, [read, refresh])
 
   const value = useMemo(() => ({ refreshing, refreshedAt, refresh }), [refreshing, refreshedAt, refresh])
   return (

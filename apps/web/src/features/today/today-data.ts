@@ -5,6 +5,7 @@ import { slotHour } from "@/features/orders/slot-field"
 import { stockProblem } from "@/features/stock/stock-utils"
 import { daysAgo } from "@/lib/format"
 import { dailySeries, pendingOrders, summarize, waitMinutes } from "@/lib/metrics"
+import { sellerIdOf } from "@/lib/no-seller"
 import { stockOf } from "@/lib/stock"
 
 const minuteOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes()
@@ -15,13 +16,13 @@ export function todayVsYesterday(orders: Order[], sellers: Seller[], now = new D
   const cut = minuteOfDay(now)
   const today = orders.filter(o => daysAgo(o.createdAt, now) === 0)
   // Ayer solo de las tiendas que hoy se leen: si no, la que está caída infla la base de comparación.
-  const yesterday = orders.filter(o => daysAgo(o.createdAt, now) === 1 && minuteOfDay(o.createdAt) <= cut && online.has(o.sellerId))
+  const yesterday = orders.filter(o => daysAgo(o.createdAt, now) === 1 && minuteOfDay(o.createdAt) <= cut && online.has(sellerIdOf(o)))
   return { today: summarize(today), yesterday: summarize(yesterday) }
 }
 
 /** Ventas por día de cada tienda, últimos `days` días: una fila por día y una clave por vendedor (su id). */
 export function salesBySellerTrend(orders: Order[], sellers: Seller[], days = 14) {
-  const series = sellers.map(s => ({ id: s.id, points: dailySeries(orders.filter(o => o.sellerId === s.id), days, l => summarize(l).sales) }))
+  const series = sellers.map(s => ({ id: s.id, points: dailySeries(orders.filter(o => sellerIdOf(o) === s.id), days, l => summarize(l).sales) }))
   return (series[0]?.points ?? []).map((point, i) => {
     const row: Record<string, Date | number> = { date: point.date }
     for (const s of series) row[s.id] = s.points[i].value

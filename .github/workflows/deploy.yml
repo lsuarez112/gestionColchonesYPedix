@@ -6,7 +6,7 @@
 #   Conexión (los mismos que en las demos): KVM_HOST, KVM_USER, KVM_SSH_KEY, KVM_KNOWN_HOSTS
 #   App: POSTGRES_PASSWORD (obligatorio)
 #        ADMIN_EMAIL, ADMIN_PASSWORD (primer administrador; solo se usan si todavía no hay ninguno)
-#        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales hasta que Pedix los confirme)
+#        PUBSUB_AUDIENCE, PUBSUB_SERVICE_ACCOUNT_EMAIL (opcionales: vacíos, valen los de docker-compose.yml)
 #        WEBHOOK_TEST_TOKEN (opcional: pedidos de prueba desde Postman; borrarlo lo apaga)
 #        MERCADOPAGO_ACCESS_TOKEN, MERCADOPAGO_WEBHOOK_SECRET (links de pago; sin ellos quedan apagados)
 #        MERCADOPAGO_TEST_ACCESS_TOKEN (opcional: links de prueba para administradores; borrarlo los apaga)
@@ -92,10 +92,16 @@ jobs:
             "MERCADOPAGO_WEBHOOK_SECRET=$MERCADOPAGO_WEBHOOK_SECRET" \
             | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
 
+      - name: Copia de la base y de la versión que está andando
+        # Las migraciones no tienen vuelta atrás: esta copia es la forma de deshacer un deploy (README, "Volver atrás").
+        run: |
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && if [ -n \"\$(docker compose ps -q --status running db)\" ]; then bash scripts/backup.sh; else echo 'Primera vez: no hay base para copiar'; fi"
+          ssh "$KVM_USER@$KVM_HOST" "for i in app web; do docker tag gestor-pedidos-\$i:latest gestor-pedidos-\$i:prev 2>/dev/null || true; done"
+
       - name: Build y up
         # Con una variable inválida la API no arranca: se revisa antes de reemplazar la versión que está andando.
         # --wait: si los contenedores no quedan sanos, el deploy sale en rojo.
         run: |
           ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose build"
           ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose run --rm --no-deps -T app node -e 'import(\"./src/config.ts\").then((m) => m.cargarConfig())'"
-          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --wait --remove-orphans && docker image prune -f && docker compose ps"
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --wait --remove-orphans && docker image prune -f && docker builder prune -f --filter until=168h && docker compose ps"

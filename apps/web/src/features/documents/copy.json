@@ -66,6 +66,8 @@
     "keep": "No"
   },
   "form": {
+    "savedBefore": "{number} ya estaba guardado de un intento anterior",
+    "savedBeforeDescription": "Se cortó la señal antes de que cambiaras algo: quedó como estaba en ese momento. Revisalo.",
     "back": "Volver a documentos",
     "from": "Sale de",
     "to": "Va a",

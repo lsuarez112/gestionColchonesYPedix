@@ -1,7 +1,7 @@
 // Formulario de un pedido: el mismo para cargarlo y para editarlo. El estado no se toca acá: avanza con el
 // botón del detalle.
 import { useId, useRef, useState, type ReactNode } from "react"
-import { Minus, PackagePlus, Plus, Trash2, UserPlus } from "lucide-react"
+import { Minus, PackagePlus, Plus, Store as StoreIcon, Trash2 } from "lucide-react"
 import { getProducts, getSellers, getStores, newRequestId, useData } from "@/api"
 import type { DeliveryMethod, Order, OrderItem, PaymentMethod, Product, ProductVariant } from "@/api/types"
 import { EmptyState } from "@/components/domain/empty-state"
@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import labels from "@/data/labels.json"
 import { fill, formatCurrency } from "@/lib/format"
+import { NO_SELLER, sellerIdOf } from "@/lib/no-seller"
 import { currentUser } from "@/lib/session"
 import { FormError } from "@/features/stock/panel-dialog"
 import { createOrder, updateOrder, type OrderPatch } from "@/lib/orders"
@@ -24,6 +25,7 @@ import copy from "./copy.json"
 import { coveringStore, isOpen, itemLabel, lineKey, lineTotal, normalizeDni, normalizePhone, sumByKey } from "./order-rules"
 import { TOUCH, useSave } from "./order-utils"
 import { ProductPicker } from "./product-picker"
+import { formatExact, parseAmount, toText } from "@/features/payments/payments"
 import { SlotField } from "./slot-field"
 import { ProductPhoto } from "@/features/catalog/product-photo"
 
@@ -54,11 +56,13 @@ export function OrderForm({ order: current, onSaved, onBack }: {
   // Se compara contra lo que había al abrir: si otro cambia el pedido mientras tanto, no se pisa lo suyo.
   const [order] = useState(current)
   const [requestId] = useState(newRequestId)
+  /** Lo que ya se mandó al crear: si se cortó la señal, el servidor pudo guardar una versión anterior. */
+  const sent = useRef<string[]>([])
   const { saving, error: failure, save } = useSave()
   const root = useRef<HTMLDivElement>(null)
 
   const [draft, setDraft] = useState({
-    sellerId: order?.sellerId ?? (sellers.length === 1 ? sellers[0].id : ""),
+    sellerId: order ? sellerIdOf(order) : sellers.length === 1 ? sellers[0].id : sellers.length ? "" : NO_SELLER,
     storeId: order?.storeId ?? AUTO,
     customerName: order?.customerName ?? "",
     customerPhone: order?.customerPhone ?? "",
@@ -71,7 +75,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
     paymentMethod: order?.paymentMethod ?? ("bank_transfer" as PaymentMethod),
     notes: order?.notes ?? "",
     deliveryNote: order?.deliveryNote ?? "",
-    shippingCost: order?.shippingCost ? String(order.shippingCost) : "",
+    shippingCost: order?.shippingCost ? toText(order.shippingCost) : "",
     shippingFree: order?.shippingFree ?? false,
   })
   const [items, setItems] = useState<Row[]>(() => (order?.items ?? []).map(toRow))
@@ -94,18 +98,23 @@ export function OrderForm({ order: current, onSaved, onBack }: {
       return list.flatMap(i => (i === line ? [] : i === same ? [{ ...i, quantity: i.quantity + line.quantity }] : [i]))
     })
 
-  if (!order && (!sellers.length || !products.length)) {
+  const activeStores = stores.filter(s => s.active).map(s => s.id)
+  if (!order && (!activeStores.length || !products.length)) {
     const s = t.setup
-    return sellers.length
+    return activeStores.length
       ? <EmptyState icon={PackagePlus} title={s.productTitle} description={s.productDescription} action={{ label: s.productAction, to: "/stock?nuevo=1" }} />
-      : <EmptyState icon={UserPlus} title={s.sellerTitle} description={s.sellerDescription} action={{ label: s.sellerAction, to: "/configuracion" }} />
+      : <EmptyState icon={StoreIcon} title={s.storeTitle} description={s.storeDescription} action={{ label: s.storeAction, to: "/configuracion?seccion=tiendas" }} />
   }
 
   const stockLocked = !!order && (order.stockOut || !isOpen(order))
-  const seller = sellers.find(s => s.id === draft.sellerId)
+  /** Las tiendas de donde puede salir: las del vendedor; sin vendedor, cualquiera. */
+  const storesOf = (id: string) => (id === NO_SELLER ? activeStores : (sellers.find(s => s.id === id)?.storeIds ?? []))
+  // Quien no los ve no puede cargarlos: no lo encontraría después.
+  const me = currentUser()
+  const canLeaveOut = me?.role === "admin" || !me?.sellerId || me.seesUnassigned || order?.sellerId === null
   const storeName = (id: string) => stores.find(s => s.id === id)?.name ?? id
-  const storeIds = (seller?.storeIds ?? []).filter(id => id === order?.storeId || stores.find(s => s.id === id)?.active)
-  if (order && draft.sellerId === order.sellerId && !storeIds.includes(order.storeId)) storeIds.push(order.storeId)
+  const storeIds = storesOf(draft.sellerId).filter(id => id === order?.storeId || stores.find(s => s.id === id)?.active)
+  if (order && draft.sellerId === sellerIdOf(order) && !storeIds.includes(order.storeId)) storeIds.push(order.storeId)
 
   /** Lo que este pedido puede tomar de una tienda: lo disponible más lo que él mismo ya tiene reservado ahí. */
   const available = (item: Pick<OrderItem, "sku" | "variantId">, storeId: string) => {
@@ -125,9 +134,12 @@ export function OrderForm({ order: current, onSaved, onBack }: {
     !!products.find(p => p.sku === item.sku)?.variants.some(v => v.active) &&
     !order?.items.some(i => lineKey(i) === lineKey(item)) &&
     !(storeId && available(item, storeId) > 0)
-  const shipping = draft.deliveryMethod === "delivery" && !draft.shippingFree ? Math.max(0, Number(draft.shippingCost) || 0) : 0
-  // El envío es un renglón más del total.
-  const total = items.reduce((n, i) => n + lineTotal(i), 0) + shipping
+  // Como los demás importes: "2.500" son dos mil quinientos.
+  const typedShipping = draft.deliveryMethod === "delivery" && !draft.shippingFree && draft.shippingCost.trim() ? parseAmount(draft.shippingCost) : 0
+  const shipping = typedShipping >= 0 ? Math.round(typedShipping * 100) / 100 : 0
+  // El envío es un renglón más del total, y el ajuste de Pedix se conserva al editar.
+  const adjustment = order?.adjustment ?? 0
+  const total = items.reduce((n, i) => n + lineTotal(i), 0) + shipping + adjustment
 
   /** Devuelve cuántas unidades de ese artículo quedan en el pedido. */
   const add = (p: Product, v?: ProductVariant) => {
@@ -142,9 +154,9 @@ export function OrderForm({ order: current, onSaved, onBack }: {
 
   /** Al cambiar de vendedor, uno nuevo vuelve a la tienda automática; uno guardado conserva la suya si el otro la usa. */
   const chooseSeller = (id: string) => {
-    const open = sellers.find(s => s.id === id)!.storeIds.filter(x => stores.find(s => s.id === x)?.active)
+    const open = storesOf(id).filter(x => stores.find(s => s.id === x)?.active)
     const store = !order ? AUTO
-      : stockLocked || id === order.sellerId ? order.storeId
+      : stockLocked || id === sellerIdOf(order) ? order.storeId
       : open.includes(draft.storeId) ? draft.storeId
       : (coveringStore(open, needed, available) ?? open[0] ?? draft.storeId)
     setDraft(d => ({ ...d, sellerId: id, storeId: store }))
@@ -157,7 +169,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
   const dni = normalizeDni(draft.customerDni)
   const email = draft.customerEmail.trim()
   const invalid: Partial<Record<keyof typeof t.errors, boolean>> = {
-    seller: !order && !seller,
+    seller: !draft.sellerId,
     items: !items.length || items.some(i => !i.quantity),
     variant: items.some(needsVariant),
     name: !draft.customerName.trim(),
@@ -165,6 +177,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
     dni: dni === null,
     email: !!email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email),
     address: delivery && !draft.customerAddress.trim(),
+    shipping: !(typedShipping >= 0),
   }
   // Recién después de intentar guardar, y cada error se va al corregirlo.
   const error = (key: keyof typeof t.errors) => (tried && invalid[key] ? t.errors[key] : undefined)
@@ -192,21 +205,30 @@ export function OrderForm({ order: current, onSaved, onBack }: {
       shippingFree: delivery && draft.shippingFree,
       items: fromRows(items),
     }
+    const sellerId = draft.sellerId === NO_SELLER ? null : draft.sellerId
     if (!order) {
-      const created = await save(() => createOrder({ ...next, requestId, sellerId: draft.sellerId, storeId: draft.storeId === AUTO ? undefined : draft.storeId }))
+      const input = { ...next, sellerId, storeId: draft.storeId === AUTO ? undefined : draft.storeId }
+      const body = JSON.stringify(input)
+      const changedSince = sent.current.some(b => b !== body)
+      sent.current.push(body)
+      const created = await save(async () => {
+        const saved = await createOrder({ ...input, requestId })
+        // El reintento devuelve el pedido tal como entró la primera vez: se le pasan las correcciones.
+        return changedSince ? updateOrder(saved.id, { ...input, items: input.items.map(i => ({ ...i, details: i.details ?? null })) }) : saved
+      })
       if (!created) return
       toast.success(fill(t.created, { number: created.number }))
       return onSaved(created)
     }
     // Solo lo que cambió.
     const changed = Object.fromEntries(
-      Object.entries({ ...next, sellerId: draft.sellerId, storeId: draft.storeId }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(order[k as keyof Order])),
+      Object.entries({ ...next, sellerId, storeId: draft.storeId }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(order[k as keyof Order])),
     ) as OrderPatch
     if (!Object.keys(changed).length) {
       toast(t.noChanges)
       return onBack()
     }
-    const updated = await save(() => updateOrder(order.id, changed))
+    const updated = await save(() => updateOrder(order.id, changed.items ? { ...changed, itemsBefore: order.items } : changed))
     if (!updated) return
     toast.success(t.saved, { description: updated.number })
     onSaved(updated)
@@ -215,12 +237,12 @@ export function OrderForm({ order: current, onSaved, onBack }: {
   const err = (key: keyof typeof t.errors) => (error(key) ? { "aria-invalid": true, "aria-describedby": `f-${key}-help` } : {})
 
   const sellerField = (
-    <FormField label={t.seller} id="f-seller" error={error("seller")}>
+    <FormField label={t.seller} id="f-seller" error={error("seller")} hint={draft.sellerId === NO_SELLER ? t.noSellerHint : undefined}>
       <Choice className="h-9 w-full min-w-0"
         id="f-seller"
         value={draft.sellerId}
         onChange={chooseSeller}
-        options={sellers.map(s => ({ value: s.id, label: s.name }))}
+        options={[...sellers.map(s => ({ value: s.id, label: s.name })), ...(canLeaveOut ? [{ value: NO_SELLER, label: labels.noSeller }] : [])]}
         placeholder={t.sellerPlaceholder}
         invalid={!!error("seller")}
       />
@@ -263,6 +285,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
         <span className="text-xs text-muted-foreground">{t.total}</span>
         {/* Los dígitos ruedan al cambiar; con movimiento reducido, cambia de una. */}
         <RollingNumber value={total} format="currency" className="text-base font-semibold" />
+        {adjustment !== 0 && <span className="text-xs text-muted-foreground tabular-nums">{adjustment < 0 ? copy.detail.discounts : copy.detail.surcharges}: {formatCurrency(adjustment)}</span>}
       </span>
       <Button variant="primary" className="px-4" disabled={saving} onClick={submit}>
         {saving ? t.saving : order ? t.save : t.create}
@@ -421,19 +444,20 @@ export function OrderForm({ order: current, onSaved, onBack }: {
               </FormField>
             )}
             {draft.deliveryMethod === "delivery" && (
-              <FormField label={t.shipping} id="f-shipping" hint={draft.shippingFree ? t.shippingFreeHint : t.shippingHint} className="sm:col-span-2">
+              <FormField label={t.shipping} id="f-shipping" error={error("shipping")} hint={draft.shippingFree ? t.shippingFreeHint : shipping ? `${formatExact(shipping)}. ${t.shippingHint}` : t.shippingHint} className="sm:col-span-2">
                 <div className="flex items-center gap-4">
                   <span className="relative block min-w-0 flex-1 sm:w-48 sm:flex-none">
                     <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true">$</span>
                     <Input
                       id="f-shipping"
-                      type="number"
                       inputMode="decimal"
-                      min={0}
+                      autoComplete="off"
+                      maxLength={20}
                       disabled={draft.shippingFree}
-                      className="h-9 pl-6 text-right tabular-nums [&::-webkit-inner-spin-button]:appearance-none"
+                      className="h-9 pl-6 text-right tabular-nums"
                       value={draft.shippingFree ? "" : draft.shippingCost}
                       onChange={e => set("shippingCost", e.target.value)}
+                      {...err("shipping")}
                     />
                   </span>
                   {/* Bonificado: el envío no se cobra y así figura en el pedido. */}

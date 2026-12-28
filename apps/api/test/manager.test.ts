@@ -523,6 +523,97 @@ describe("usuarios", () => {
     expect((await call("PATCH", `/users/${me.id}`, { role: "operations" })).status).toBe(409);
   });
 
+  it("con un vendedor asignado, solo existen sus pedidos", async () => {
+    await call("POST", "/sellers", { name: "Propio", storeIds: ["centro"] });
+    const sku = await product({ centro: 20 });
+    const ajeno = await order(sku, 1);
+    const propio = await order(sku, 1, { sellerId: "propio" });
+    const dario = { name: "Dario", email: "dario@example.com", password: "clave-de-dario" };
+    await call("POST", "/auth/register", dario, "");
+    const { id } = (await call("GET", "/users")).body.find((u: { name: string }) => u.name === "Dario");
+    const all = { orders: "edit", fulfillment: "edit", cancel: "edit", payments: "edit", sellers: "edit", reports: "view" };
+    expect((await call("PATCH", `/users/${id}`, { status: "active", sellerId: "no-existe" })).status).toBe(400);
+    expect((await call("PATCH", `/users/${id}`, { status: "active", sellerId: "propio", permissions: all })).body.sellerId).toBe("propio");
+    const { cookie } = await login(dario.email, dario.password);
+    const as = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) => call(method, url, body, cookie);
+
+    expect((await as("GET", "/orders")).body.map((o: { id: number }) => o.id)).toEqual([propio.id]);
+    expect((await as("GET", `/orders?after=${propio.id}`)).body).toEqual([]);
+    expect((await as("GET", "/orders/latest")).body.order).toBe(propio.id);
+    expect((await as("GET", "/sellers")).body.map((s: { id: string }) => s.id)).toEqual(["propio"]);
+    for (const res of [
+      await as("PATCH", `/orders/${ajeno.id}`, { notes: "x" }),
+      await as("POST", `/orders/${ajeno.id}/status`, { status: "cancelled" }),
+      await as("POST", `/orders/${ajeno.id}/remito`),
+      await as("PATCH", "/sellers/vendedor", { zone: "x" }),
+      await as("DELETE", "/sellers/vendedor"),
+    ]) expect(res.status).toBe(404);
+    // Ni cargar para otro, ni pasarle uno propio, ni sumar vendedores.
+    expect((await as("POST", "/orders", orderBody(sku, 1))).status).toBe(403);
+    expect((await as("PATCH", `/orders/${propio.id}`, { sellerId: "vendedor" })).status).toBe(403);
+    expect((await as("POST", "/sellers", { name: "Otro mas", storeIds: ["centro"] })).status).toBe(403);
+    expect((await as("PATCH", `/orders/${propio.id}`, { notes: "x" })).body.notes).toBe("x");
+
+    // Del resto del equipo ve el nombre, no el mail ni los permisos.
+    const team = (await as("GET", "/users")).body as Record<string, unknown>[];
+    expect(team.find((u) => u.id === id)).toHaveProperty("email");
+    expect(team.filter((u) => u.id !== id && ("email" in u || "permissions" in u))).toEqual([]);
+
+    // Borrar el vendedor no puede dejar al usuario viendo todo.
+    await call("POST", "/sellers", { name: "Sin ventas", storeIds: ["centro"] });
+    await call("PATCH", `/users/${id}`, { sellerId: "sin-ventas" });
+    expect((await call("DELETE", "/sellers/sin-ventas")).status).toBe(409);
+    await call("PATCH", `/users/${id}`, { sellerId: null });
+    expect((await as("GET", "/orders")).body.length).toBeGreaterThan(1);
+  });
+
+  it("un pedido sin vendedor lo ve quien tiene esa opción", async () => {
+    await call("POST", "/sellers", { name: "Suyo", storeIds: ["centro"] });
+    const sku = await product({ norte: 20 });
+    // Sin vendedor hay que decirlo; olvidarlo es un error.
+    const { sellerId: _s, ...sinDato } = orderBody(sku, 1);
+    expect((await call("POST", "/orders", sinDato)).status).toBe(400);
+    const suelto = await order(sku, 2, { sellerId: null });
+    // Sale de la tienda que lo tiene, sea de quien sea.
+    expect(suelto).toMatchObject({ sellerId: null, storeId: "norte" });
+
+    const eva = { name: "Eva", email: "eva@example.com", password: "clave-de-eva-1" };
+    await call("POST", "/auth/register", eva, "");
+    const { id } = (await call("GET", "/users")).body.find((u: { name: string }) => u.name === "Eva");
+    const set = (body: object) => call("PATCH", `/users/${id}`, body);
+    expect((await set({ status: "active", sellerId: "suyo", permissions: { orders: "edit", fulfillment: "edit" } })).body.seesUnassigned).toBe(true);
+    const { cookie } = await login(eva.email, eva.password);
+    const as = (method: "GET" | "POST" | "PATCH", url: string, body?: unknown) => call(method, url, body, cookie);
+    const ids = async () => (await as("GET", "/orders")).body.map((o: { id: number }) => o.id);
+
+    expect(await ids()).toEqual([suelto.id]);
+    expect((await as("GET", "/orders/latest")).body.order).toBe(suelto.id);
+    expect((await as("POST", "/orders", { ...orderBody(sku, 1), sellerId: null })).status).toBe(200);
+
+    await set({ seesUnassigned: false });
+    expect(await ids()).toEqual([]);
+    expect((await as("GET", "/orders/latest")).body.order).toBe(0);
+    expect((await as("PATCH", `/orders/${suelto.id}`, { notes: "x" })).status).toBe(404);
+    expect((await as("POST", `/orders/${suelto.id}/status`, { status: "confirmed" })).status).toBe(404);
+    expect((await as("POST", "/orders", { ...orderBody(sku, 1), sellerId: null })).status).toBe(403);
+
+    // Se lo puede quedar, y desde ahí es suyo.
+    await set({ seesUnassigned: true });
+    expect((await as("PATCH", `/orders/${suelto.id}`, { sellerId: "suyo" })).body.sellerId).toBe("suyo");
+    await set({ seesUnassigned: false });
+    expect(await ids()).toEqual([suelto.id]);
+    expect((await call("PATCH", `/orders/${suelto.id}`, { sellerId: null })).body.sellerId).toBeNull();
+  });
+
+  it("no pisa los artículos que otro cambió mientras se editaba", async () => {
+    const sku = await product({ centro: 20 });
+    const { id, items } = await order(sku, 1);
+    const save = (quantity: number) => call("PATCH", `/orders/${id}`, { itemsBefore: items, items: [{ sku, quantity }] });
+    expect((await save(2)).status).toBe(200);
+    expect(await save(3)).toMatchObject({ status: 409, body: { error: "order_changed" } });
+    expect((await call("GET", "/orders")).body.find((o: { id: number }) => o.id === id).items).toMatchObject([{ quantity: 2 }]);
+  });
+
   it("permisos por módulo: sin acceso, ver y editar", async () => {
     const carla = { name: "Carla", email: "carla@example.com", password: "clave-de-carla" };
     await call("POST", "/auth/register", carla, "");

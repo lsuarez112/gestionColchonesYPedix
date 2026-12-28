@@ -21,7 +21,7 @@ const NO_ORDERS: Order[] = []
 const NO_DOCUMENTS: StockDocument[] = []
 export const getOrders = resource(async () => (can("orders") || can("reports") ? request<Order[]>("GET", "/orders") : NO_ORDERS))
 export const getDocuments = resource(async () => (can("documents") ? request<StockDocument[]>("GET", "/documents") : NO_DOCUMENTS))
-const NO_INBOX: PedixInbox = { orders: [], unreadable: [] }
+const NO_INBOX: PedixInbox = { orders: [], unreadable: [], accounts: [] }
 const NO_LINKS: PedixProductLink[] = []
 export const getPedixInbox = resource(async () => (can("orders") ? request<PedixInbox>("GET", "/pedix/inbox") : NO_INBOX))
 export const getPedixLinks = resource(async () => (can("orders") ? request<PedixProductLink[]>("GET", "/pedix/links") : NO_LINKS))
