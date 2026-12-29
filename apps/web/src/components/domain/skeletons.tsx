@@ -240,6 +240,17 @@ export function OrderEditSkeleton() {
   )
 }
 
+export function LinkProductsSkeleton() {
+  return (
+    <Loading>
+      <Skeleton className="mb-4 h-4 w-16" />
+      <HeaderSkeleton />
+      <Skeleton className="mb-4 h-15 w-full rounded-xl" />
+      <CardSkeleton body="list" rows={5} description={false} footer={false} />
+    </Loading>
+  )
+}
+
 export function VariantsSkeleton() {
   return (
     <Loading>
@@ -324,7 +335,7 @@ export function CatalogSkeleton() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className="overflow-hidden rounded-xl bg-panel shadow-card ring-1 ring-foreground/10">
-            <Skeleton className="aspect-square w-full rounded-none" />
+            <Skeleton className="aspect-4/3 w-full rounded-none" />
             <div className="flex flex-col gap-2 p-3">
               <Skeleton className="h-3.5 w-3/4" />
               <Skeleton className="h-3 w-1/3" />

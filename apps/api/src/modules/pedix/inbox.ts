@@ -15,6 +15,8 @@ import { afterQuery, ApiError, daysAgo, idParam, notFound, padNumber, parse, sku
 import { createOrder, type ExternalState, type NewOrder } from "../manager/orders.ts";
 import { scopeWhere, sellerScope } from "../manager/permissions.ts";
 import { lineVariants } from "../manager/variants.ts";
+import { customFieldLines } from "./customFields.ts";
+import { pedixMessagesRoutes } from "./messages.ts";
 import { leerImporte, TEST_ACCOUNT, TEST_PREFIX } from "./types.ts";
 
 type InboxOrder = typeof orders.$inferSelect;
@@ -71,17 +73,19 @@ const itemName = (item: InboxItem) =>
   [item.productName ?? item.productId ?? "Artículo sin nombre", presentationName(item.selectedPresentation)].filter(Boolean).join(" · ");
 
 const linkKey = (productId: string, presentation: string) => JSON.stringify([productId, presentation]);
+/** Con qué se identifica un renglón al vincularlo. */
+const refOf = (item: InboxItem) => ({ productId: item.productId ?? item.productName ?? "", presentation: presentationKey(item.selectedPresentation) });
 
 /** Cada renglón con el artículo (y la variante) del gestor que le toca, o `sku: null` si hay que vincularlo. */
 async function matchItems(db: Db, establishmentId: string, items: InboxItem[]) {
   const links = await db.select().from(pedixProductLinks).where(eq(pedixProductLinks.establishmentId, establishmentId));
   const linked = new Map(links.map((l) => [linkKey(l.productId, l.presentation), l]));
   const keyed = items.map((item) => {
-    const presentation = presentationKey(item.selectedPresentation);
+    const { productId, presentation } = refOf(item);
     const chosen = choicesOf(item.selectedPresentation);
     return {
       item,
-      productId: item.productId ?? item.productName ?? "",
+      productId,
       presentation,
       chosen,
       options: list(item.selectedOptions).flatMap(choicesOf),
@@ -179,7 +183,7 @@ async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
     problems.push(`Falta vincular el artículo "${name}".`);
   }
 
-  const raw = order.raw as { deliveryCost?: unknown; cartItems?: unknown };
+  const raw = order.raw as { deliveryCost?: unknown; cartItems?: unknown; customFields?: unknown };
   if (order.isDelivery !== false && (unread(order.deliveryCost, raw.deliveryCost) || (order.deliveryCost ?? 0) < 0)) {
     problems.push("El costo de envío no se puede leer.");
   }
@@ -246,7 +250,8 @@ async function prepare(db: Db, order: InboxOrder, items: InboxItem[]) {
     customerAddress: isDelivery ? order.customerAddress?.trim().slice(0, 300) || null : null,
     deliveryMethod: isDelivery ? "delivery" : "pickup",
     paymentMethod: PAYMENTS[order.paymentMethod?.trim().toUpperCase() ?? ""] ?? "other",
-    deliveryNote: order.observations?.trim().slice(0, 1000) || null,
+    // Lo que escribió el cliente: su observación y los campos propios de la tienda, uno por renglón.
+    deliveryNote: [order.observations?.trim(), ...customFieldLines(raw.customFields)].filter(Boolean).join("\n").slice(0, 1000) || null,
     // El envío entra como un renglón más.
     shippingCost,
     adjustment,
@@ -310,15 +315,18 @@ export const importOrder = (db: Db, id: number) =>
 
 const unresolved = and(isNull(orders.salesOrderId), isNull(orders.dismissedAt));
 
-/** Reintenta lo que quedó por resolver, de una cuenta o de todas. Se llama al vincular una cuenta o un artículo. */
+/** Reintenta lo que quedó por resolver, de una cuenta o de todas. Se llama al vincular una cuenta o un artículo. Devuelve los números de los que entraron. */
 export async function importPending(db: Db, establishmentId?: string) {
   const rows = await db
     .select({ id: orders.id })
     .from(orders)
     .where(and(unresolved, establishmentId === undefined ? undefined : eq(orders.establishmentId, establishmentId)))
     .orderBy(asc(orders.id));
-  let imported = 0;
-  for (const { id } of rows) if ((await importOrder(db, id)).status === "imported") imported++;
+  const imported: string[] = [];
+  for (const { id } of rows) {
+    const result = await importOrder(db, id);
+    if (result.status === "imported") imported.push(result.number);
+  }
   return imported;
 }
 
@@ -326,7 +334,28 @@ const productRef = z.object({ productId: z.string().min(1).max(300), presentatio
 const resolveBody = z.object({
   links: z.array(productRef.extend({ sku, variantId: z.number().int().positive().nullish() })).max(200).default([]),
 });
+const linkBody = z.object({
+  links: z.array(productRef.extend({ establishmentId: z.string().min(1).max(200), sku, variantId: z.number().int().positive().nullish() })).min(1).max(200),
+});
 const unlinkBody = productRef.extend({ establishmentId: z.string().min(1).max(200) });
+
+type Link = z.infer<typeof linkBody>["links"][number] & { name: string };
+
+/** Guarda a qué artículo corresponde cada producto de una cuenta; si ya estaba vinculado, lo cambia. */
+const saveLinks = (db: Db, links: Link[]) =>
+  db.transaction(async (tx) => {
+    await lineVariants(tx, links);
+    for (const link of links) {
+      const row = { ...link, variantId: link.variantId ?? null };
+      await tx
+        .insert(pedixProductLinks)
+        .values(row)
+        .onConflictDoUpdate({
+          target: [pedixProductLinks.establishmentId, pedixProductLinks.productId, pedixProductLinks.presentation],
+          set: { sku: row.sku, variantId: row.variantId, name: row.name },
+        });
+    }
+  });
 
 /** /api/pedix: lo que llegó por el webhook y todavía no es un pedido del gestor. */
 export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
@@ -354,10 +383,10 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
     const { after } = parse(afterQuery, req.query);
     const own = await ownAccount(req, orders.establishmentId);
     const rows = await db.select().from(orders).where(and(unresolved, own, after === undefined ? undefined : gt(orders.id, after))).orderBy(desc(orders.createdAt)).limit(100);
-    const pending = [];
-    for (const order of rows) {
+    // A la vez: de a uno, cada pedido esperaba las consultas de todos los anteriores.
+    const pending = await Promise.all(rows.map(async (order) => {
       const { seller, matched, problems } = await prepare(db, order, await itemsOf(db, order.id));
-      pending.push({
+      return {
         id: order.id,
         pedixOrderId: order.pedixOrderId,
         establishmentId: order.establishmentId,
@@ -374,8 +403,8 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
           sku: m.sku,
           variantId: m.variantId,
         })),
-      });
-    }
+      };
+    }));
     // Pushes que ni siquiera se pudieron leer: el contenido original sigue en `pedix_events`.
     const unreadable = await db
       .select({ id: pedixEvents.id, receivedAt: pedixEvents.receivedAt, error: pedixEvents.error })
@@ -399,21 +428,11 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
     if (!order) throw notFound("ese pedido de Pedix");
     if (links.length > 0) {
       const matched = await matchItems(db, order.establishmentId, await itemsOf(db, id));
-      await db.transaction(async (tx) => {
-        await lineVariants(tx, links);
-        for (const link of links) {
-          const own = matched.find((m) => m.productId === link.productId && m.presentation === link.presentation);
-          if (!own) throw notFound("ese artículo en el pedido de Pedix");
-          const row = { ...link, variantId: link.variantId ?? null, establishmentId: order.establishmentId, name: itemName(own.item) };
-          await tx
-            .insert(pedixProductLinks)
-            .values(row)
-            .onConflictDoUpdate({
-              target: [pedixProductLinks.establishmentId, pedixProductLinks.productId, pedixProductLinks.presentation],
-              set: { sku: row.sku, variantId: row.variantId, name: row.name },
-            });
-        }
-      });
+      await saveLinks(db, links.map((link) => {
+        const own = matched.find((m) => m.productId === link.productId && m.presentation === link.presentation);
+        if (!own) throw notFound("ese artículo en el pedido de Pedix");
+        return { ...link, establishmentId: order.establishmentId, name: itemName(own.item) };
+      }));
     }
     const result = await importOrder(db, id);
     // El mismo artículo pudo estar frenando otros pedidos de la cuenta.
@@ -450,6 +469,29 @@ export function pedixInboxRoutes(app: FastifyInstance, db: Db) {
       .where(await ownAccount(req, pedixProductLinks.establishmentId))
       .orderBy(asc(pedixProductLinks.name), asc(pedixProductLinks.presentation)),
   );
+
+  /** Vincula productos de los pedidos en espera, de una o varias cuentas, y crea los pedidos que quedaron completos. */
+  app.post("/pedix/links", edit, async (req) => {
+    const { links } = parse(linkBody, req.body);
+    const accounts = [...new Set(links.map((l) => l.establishmentId))];
+    const waiting = await db
+      .select({ account: orders.establishmentId, item: orderItems })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(and(unresolved, inArray(orders.establishmentId, accounts), await ownAccount(req, orders.establishmentId)));
+    const keyOf = (account: string, ref: { productId: string; presentation: string }) => JSON.stringify([account, ref.productId, ref.presentation]);
+    const names = new Map(waiting.map((w) => [keyOf(w.account, refOf(w.item)), itemName(w.item)]));
+    await saveLinks(db, links.map((link) => {
+      const name = names.get(keyOf(link.establishmentId, link));
+      if (name === undefined) throw notFound("ese artículo en los pedidos de Pedix por resolver");
+      return { ...link, name };
+    }));
+    const imported: string[] = [];
+    for (const account of accounts) imported.push(...(await importPending(db, account)));
+    return { imported };
+  });
+
+  pedixMessagesRoutes(app, db, ownAccount);
 
   /** Los pedidos ya creados no cambian; los próximos vuelven a pedir el vínculo. */
   app.post("/pedix/links/remove", edit, async (req, reply) => {

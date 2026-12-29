@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { useLocation, useNavigate } from "react-router"
+import { useNavigate } from "react-router"
 import { Download, GraduationCap, Link2, Monitor, Moon, PlugZap, Sun, Zap } from "lucide-react"
 import { toast } from "@/lib/toast"
 import { useTheme } from "@/components/theme-provider"
@@ -21,8 +21,7 @@ import { useNavCounts } from "./use-nav-counts"
 type Theme = "system" | "light" | "dark"
 const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } satisfies Record<Theme, unknown>
 
-export function TopBar() {
-  const { pathname } = useLocation()
+export function TopBar({ pathname }: { pathname: string }) {
   const title = navItemForPath(pathname)?.title ?? ""
   return (
     // Teléfono: barra pegada arriba de borde a borde. Escritorio: tarjeta flotante como el menú

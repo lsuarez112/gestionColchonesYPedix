@@ -28,7 +28,7 @@ export function ProductTable({ products, categories, onOpen, empty }: {
         header: ({ column }) => <DataTableColumnHeader column={column} title={t.name} />,
         cell: ({ row: { original: p } }) => (
           <span className="flex items-center gap-3">
-            <ProductPhoto id={p.photos[0]} className="size-10 shrink-0 rounded-md" />
+            <ProductPhoto id={p.photos[0]} className="h-9 w-12 shrink-0 rounded-md" />
             <button type="button" className="rounded text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={fill(copy.open, p)} onClick={e => { e.stopPropagation(); onOpen(p) }}>
               <span className="font-medium">{p.name}</span>
               <span className="block font-mono text-xs text-muted-foreground">{p.sku}</span>

@@ -96,6 +96,8 @@ export function ProductForm({ product, barcode = "", onDone, onCancel }: {
         let { id } = photo
         if (!id) {
           const uploaded = (await request<{ id: string }>("POST", `${url}/photos`, photo.blob)).id
+          // Sin la chica se ve igual, con la grande: no vale frenar el guardado por eso.
+          await request("POST", `/photos/${uploaded}/thumbnail`, photo.thumbnail).catch(() => {})
           // Anotada enseguida: si falla la siguiente, reintentar no la sube dos veces.
           setPhotos(now => now.map(p => (p.url === photo.url ? { ...p, id: uploaded } : p)))
           ids.push(uploaded)

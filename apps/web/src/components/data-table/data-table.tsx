@@ -1,7 +1,7 @@
 import { SearchX } from "lucide-react"
 import { EmptyState } from "@/components/domain/empty-state"
 import { SearchField } from "@/components/domain/search-field"
-import { memo, useState, type MouseEvent, type ReactNode } from "react"
+import { memo, useState, type ReactNode, type SyntheticEvent } from "react"
 import {
   FlexRender,
   useTable,
@@ -40,6 +40,8 @@ export interface DataTableProps<TData extends RowData> {
   hidden?: ColumnVisibilityState
   /** La fila entera abre el detalle (critica.md: "fila entera clickeable"). */
   onRowClick?: (row: TData) => void
+  /** Está por abrirla, para adelantar lo que pide su detalle. `now`: la enfocó o apretó; si no, pasó el mouse. */
+  onRowIntent?: (row: TData, now: boolean) => void
   /** Marca de fila (ej. tienda sin conexión). */
   rowClassName?: (row: Row<DataTableFeatures, TData>) => string | undefined
   /** Texto (se muestra como estado vacío chico) o un <EmptyState> propio con acción. */
@@ -88,6 +90,7 @@ export function DataTable<TData extends RowData>({
   initialSorting = [],
   hidden = NONE,
   onRowClick,
+  onRowIntent,
   rowClassName,
   empty,
   compact,
@@ -115,11 +118,18 @@ export function DataTable<TData extends RowData>({
   const [visible, more] = useScrollPages(rows, compact ? Infinity : undefined)
   // Un solo escucha para todas las filas. Un menú o diálogo abierto desde una fila está fuera de la tabla en la
   // página, así que lo que se toca ahí no la abre. Con teclado se entra por el botón o enlace de la primera celda.
-  const openRow = (event: MouseEvent) => {
+  const rowOf = (event: SyntheticEvent) => {
     const target = event.target as Element
-    const row = event.currentTarget.contains(target) && rows[target.closest("tr")!.sectionRowIndex]
+    return event.currentTarget.contains(target) ? rows[target.closest("tr")?.sectionRowIndex ?? -1] : undefined
+  }
+  const openRow = (event: SyntheticEvent) => {
+    const row = rowOf(event)
     if (row) onRowClick?.(row.original)
   }
+  const intent = onRowIntent && ((event: SyntheticEvent) => {
+    const row = rowOf(event)
+    if (row) onRowIntent(row.original, event.type !== "pointerover")
+  })
   const showToolbar = !!search || !!filters
 
   return (
@@ -158,7 +168,7 @@ export function DataTable<TData extends RowData>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody onClick={onRowClick && openRow}>
+          <TableBody onClick={onRowClick && openRow} onPointerOver={intent} onPointerDown={intent} onFocus={intent}>
             {rows.length ? (
               visible.map(row => (
                 <BodyRow

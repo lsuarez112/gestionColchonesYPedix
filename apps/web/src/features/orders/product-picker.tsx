@@ -22,8 +22,10 @@ const RESULTS = 30
 type Pick = { product: Product; variant?: ProductVariant }
 const pickKey = (product: Product, variant?: ProductVariant) => (variant ? `${product.sku}:${variant.id}` : product.sku)
 
-export function ProductPicker({ products, available, onAdd, invalid }: {
+export function ProductPicker({ products, available, onAdd, invalid, single }: {
   products: Product[]
+  /** Se elige uno y listo, en vez de tildar varios. */
+  single?: boolean
   /** Unidades que hay en la tienda del pedido (del artículo o de una variante); null si todavía no se sabe de cuál sale. */
   available: (product: Product, variant?: ProductVariant) => number | null
   /** Suma una unidad (del artículo o de una de sus variantes) y devuelve cuántas quedaron. */
@@ -43,7 +45,7 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
   const results = matches.slice(0, RESULTS)
 
   const toggle = (product: Product, variant?: ProductVariant) =>
-    setPicked(prev => {
+    single ? add(product, variant) : setPicked(prev => {
       const next = new Map(prev)
       const key = pickKey(product, variant)
       if (next.has(key)) next.delete(key)
@@ -86,10 +88,10 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
             role="combobox"
             aria-expanded={showMenu}
             aria-controls="product-results"
-            aria-label={t.search}
+            aria-label={single ? p.searchOne : t.search}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? "f-items-help" : undefined}
-            placeholder={t.search}
+            placeholder={single ? p.searchOne : t.search}
             autoComplete="off"
             enterKeyHint="done"
             className="h-10 scroll-mt-40 pl-9"
@@ -141,9 +143,11 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
                       </span>
                     </span>
                     {/* Uno solo, sin tildar: entra directo. */}
-                    <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={fill(p.addOne, { name: product.name })} onClick={e => { e.preventDefault(); add(product) }}>
-                      <Plus />
-                    </Button>
+                    {!single && (
+                      <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={fill(p.addOne, { name: product.name })} onClick={e => { e.preventDefault(); add(product) }}>
+                        <Plus />
+                      </Button>
+                    )}
                   </label>
                   {/* Las variantes, debajo de su artículo, cada una con lo que hay. */}
                   {variants.length > 0 && (
@@ -171,7 +175,7 @@ export function ProductPicker({ products, available, onAdd, invalid }: {
             {matches.length > RESULTS && <li className="px-3 py-2 text-xs text-muted-foreground">{fill(p.more, { count: matches.length - RESULTS })}</li>}
           </ul>
 
-          <div className="flex flex-wrap items-center gap-2 border-t bg-surface-2 px-3 py-2">
+          <div hidden={single} className={cn("flex flex-wrap items-center gap-2 border-t bg-surface-2 px-3 py-2", single && "hidden")}>
             {picked.size > 0 && (
               <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setPicked(new Map())}>
                 {p.clear}

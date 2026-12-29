@@ -1,9 +1,10 @@
 // Detalle de un artículo: stock por tienda, accesos para moverlo y últimos movimientos.
-import { useEffect, useState } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { Link } from "react-router"
 import { Pencil, Tags, type LucideIcon } from "lucide-react"
-import { getAccount, getDocuments, getOrders, request, useData, useDataVersion, type DocumentType, type Movement, type Product, type Store } from "@/api"
+import { getAccount, getDocuments, getOrders, useData, useDataVersion, type DocumentType, type Movement, type Product, type Store } from "@/api"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import labels from "@/data/labels.json"
 import { ProductPhoto } from "@/features/catalog/product-photo"
 import { variantParts, VariantsSummary } from "@/features/catalog/variants"
@@ -15,10 +16,15 @@ import { stockOf } from "@/lib/stock"
 import { cn } from "@/lib/utils"
 import { stockProblem } from "./stock-utils"
 import copy from "./copy.json"
+import { movementsCache } from "./movements"
 import { PanelBlock, PanelBody, PanelFooter, PanelHeader } from "./panel-dialog"
 
 const t = copy.detail
 const MOVEMENTS_SHOWN = 3
+/** Alto de cada movimiento (en el teléfono, con lugar para dos renglones de detalle) y el del bloque entero: cargando,
+ *  con error, vacío o con datos mide lo mismo, y la ficha no salta. */
+const MOVEMENT_ROW = "flex h-17 items-start gap-3 py-2 sm:h-13"
+const MOVEMENTS_HEIGHT = "min-h-[calc(12.75rem+2px)] sm:min-h-[calc(9.75rem+2px)]"
 
 export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
   product: Product
@@ -41,7 +47,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
       <PanelHeader title={product.name} description={<><span className="font-mono">{product.sku}</span>{product.price !== null && <> · {formatCurrency(product.price)}</>}</>} />
       <PanelBody>
         <div className="flex items-start gap-4">
-          <ProductPhoto id={product.photos[0]} alt={product.name} className="size-24 shrink-0 rounded-lg ring-1 ring-foreground/10" />
+          <ProductPhoto eager id={product.photos[0]} alt={product.name} className="h-24 w-32 shrink-0 rounded-lg ring-1 ring-foreground/10" />
           <ProductBadges product={product} storeIds={stores.map(s => s.id)} />
         </div>
         <VariantsSummary product={product} />
@@ -105,7 +111,7 @@ export function ProductPanel({ product, stores, storeId, onEdit, onLabel }: {
           </PanelBlock>
         )}
 
-        <PanelBlock title={t.movements}><Movements key={product.sku} product={product} stores={stores} /></PanelBlock>
+        <PanelBlock title={t.movements}><div className={MOVEMENTS_HEIGHT}><Movements product={product} stores={stores} /></div></PanelBlock>
       </PanelBody>
       <PanelFooter>
         {(can("stock", "edit") || can("prices", "edit")) && <Button variant="edit-soft" onClick={onEdit}><Pencil />{t.edit}</Button>}
@@ -123,26 +129,17 @@ function Movements({ product: { sku, variants }, stores }: { product: Product; s
   const orders = useData(getOrders)
   const { users } = useData(getAccount)
   const version = useDataVersion()
-  const [movements, setMovements] = useState<Movement[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let live = true
-    request<Movement[]>("GET", `/movements?sku=${encodeURIComponent(sku)}`).then(
-      list => { if (live) { setMovements(list); setFailed(false) } },
-      () => { if (live) setFailed(true) },
-    )
-    return () => { live = false }
-  }, [sku, version, attempt])
+  const { value: movements, failed } = useSyncExternalStore(movementsCache.subscribe, () => movementsCache.get(sku)) ?? {}
+  // Casi siempre ya se pidió en la lista: esto cubre entrar con el enlace y releer después de guardar.
+  useEffect(() => movementsCache.load(sku), [sku, version])
 
   if (!movements) {
     return failed ? (
       <div role="alert" className="flex items-center justify-between gap-3 text-muted-foreground">
         {t.movementsError}
-        <Button variant="outline" className="h-11 text-foreground" onClick={() => setAttempt(n => n + 1)}>{t.retry}</Button>
+        <Button variant="outline" className="h-11 text-foreground" onClick={() => movementsCache.load(sku)}>{t.retry}</Button>
       </div>
-    ) : <p role="status" className="text-muted-foreground">{copy.loading}</p>
+    ) : <MovementsSkeleton />
   }
   if (!movements.length) return <p className="text-muted-foreground">{t.noMovements}</p>
 
@@ -151,7 +148,8 @@ function Movements({ product: { sku, variants }, stores }: { product: Product; s
     const order = orders.find(o => o.id === m.orderId)
     if (document) return { label: `${labels.documentType[document.type]} ${document.number}`, to: `/documentos?documento=${document.id}` }
     if (order) return { label: `${t.order} ${order.number}`, to: `/pedidos?pedido=${encodeURIComponent(order.number)}` }
-    return { label: m.orderId ? t.order : t.document } // de hace más de 90 días: ya no está en la lista
+    // De hace más de 90 días (ya no está en la lista) o de un pedido de otro vendedor (la API no dice cuál).
+    return { label: m.documentId ? t.document : t.order }
   }
 
   return (
@@ -159,13 +157,13 @@ function Movements({ product: { sku, variants }, stores }: { product: Product; s
       {movements.slice(0, MOVEMENTS_SHOWN).map(m => {
         const { label, to } = reason(m)
         return (
-          <li key={m.id} className="flex items-start gap-3 py-2">
+          <li key={m.id} className={MOVEMENT_ROW}>
             <span className={cn("w-9 shrink-0 font-semibold tabular-nums", m.quantity > 0 && "text-accept-ink")}>
               {m.quantity > 0 ? `+${m.quantity}` : `−${-m.quantity}`}
             </span>
             <span className="min-w-0 flex-1">
-              {to ? <Link to={to} className="-my-2 inline-block py-2 font-medium underline-offset-4 hover:underline">{label}</Link> : <span className="font-medium">{label}</span>}
-              <span className="block text-xs text-muted-foreground">
+              {to ? <Link to={to} className="-my-2 block w-fit max-w-full truncate py-2 font-medium underline-offset-4 hover:underline">{label}</Link> : <span className="block truncate font-medium">{label}</span>}
+              <span className="line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
                 {m.variantId !== null && `${variants.find(v => v.id === m.variantId)?.name} · `}{stores.find(s => s.id === m.storeId)?.name ?? m.storeId} · {users.find(u => u.id === m.userId)?.name ?? t.system}
               </span>
             </span>
@@ -177,5 +175,23 @@ function Movements({ product: { sku, variants }, stores }: { product: Product; s
         )
       })}
     </ul>
+  )
+}
+
+function MovementsSkeleton() {
+  return (
+    <div role="status" className="flex flex-col divide-y">
+      <span className="sr-only">{copy.loading}</span>
+      {Array.from({ length: MOVEMENTS_SHOWN }, (_, i) => (
+        <div key={i} className={MOVEMENT_ROW}>
+          <Skeleton className="my-0.5 h-4 w-9 shrink-0" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skeleton className="mt-0.5 h-4 w-28" />
+            <Skeleton className="h-3 w-3/5" />
+          </span>
+          <Skeleton className="mt-0.5 h-3 w-16 shrink-0" />
+        </div>
+      ))}
+    </div>
   )
 }

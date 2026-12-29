@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { Link, useLocation } from "react-router"
+import { Link } from "react-router"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChevronsUpDown, CircleUser, LogOut, SlidersHorizontal, Users } from "lucide-react"
 import { CURRENT_USER_ID, getAccount, useData } from "@/api"
@@ -33,8 +33,7 @@ import { BrandMark } from "./brand-mark"
 import { canOpen, NAV, NAV_ICONS, navItemForPath, type NavItem } from "./navigation"
 import { useNavCounts } from "./use-nav-counts"
 
-export function AppSidebar() {
-  const { pathname } = useLocation()
+export function AppSidebar({ pathname }: { pathname: string }) {
   const { setOpenMobile } = useSidebar()
   const active = navItemForPath(pathname)
 

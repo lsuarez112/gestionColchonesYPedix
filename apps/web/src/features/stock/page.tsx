@@ -21,6 +21,7 @@ import copy from "./copy.json"
 import { Choice } from "@/components/domain/form-fields"
 import type { DraftItem } from "./item-editor"
 import { LabelsPanel } from "./labels"
+import { movementsCache, prefetchMovements } from "./movements"
 import { PanelDialog, PanelFooter, PanelHeader } from "./panel-dialog"
 import { ProductForm } from "./product-form"
 import { availableColor, ProductPanel } from "./product-panel"
@@ -69,7 +70,10 @@ export default function Page() {
   // El detalle vive en la URL: ?articulo=SKU (o código de fábrica). Alta: ?nuevo=1&codigo=…
   const code = params.get("articulo")
   const opened = code ? (findProduct(products, code) ?? (saved?.sku === code ? saved : undefined)) : undefined
-  const open = (product: Product) => setParams({ articulo: product.sku })
+  const open = (product: Product) => {
+    movementsCache.load(product.sku) // a la par de la apertura
+    setParams({ articulo: product.sku })
+  }
   const close = () => {
     setEditing(false)
     setLabelItems(null)
@@ -203,6 +207,8 @@ function ProductCards({ rows, onOpen, empty }: ListProps) {
           <button
             type="button"
             onClick={() => onOpen(row)}
+            onFocus={() => prefetchMovements(row.sku, true)}
+            onPointerDown={() => prefetchMovements(row.sku, true)}
             className="flex w-full items-center gap-4 rounded-xl bg-panel p-3.5 text-left ring-1 ring-foreground/10 outline-none ring-inset focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
           >
             <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -251,5 +257,5 @@ function ProductTable({ toolbar, rows, onOpen, empty }: ListProps & { toolbar: R
     // `onOpen` solo depende de setParams, que es estable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return <DataTable label={copy.title} columns={columns} data={rows} filters={() => toolbar} onRowClick={onOpen} empty={empty} />
+  return <DataTable label={copy.title} columns={columns} data={rows} filters={() => toolbar} onRowClick={onOpen} onRowIntent={(row, now) => prefetchMovements(row.sku, now)} empty={empty} />
 }

@@ -18,7 +18,7 @@ const SECTIONS: [RegExp, TourSection][] = [
   [/^\/hoy/, "hoy"],
   [/^\/alertas/, "alertas"],
   [/^\/pedidos\/(nuevo|\d+\/editar)/, "pedido"],
-  [/^\/pedidos/, "pedidos"],
+  [/^\/pedidos$/, "pedidos"],
   [/^\/cobros/, "cobros"],
   [/^\/escanear/, "escanear"],
   [/^\/stock/, "stock"],

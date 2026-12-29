@@ -223,6 +223,21 @@ describe("catálogo", () => {
     expect(photo.rawPayload.equals(JPEG)).toBe(true);
     expect((await app.inject({ url: `/api/photos/${ids[0]}` })).statusCode).toBe(401);
 
+    // La chica se sube aparte: mientras falta va la grande, sin guardarla para siempre.
+    const get = (url: string) => app.inject({ url: `/api/photos/${ids[0]}${url}`, headers: { cookie: admin } });
+    const SMALL = JPEG.subarray(0, 500);
+    const thumbnail = (payload: Buffer) => app.inject({ method: "POST", url: `/api/photos/${ids[0]}/thumbnail`, payload, headers: { cookie: admin, "content-type": "image/jpeg" } });
+    const missing = await get("?size=small");
+    expect(missing.rawPayload.equals(JPEG)).toBe(true);
+    expect(missing.headers["cache-control"]).not.toContain("immutable");
+    expect((await thumbnail(Buffer.from("no es una foto"))).statusCode).toBe(400);
+    expect((await thumbnail(SMALL)).statusCode).toBe(204);
+    expect((await thumbnail(SMALL)).statusCode).toBe(404);
+    const small = await get("?size=small");
+    expect(small.rawPayload.equals(SMALL)).toBe(true);
+    expect(small.headers["cache-control"]).toContain("immutable");
+    expect((await get("")).rawPayload.equals(JPEG)).toBe(true);
+
     const [a, b, c] = ids;
     expect((await call("PATCH", `/products/${sku}`, { photos: [c, a] })).body.photos).toEqual([c, a]);
     expect((await call("GET", `/photos/${b}`)).status).toBe(404);
@@ -548,6 +563,15 @@ describe("usuarios", () => {
       await as("PATCH", "/sellers/vendedor", { zone: "x" }),
       await as("DELETE", "/sellers/vendedor"),
     ]) expect(res.status).toBe(404);
+    // El stock es de todos, pero no de qué pedido ajeno fue cada movimiento.
+    await status(ajeno.id, "dispatched");
+    await status(propio.id, "dispatched");
+    expect((await as("GET", `/movements?sku=${sku}`)).status).toBe(403);
+    await call("PATCH", `/users/${id}`, { permissions: { ...all, stock: "view" } });
+    const orderIds = async (who: typeof as) => (await who("GET", `/movements?sku=${sku}`)).body.map((m: { orderId: number | null }) => m.orderId);
+    expect(await orderIds(as)).toEqual([propio.id, null, null]);
+    expect(await orderIds(call)).toEqual([propio.id, ajeno.id, null]);
+    await call("PATCH", `/users/${id}`, { permissions: all });
     // Ni cargar para otro, ni pasarle uno propio, ni sumar vendedores.
     expect((await as("POST", "/orders", orderBody(sku, 1))).status).toBe(403);
     expect((await as("PATCH", `/orders/${propio.id}`, { sellerId: "vendedor" })).status).toBe(403);

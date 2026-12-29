@@ -59,6 +59,16 @@ export interface PedixInbox {
   accounts: string[]
 }
 
+/** Un mensaje de Pedix como llegó. `json`: entero, ya decodificado y con sangría. */
+export interface PedixMessage {
+  id: number
+  eventType: string | null
+  receivedAt: Date
+  /** Por qué no se pudo leer. */
+  error: string | null
+  json: string
+}
+
 /** Qué hizo el gestor con un pedido de prueba. */
 export type PedixSimulation = { message: string } & (
   | { result: "failed"; error: string }

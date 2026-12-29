@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { memo, useEffect } from "react"
 import { DataProvider } from "@/api"
 import { Outlet, useLocation } from "react-router"
 import { m } from "motion/react"
@@ -20,16 +20,21 @@ export function AppShell() {
     window.scrollTo(0, 0)
   }, [pathname])
 
+  return <Frame pathname={pathname} />
+}
+
+/** Memorizado: abrir una modal cambia solo lo que va después del "?", y no redibuja el menú ni las barras. */
+const Frame = memo(function Frame({ pathname }: { pathname: string }) {
   return (
     <>
       <BackgroundLines />
       <DataProvider>
         <OrderAlerts />
         <SidebarProvider>
-          <AppSidebar />
+          <AppSidebar pathname={pathname} />
           {/* Transparente: deja ver el fondo de líneas detrás del contenido */}
           <SidebarInset className="min-w-0 bg-transparent">
-            <TopBar />
+            <TopBar pathname={pathname} />
             <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 md:px-6 md:pt-8 md:pb-16">
               {/* Cada ruta trae su Suspense con su esqueleto (router.tsx). */}
               <m.div key={pathname} variants={pageEnter} initial="hidden" animate="visible">
@@ -37,10 +42,10 @@ export function AppShell() {
               </m.div>
             </div>
           </SidebarInset>
-          <BottomNav />
+          <BottomNav pathname={pathname} />
           <Tour />
         </SidebarProvider>
       </DataProvider>
     </>
   )
-}
+})

@@ -11,6 +11,7 @@ import type { Account, Alert, Catalog, Category, Order, PaymentLink, PaymentPlan
 export type * from "./types"
 export { DataProvider, refreshData, useData, useDataRefresh, useDataVersion } from "./data-provider"
 export { ApiError, newRequestId, request } from "./client"
+export { currentVersion } from "./resource"
 
 export const getStores = resource(() => request<Store[]>("GET", "/stores"))
 export const getSellers = resource(() => request<Seller[]>("GET", "/sellers"))

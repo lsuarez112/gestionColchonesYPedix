@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.ts";
 import type { Db } from "../src/db/client.ts";
-import { salesOrders } from "../src/db/schema.ts";
+import { salesOrders, users } from "../src/db/schema.ts";
 import { ensureAdmin } from "../src/modules/manager/auth.ts";
+import { hashPassword } from "../src/modules/manager/auth.ts";
+import { customFieldLines } from "../src/modules/pedix/customFields.ts";
 import { presentationKey } from "../src/modules/pedix/inbox.ts";
 import { crearRepositorioPedidos } from "../src/modules/pedix/orders.repository.ts";
 import { crearDbDePrueba } from "./db.ts";
@@ -28,6 +30,13 @@ async function push(cambios: object = {}, messageId = `m-${++mensajes}`) {
   });
   expect(res.statusCode).toBe(200);
   return res.json();
+}
+/** Sigue la prueba con un usuario que solo ve los pedidos de ese vendedor. */
+async function comoUsuarioDe(sellerId: string) {
+  const account = { email: `${sellerId}@example.com`, password: "clave-de-prueba" };
+  await db.insert(users).values({ name: sellerId, email: account.email, passwordHash: await hashPassword(account.password), role: "operations", status: "active", permissions: { orders: "edit" }, sellerId });
+  const login = await app.inject({ method: "POST", url: "/api/auth/login", payload: account });
+  cookie = String(login.headers["set-cookie"]).split(";")[0]!;
 }
 const pedidos = async () => (await call("GET", "/orders")).body;
 const bandeja = async () => (await call("GET", "/pedix/inbox")).body;
@@ -235,6 +244,62 @@ describe("webhook multicuenta", () => {
     expect((await push({ establishmentId: "cuenta-nueva" })).gestor.problems[0]).toContain("ya tiene otro pedido");
   });
 
+  it("vincula desde una sola vez productos de varios pedidos y cuentas, aunque falten otros", async () => {
+    const raro = (productId: string) => ({ productId, productName: productId, price: 10, qty: 1 });
+    await push({ id: 1, establishmentId: "cuenta-1", cartItems: [raro("a")] });
+    await push({ id: 2, establishmentId: "cuenta-1", cartItems: [raro("a"), raro("b")] });
+    await push({ id: 3, establishmentId: "cuenta-2", cartItems: [raro("a")] });
+
+    const link = (establishmentId: string, productId: string) => ({ establishmentId, productId, sku: "COL-140" });
+    expect((await call("POST", "/pedix/links", { links: [] })).status).toBe(400);
+    expect((await call("POST", "/pedix/links", { links: [link("cuenta-1", "a"), link("cuenta-2", "b")] })).status).toBe(404);
+    // Si uno no va, no se guarda ninguno.
+    expect((await call("GET", "/pedix/links")).body).toEqual([]);
+    expect((await call("POST", "/pedix/links", { links: [link("cuenta-1", "a"), link("cuenta-2", "a")] })).body).toEqual({ imported: ["#0001", "#0002"] });
+    expect((await bandeja()).orders).toMatchObject([{ pedixOrderId: "2", problems: ['Falta vincular el artículo "b".'] }]);
+    expect((await call("POST", "/pedix/links", { links: [link("cuenta-1", "b")] })).body).toEqual({ imported: ["#0003"] });
+
+    // Un usuario de un vendedor no vincula lo de otra cuenta.
+    await push({ id: 4, establishmentId: "cuenta-2", cartItems: [raro("c")] });
+    await comoUsuarioDe("uno");
+    expect((await call("POST", "/pedix/links", { links: [link("cuenta-2", "c")] })).status).toBe(404);
+  });
+
+  it("devuelve el mensaje entero de un pedido, de uno en espera y de uno ilegible, y a cada uno lo suyo", async () => {
+    const campos = { customFields: [{ label: "DNI", value: "30111222" }], campoNuevo: { algo: 1 } };
+    await push({ establishmentId: "cuenta-1", ...campos });
+    await push({ establishmentId: "cuenta-2", id: 77, cartItems: [{ productId: "raro", productName: "Raro", price: 1, qty: 1 }] });
+    await push({ id: undefined });
+    const [order] = await pedidos();
+    const { orders: [pending], unreadable: [broken] } = await bandeja();
+
+    const [message] = (await call("GET", `/pedix/messages?order=${order.id}`)).body;
+    const json = JSON.parse(message.json);
+    expect(json.message).toMatchObject({ messageId: expect.any(String), attributes: { provider: "pedix" }, data: { accountDetails: {}, integration: {} } });
+    // Igual a lo que mandó Pedix, con lo que el gestor no usa y las fechas como venían.
+    expect(json.message.data.afterData).toEqual({ ...pedidoDeEjemplo, establishmentId: "cuenta-1", ...campos });
+    expect(JSON.parse((await call("GET", `/pedix/messages?inbox=${pending.id}`)).body[0].json).message.data.afterData.id).toBe(77);
+    expect((await call("GET", `/pedix/messages?event=${broken.id}`)).body[0]).toMatchObject({ id: broken.id, error: expect.stringContaining("afterData.id") });
+    expect((await call("GET", "/pedix/messages")).status).toBe(400);
+    expect((await call("GET", "/pedix/messages?order=999")).status).toBe(404);
+
+    await comoUsuarioDe("uno");
+    const own = await call("GET", `/pedix/messages?order=${order.id}`);
+    expect(Object.keys(JSON.parse(own.body[0].json).message.data)).toEqual(["beforeData", "afterData"]);
+    await comoUsuarioDe("dos");
+    expect((await call("GET", `/pedix/messages?order=${order.id}`)).status).toBe(404);
+    expect((await call("GET", `/pedix/messages?inbox=${pending.id}`)).status).toBe(200);
+    expect((await call("GET", `/pedix/messages?event=${broken.id}`)).status).toBe(404);
+  });
+
+  it("los campos propios de la tienda quedan como comentario del pedido", async () => {
+    await push({ customFields: [{ id: "x1", label: "¿Piso?", value: "3° B" }, { label: "Ascensor", value: true }, { label: "Otro", value: "" }] });
+    await push({ id: 2, observations: "", customFields: { a: { b: { c: { d: { e: { f: { g: 1 } } } } } } } });
+    const [segundo, primero] = await pedidos();
+    expect(primero.deliveryNote).toBe("Tocar timbre\n¿Piso?: 3° B\nAscensor: Sí");
+    expect(segundo.deliveryNote).toBeNull();
+  });
+
   it("muestra los mensajes que no se pudieron leer y pide permiso de pedidos", async () => {
     expect((await push({ id: undefined })).result).toBe("failed");
     expect((await bandeja()).unreadable).toMatchObject([{ error: expect.stringContaining("afterData.id") }]);
@@ -364,6 +429,14 @@ describe("mensajes reales de Pedix", () => {
     expect((await call("POST", "/pedix/simulate", borrado)).body.gestor).toMatchObject({ status: "cancelled", number: null });
     expect((await pedidos())[0].status).toBe("pending");
   });
+});
+
+it("los campos personalizados se leen con cualquier forma", () => {
+  expect(customFieldLines([{ name: "Talle", value: { id: 1, name: "M" } }, { question: "Colores", answer: ["Rojo", "Azul"] }])).toEqual(["Talle: M", "Colores: Rojo, Azul"]);
+  expect(customFieldLines({ dni: 30111222, regalo: false, vacio: null })).toEqual(["dni: 30111222", "regalo: No"]);
+  expect(customFieldLines([{ codigo: "A1", nota: "frágil" }, "suelto", null, []])).toEqual(["codigo: A1, nota: frágil", "suelto"]);
+  expect(customFieldLines("Dejar en portería")).toEqual(["Dejar en portería"]);
+  for (const nada of [undefined, null, "", [], {}]) expect(customFieldLines(nada)).toEqual([]);
 });
 
 it("la presentación se identifica por id, nombre o contenido", () => {

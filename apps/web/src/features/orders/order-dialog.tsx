@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { SlotField } from "./slot-field"
-import { ArrowLeft, ArrowRight, Ban, CalendarDays, Check, CircleCheck, Copy, Ellipsis, ExternalLink, FileText, FlaskConical, Hourglass, Link2, PackageX, Pencil, Phone, Plus, RefreshCw, Store as StoreIcon, TriangleAlert, Truck, User, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, Ban, Braces, CalendarDays, Check, CircleCheck, Copy, Ellipsis, ExternalLink, FileText, FlaskConical, Hourglass, Link2, PackageX, Pencil, Phone, Plus, RefreshCw, Store as StoreIcon, TriangleAlert, Truck, User, X } from "lucide-react"
 import { AnimatePresence, m } from "motion/react"
 import { WhatsAppIcon } from "@/components/domain/whatsapp-icon"
 import { CURRENT_USER_ID, getAccount, getDocuments, getPaymentLinks, getProducts, getStores, useData } from "@/api"
@@ -11,6 +11,7 @@ import type { Order, Seller } from "@/api/types"
 import { OrderSeller } from "@/components/domain/seller-avatar"
 import { DocumentStatusBadge, OrderStatusBadge } from "@/components/domain/status-badges"
 import { Input } from "@/components/ui/input"
+import { CopyButton } from "@/components/domain/copy-button"
 import { RollingNumber } from "@/components/domain/rolling-number"
 import { TruncatedText } from "@/components/domain/truncated-text"
 import { Badge } from "@/components/ui/badge"
@@ -38,6 +39,7 @@ import { OrderNoteField } from "./order-note"
 import { coveringStore, isOpen, lineKey, nextStatus } from "./order-rules"
 import { editLink, TOUCH, useSave, type OrderMode } from "./order-utils"
 import { customerMessage, orderText } from "./order-text"
+import { PedixMessages } from "./pedix-messages"
 import { formatDeliveryDate, RemitoView } from "./remito"
 import { ProductPhoto } from "@/features/catalog/product-photo"
 
@@ -94,7 +96,7 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
         className={cn(
           // Una sola columna: se lee como se atiende. El remito necesita el ancho de la hoja.
           "flex max-h-[min(90dvh,48rem)] flex-col gap-0 overflow-hidden p-0",
-          mode === "remito" ? "sm:max-w-3xl" : "sm:max-w-xl",
+          mode === "remito" || mode === "json" ? "sm:max-w-3xl" : "sm:max-w-xl",
           // Teléfono: hoja que sube desde abajo, a todo el ancho; el formulario usa toda la altura.
           "max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)]",
         )}
@@ -107,13 +109,13 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
               </Button>
             )}
             <DialogTitle className="text-lg font-semibold">
-              {!order ? null : mode === "remito" ? copy.remito.title : mode === "cobro" ? paymentsCopy.newTitle : t.title}
+              {!order ? null : mode === "remito" ? copy.remito.title : mode === "json" ? copy.pedix.json.title : mode === "cobro" ? paymentsCopy.newTitle : t.title}
               {order && <span className="font-mono text-base font-medium"> {order.number}</span>}
               {order && mode === "ver" && <span className="font-normal text-muted-foreground"> · {order.customerName}</span>}
             </DialogTitle>
           </div>
           <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]">
-            {!order ? null : mode === "remito" ? copy.remito.description : mode === "cobro" ? order.customerName : (
+            {!order ? null : mode === "remito" ? copy.remito.description : mode === "json" ? copy.pedix.json.description : mode === "cobro" ? order.customerName : (
               <>
                 {(seller || order.sellerId === null) && <><OrderSeller order={order} seller={seller} className="max-w-full text-foreground" /><span aria-hidden="true">·</span></>}
                 {/* Qué mide la espera, dicho entero: "Sin confirmar hace 7 días". */}
@@ -130,6 +132,8 @@ export function OrderDialog({ open, mode: openMode, onMode: setMode, sellers, on
 
         {order && mode === "remito" ? (
           <RemitoView order={order} seller={seller} onSaved={onSaved} onBack={() => setMode("ver")} />
+        ) : order && mode === "json" ? (
+          <PedixMessages source={`order=${order.id}`} />
         ) : order && mode === "cobro" && can("payments", "edit") && order.status !== "cancelled" ? (
           <OrderLinkForm key={order.id} order={order} onBack={() => setMode("ver")} />
         ) : (
@@ -224,7 +228,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
               {order.externalCancelledAt && <Badge variant="neutral"><Ban />{t.cancelledInPedix}</Badge>}
               {order.remito && <Badge variant="neutral"><FileText />{fill(t.remitoIssued, { number: order.remito.number, date: formatShortDate(order.remito.issuedAt) })}</Badge>}
             </div>
-            {(canEdit || canCancel || canNotify || pedixUrl) && (
+            {(canEdit || canCancel || order.source === "pedix") && (
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="-my-1.5 -mr-1.5 max-md:-my-3 max-md:-mr-3 max-md:size-11" disabled={saving} aria-label={fill(copy.actions, { number: order.number })} />}>
                   <Ellipsis />
@@ -244,6 +248,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
                     </DropdownMenuItem>
                   )}
                   {pedixUrl && <DropdownMenuItem render={<a href={pedixUrl} target="_blank" rel="noopener noreferrer" />}><ExternalLink />{t.openInPedix}</DropdownMenuItem>}
+                  {order.source === "pedix" && <DropdownMenuItem onClick={() => setMode("json")}><Braces />{copy.pedix.json.open}</DropdownMenuItem>}
                   {canCancel && (
                     <>
                       <DropdownMenuSeparator />
@@ -325,7 +330,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
               const low = !!product && stockProblem(product, [order.storeId]).low
               return (
                 <li key={`${lineKey(item)} ${index}`} className="flex items-start gap-3">
-                  <ProductPhoto id={product?.photos[0]} className="size-10 shrink-0 rounded-md" />
+                  <ProductPhoto eager id={product?.photos[0]} className="h-9 w-12 shrink-0 rounded-md" />
                   <span className="min-w-0 flex-1 wrap-anywhere">
                     <b className="font-semibold tabular-nums">{item.quantity}</b> × {item.name}
                     <span className="block text-[0.8125rem] text-muted-foreground">
@@ -382,7 +387,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
           <DeliveryDay order={order} editable={canEdit && open} onSaved={onSaved} />
           {order.deliveryNote && (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-[0.8125rem] text-pretty">
-              <span className="text-muted-foreground">{t.deliveryNote}: </span>{order.deliveryNote}
+              <span className="text-muted-foreground">{t.deliveryNote}: </span><span className="whitespace-pre-line">{order.deliveryNote}</span>
             </p>
           )}
         </PanelBlock>
@@ -438,7 +443,7 @@ function Detail({ order, seller, setMode, onSaved }: { order: Order; seller: Sel
             <span className="flex flex-wrap gap-2">
               {active && !outdated ? (
                 <>
-                  <CopyButton variant={awaitingPay ? "primary" : "outline"} text={active.url} label={t.pay.copy} done={t.pay.copied} />
+                  <CopyButton variant={awaitingPay ? "primary" : "outline"} text={active.url} label={t.pay.copy} done={t.pay.copied} failed={paymentsCopy.copyFailed} />
                   {order.customerPhone && (
                     <Button variant="outline" className="text-whatsapp hover:text-whatsapp" nativeButton={false} render={<a href={whatsappUrl(order.customerPhone, customerMessage(order, { seller, store, payUrl }))} target="_blank" rel="noopener noreferrer" />}>
                       <WhatsAppIcon />{t.pay.send}
@@ -567,30 +572,6 @@ async function copyText(text: string, done: string, failed: string, description?
     toast.error(failed)
     return false
   }
-}
-
-/** Copia y lo dice en el mismo botón: el ícono pasa a un tilde por un momento. */
-function CopyButton({ text, label, done, variant }: { text: string; label: string; done: string; variant: "primary" | "outline" }) {
-  const [copied, setCopied] = useState(false)
-  const copyNow = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error(paymentsCopy.copyFailed)
-    }
-  }
-  return (
-    <Button variant={variant} onClick={() => void copyNow()} aria-live="polite">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <m.span key={copied ? "done" : "copy"} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.15 }} className="grid">
-          {copied ? <Check /> : <Copy />}
-        </m.span>
-      </AnimatePresence>
-      {copied ? done : label}
-    </Button>
-  )
 }
 
 /** El día de entrega, o acordarlo ahí mismo sin ir a editar el pedido. */

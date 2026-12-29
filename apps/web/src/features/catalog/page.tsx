@@ -205,7 +205,7 @@ function Grid({ products, categories, onOpen, empty }: { products: Product[]; ca
               aria-label={fill(copy.open, product)}
               className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-panel text-left shadow-card ring-1 ring-foreground/10 transition-shadow outline-none hover:ring-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <ProductPhoto id={product.photos[0]} className="aspect-square w-full" />
+              <ProductPhoto id={product.photos[0]} className="aspect-4/3 w-full" />
               <span className="flex w-full flex-1 flex-col gap-1 p-3">
                 <span className="line-clamp-2 text-sm leading-snug font-medium">{product.name}</span>
                 <span className="truncate font-mono text-xs text-muted-foreground">{product.sku}</span>
@@ -239,7 +239,7 @@ function Detail({ product, category, onEdit }: { product: Product; category?: st
       <PanelBody>
         <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <ProductPhoto id={product.photos[current]} alt={fill(t.photo, { n: current + 1, name: product.name })} className="aspect-square w-full rounded-lg object-contain max-md:max-h-72" />
+            <ProductPhoto eager large id={product.photos[current]} alt={fill(t.photo, { n: current + 1, name: product.name })} className="aspect-4/3 w-full rounded-lg object-contain" />
             {product.photos.length > 1 && (
               <div className="flex gap-2">
                 {product.photos.map((id, i) => (
@@ -249,9 +249,9 @@ function Detail({ product, category, onEdit }: { product: Product; category?: st
                     aria-label={fill(t.photo, { n: i + 1, name: product.name })}
                     aria-pressed={i === current}
                     onClick={() => setSelected(i)}
-                    className={cn("size-16 overflow-hidden rounded-lg ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50", i === current && "ring-2 ring-foreground/70")}
+                    className={cn("h-12 w-16 overflow-hidden rounded-lg ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50", i === current && "ring-2 ring-foreground/70")}
                   >
-                    <ProductPhoto id={id} className="size-full" />
+                    <ProductPhoto eager id={id} className="size-full" />
                   </button>
                 ))}
               </div>

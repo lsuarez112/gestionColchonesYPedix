@@ -252,6 +252,8 @@ export const productPhotos = pgTable(
     position: integer("position").notNull(),
     type: text("type").notNull(),
     data: bytes("data").notNull(),
+    /** La misma, chica, para listas y miniaturas. Null: es anterior a que existiera, o no se llegó a subir. */
+    thumbnail: bytes("thumbnail"),
   },
   (t) => [index("product_photos_sku_idx").on(t.sku, t.position)],
 );

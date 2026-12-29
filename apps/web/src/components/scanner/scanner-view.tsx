@@ -9,7 +9,7 @@ import { parseCode } from "@/lib/codes"
 import { listItem } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { detectCodes } from "./detector"
-import { feedback } from "./feedback"
+import { enableFeedback, feedback } from "./feedback"
 
 /** Un mismo código vuelve a contar recién cuando salió de cuadro este tiempo. */
 const REPEAT_MS = 1200
@@ -80,6 +80,8 @@ export function ScannerView({ onCode, identify = defaultIdentify, result, paused
     seen.current.set(id, now)
     if (!paused && now - last >= REPEAT_MS) read(text)
   })
+
+  useEffect(enableFeedback, [])
 
   useEffect(() => {
     const update = () => setVisible(!document.hidden)

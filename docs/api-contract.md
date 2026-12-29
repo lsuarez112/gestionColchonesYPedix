@@ -78,7 +78,8 @@ color (`#rrggbb`; null: el de `series`) | null, storeUrl, adminUrl, storeIds, pe
 | `POST /products` (P:stock edit) | `{ sku, name, price?, barcode?, minStock?, description?, categoryId?, variants? }` | `Product`. Mandar `price` pide `prices edit`; sin precio queda en 0. 409 si el SKU o el código ya existen |
 | `PATCH /products/:sku` | `{ name?, price?, barcode?, minStock?, description?, categoryId?, active?, photos?, variants? }` | `Product`. `price` pide `prices edit`; lo demás, `stock edit`. `photos` son los ids que quedan, en orden (la primera es la portada); las que faltan se borran. 409 `photos_changed` si alguno ya no está. `variants` es la lista entera, en orden: `{ id?, name, price?, active? }[]` (`price` null: el del artículo; sin mandarlo queda el que tenía; cambiarlo pide `prices edit`) (sin `id`, una nueva; las que faltan se borran). 409 `variant_in_use` si se quita una que ya está en pedidos (se desactiva) y `variants_changed` si un `id` no es del artículo |
 | `POST /products/:sku/photos` (P:stock edit) | la imagen, con `Content-Type: image/jpeg` o `image/webp`, hasta 2 MB | `{ id }`. Queda al final. 409 `too_many_photos` si ya tiene 3 |
-| `GET /photos/:id` | | La imagen. No cambia nunca: se guarda en el navegador |
+| `POST /photos/:id/thumbnail` (P:stock edit) | la misma foto, chica, en el mismo formato, hasta 100 KB | 204. 404 si ya tiene. La app sube las fotos en 4:3: hasta 1200×900 y la chica de 480×360 |
+| `GET /photos/:id` | `?size=small` | La imagen. No cambia nunca: se guarda en el navegador. `small` es la chica, o la grande si no tiene |
 | `GET /categories` | | `Category[]`: `{ id, name }` |
 | `POST /categories` · `PATCH /categories/:id` (P:stock edit) | `{ name }` (hasta 60) | `Category`. 409 si ya hay otra con ese nombre |
 | `DELETE /categories/:id` (P:stock edit) | | 204. Sus artículos quedan sin categoría |
@@ -129,7 +130,7 @@ Sin vendedor, se elige entre todas las activas.
 `Order`: `{ id, number: "#0001", sellerId | null, storeId, source: "manual" | "pedix", externalRef, createdAt, customerName,
 customerPhone, customerDni | null (7 u 8 números, sin puntos), customerEmail | null, customerAddress | null, deliveryMethod: "delivery" | "pickup", paymentMethod: "bank_transfer" |
 "mercado_pago" | "credit_card" | "cash_on_delivery" | "other", status, total (artículos no bonificados + envío + `adjustment`), adjustment, shippingCost, shippingFree, externalTotal | null (el total que informó
-Pedix), externalPaymentMethod | null, externalPaymentStatus | null, externalPaid (lo cobrado por Pedix), externalCancelledAt | null, deliveryNote | null (indicaciones para entregar; en Pedix, lo que escribió el cliente), externalUrl | null (el pedido en Pedix), items: { sku, variantId | null, name, variant, price, quantity, details | null }[], claimedBy |
+Pedix), externalPaymentMethod | null, externalPaymentStatus | null, externalPaid (lo cobrado por Pedix), externalCancelledAt | null, deliveryNote | null (indicaciones para entregar; en Pedix, lo que escribió el cliente y los `customFields` de la tienda, uno por renglón), externalUrl | null (el pedido en Pedix), items: { sku, variantId | null, name, variant, price, quantity, details | null }[], claimedBy |
 null, notes | null (solo del equipo), deliveryDate | null, deliverySlot | null, stockOut: boolean, remito: { number, issuedAt } | null }`.
 `stockOut` = la mercadería ya salió. Un SKU aparece una vez por variante (y una sin ninguna): en `items` del cuerpo,
 `variantId` opcional, que tiene que ser del mismo artículo (400 si no). `name` y `variant` son los del momento de la
@@ -163,6 +164,8 @@ Lo que queda `unresolved` se reintenta solo al guardar la cuenta de un vendedor,
 | `GET /pedix/inbox` (P:orders view) | `?after=<id>` | `{ orders, unreadable, accounts }`: pedidos por resolver (hasta 100), mensajes ilegibles de los últimos 7 días y cuentas que mandaron pedidos y no son de ningún vendedor |
 | `POST /pedix/inbox/:id/import` (P:orders edit) | `{ links?: { productId, presentation?, sku, variantId? }[] }` | `{ status, number, seller }`. Guarda los vínculos. 409 `unresolved` si todavía falta algo |
 | `POST /pedix/inbox/:id/dismiss` (P:orders edit) | | 204 |
+| `GET /pedix/messages` (P:orders view) | uno de `?order=<id del pedido>`, `?inbox=<id de la bandeja>` o `?event=<id del mensaje ilegible>` | `{ id, eventType, receivedAt, error, json }[]`, el más nuevo primero (hasta 20). `json` es el mensaje entero como texto, con `message.data` decodificado. `accountDetails` e `integration` solo los ve un administrador |
+| `POST /pedix/links` (P:orders edit) | `{ links: { establishmentId, productId, presentation?, sku, variantId? }[] }` | `{ imported }`: los números de los pedidos en espera que se crearon. No hace falta mandar todos los que faltan. 404 si ese producto no está en ningún pedido por resolver |
 | `GET /pedix/links` (P:orders view) | | Artículos vinculados de todas las cuentas |
 | `POST /pedix/links/remove` (P:orders edit) | `{ establishmentId, productId, presentation? }` | 204. No cambia los pedidos ya creados |
 | `POST /pedix/simulate` (A) | un pedido de Pedix, `{ afterData }` o el push entero de Pub/Sub | Lo mismo que el webhook. Pasa por su mismo camino, salvo la firma de Google. El número queda como `PRUEBA-…`, así no tapa al verdadero |
@@ -210,7 +213,7 @@ con otro documento.
 | `GET /documents` (P:documents view) | | `StockDocument[]`: abiertos y últimos 90 días, el más nuevo primero |
 | `POST /documents` (P:documents edit; también el de abajo) | `{ requestId, type, fromStoreId?, toStoreId?, orderId?, notes?, items: { sku, variantId?, quantity }[] }` | `StockDocument` |
 | `POST /documents/:id/status` | `{ status: "in_transit" \| "done" \| "cancelled" }` | `StockDocument`. Repetir el estado actual no hace nada |
-| `GET /movements?sku=&storeId=` (P:documents o stock view) | | Últimos 100 `Movement` |
+| `GET /movements?sku=&storeId=` (P:documents o stock view) | | Últimos 100 `Movement`. Con un vendedor asignado, `orderId` es null si el pedido no es suyo |
 
 `StockDocument`: `{ id, number: "TRA-0001", type, status: "pending" | "in_transit" | "done" | "cancelled", fromStoreId |
 null, toStoreId | null, orderId | null, notes | null, createdBy, createdAt, items: { sku, variantId | null, name, variant, quantity }[] }`.

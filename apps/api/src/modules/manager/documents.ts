@@ -2,8 +2,9 @@ import { and, asc, desc, eq, getTableColumns, gte, notInArray, or, type SQL } fr
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/client.ts";
-import { products, productVariants, stockDocumentItems, stockDocuments, stockMovements } from "../../db/schema.ts";
+import { products, productVariants, salesOrders, stockDocumentItems, stockDocuments, stockMovements } from "../../db/schema.ts";
 import { ApiError, daysAgo, idParam, invalid, lines, notFound, optionalText, padNumber, parse, sku, slugId } from "./http.ts";
+import { inScope, sellerScope } from "./permissions.ts";
 import { applyMovements, insufficientStock, lockProducts, negative, stockLevels } from "./stock.ts";
 import { lineVariants, withActiveVariants } from "./variants.ts";
 
@@ -140,11 +141,13 @@ export function documentRoutes(app: FastifyInstance, db: Db) {
   app.post("/documents/:id/status", edit, (req) =>
     setDocumentStatus(db, parse(idParam, req.params).id, parse(statusBody, req.body).status, req.user.id),
   );
-  app.get("/movements", { config: { can: [["documents", "view"], ["stock", "view"]] } }, (req) => {
+  app.get("/movements", { config: { can: [["documents", "view"], ["stock", "view"]] } }, async (req) => {
     const filter = parse(movementsQuery, req.query);
-    return db
-      .select()
+    const scope = sellerScope(req.user);
+    const rows = await db
+      .select({ movement: stockMovements, sellerId: salesOrders.sellerId })
       .from(stockMovements)
+      .leftJoin(salesOrders, eq(salesOrders.id, stockMovements.orderId))
       .where(
         and(
           filter.sku ? eq(stockMovements.sku, filter.sku) : undefined,
@@ -153,5 +156,7 @@ export function documentRoutes(app: FastifyInstance, db: Db) {
       )
       .orderBy(desc(stockMovements.id))
       .limit(100);
+    // El stock es de la tienda y el movimiento se ve igual; de qué pedido fue, solo si ese pedido lo puede ver.
+    return rows.map(({ movement, sellerId }) => (movement.orderId === null || inScope(scope, sellerId) ? movement : { ...movement, orderId: null }));
   });
 }

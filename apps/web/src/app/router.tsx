@@ -1,7 +1,7 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from "react"
 import { createBrowserRouter, Navigate, redirect } from "react-router"
 import {
-  AlertsSkeleton, CatalogSkeleton, DocumentsSkeleton, OrderEditSkeleton, OrdersSkeleton, PaymentsSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
+  AlertsSkeleton, CatalogSkeleton, DocumentsSkeleton, LinkProductsSkeleton, OrderEditSkeleton, OrdersSkeleton, PaymentsSkeleton, ReportsSkeleton, ScanSkeleton, SellerDetailSkeleton, SellersSkeleton, SettingsSkeleton,
   StockSkeleton, TodaySkeleton, VariantsSkeleton,
 } from "@/components/domain/skeletons"
 import type { Module } from "@/api"
@@ -58,6 +58,7 @@ export const router = createBrowserRouter([
       { path: "alertas", element: page(() => import("@/features/alerts/page"), <AlertsSkeleton />) },
       { path: "pedidos", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/page"), <OrdersSkeleton />)) },
       { path: "pedidos/nuevo", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/edit-page"), <OrderEditSkeleton />)) },
+      { path: "pedidos/vincular", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/link-page"), <LinkProductsSkeleton />)) },
       { path: "pedidos/:orderId/editar", element: guarded("orders", "/pedidos", page(() => import("@/features/orders/edit-page"), <OrderEditSkeleton />)) },
       { path: "cobros", element: guarded("payments", "/cobros", page(() => import("@/features/payments/page"), <PaymentsSkeleton />)) },
       { path: "escanear", element: page(() => import("@/features/scan/page"), <ScanSkeleton />) },

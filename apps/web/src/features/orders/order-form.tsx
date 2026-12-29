@@ -324,7 +324,7 @@ export function OrderForm({ order: current, onSaved, onBack }: {
                   return (
                     // En el teléfono: foto, nombre y quitar arriba; cantidad y precio abajo, a todo el ancho.
                     <li key={key} className="flex items-start gap-2 py-3 pr-1.5 pl-3 max-sm:flex-wrap max-sm:gap-y-3">
-                      <ProductPhoto id={product?.photos[0]} className="mt-0.5 size-12 shrink-0 rounded-md" />
+                      <ProductPhoto id={product?.photos[0]} className="mt-0.5 h-9 w-12 shrink-0 rounded-md" />
                       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 max-sm:contents">
                         <span className="min-w-0 flex-[1_1_14rem] max-sm:basis-0">
                           <span className="block wrap-anywhere text-pretty">{item.name}</span>

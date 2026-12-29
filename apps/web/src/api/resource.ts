@@ -18,6 +18,9 @@ export function setLatestVersion(version: number, changes?: Changes) {
   else partial.clear()
 }
 
+/** La de la última lectura pedida, para lo que se lee fuera de los recursos. */
+export const currentVersion = () => latest
+
 type Tracked<T> = Promise<T> & { status?: "fulfilled" | "rejected"; value?: T; reason?: unknown }
 const all: ((version: number) => Promise<unknown>)[] = []
 let warned = 0

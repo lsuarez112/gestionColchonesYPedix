@@ -6,8 +6,21 @@ const unlock = () => {
   audio ??= new AudioContext()
   if (audio.state !== "running") void audio.resume().catch(() => {})
 }
-window.addEventListener("click", unlock)
-window.addEventListener("keydown", unlock)
+
+/**
+ * Habilita el sonido mientras hay un lector en pantalla; devuelve cómo dejar de hacerlo. No va al importar el archivo:
+ * crear el audio llega a tardar 200 ms, y los pagaba el primer clic de cualquier pantalla que pudiera abrir un lector.
+ */
+export function enableFeedback() {
+  // El toque que abrió el lector ya sirve; si no lo hubo, el próximo.
+  if (navigator.userActivation?.isActive) unlock()
+  window.addEventListener("click", unlock)
+  window.addEventListener("keydown", unlock)
+  return () => {
+    window.removeEventListener("click", unlock)
+    window.removeEventListener("keydown", unlock)
+  }
+}
 
 /** Agudo y corto si salió bien; grave y doble si no. */
 export function feedback(ok: boolean) {

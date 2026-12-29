@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from "react"
 import { ImagePlus, LoaderCircle, Star, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { fill } from "@/lib/format"
-import { MAX_PHOTOS, photoUrl, shrinkPhoto } from "@/lib/photos"
+import { MAX_FILE_MB, MAX_PHOTOS, photoUrl, preparePhoto } from "@/lib/photos"
 import copy from "./copy.json"
 
 const t = copy.photos
 
-/** `blob`: todavía no se subió. */
-export type PhotoDraft = { url: string; id?: string; blob?: Blob }
+/** `blob` y su `thumbnail`: todavía no se subió. */
+export type PhotoDraft = { url: string; id?: string; blob?: Blob; thumbnail?: Blob }
 
 export const photoDrafts = (ids: string[] = []): PhotoDraft[] => ids.map(id => ({ id, url: photoUrl(id) }))
 
@@ -31,10 +31,20 @@ export function PhotoPicker({ photos, onChange, disabled }: {
     const free = MAX_PHOTOS - photos.length
     setReading(true)
     setError(files.length > free ? t.tooMany : "")
-    const results = await Promise.allSettled(files.slice(0, free).map(shrinkPhoto))
-    const added = results.flatMap(r => (r.status === "fulfilled" ? [{ blob: r.value, url: URL.createObjectURL(r.value) }] : []))
+    const chosen = files.slice(0, free)
+    const allowed = chosen.filter(f => f.size <= MAX_FILE_MB * 1024 * 1024)
+    if (allowed.length < chosen.length) setError(fill(t.tooBig, { max: MAX_FILE_MB }))
+    const added: PhotoDraft[] = []
+    // De a una: tres fotos de celular abiertas a la vez pueden agotar la memoria del teléfono.
+    for (const file of allowed) {
+      try {
+        const { photo, thumbnail } = await preparePhoto(file)
+        added.push({ blob: photo, thumbnail, url: URL.createObjectURL(photo) })
+      } catch {
+        setError(t.unreadable)
+      }
+    }
     urls.current.push(...added.map(p => p.url))
-    if (added.length < results.length) setError(t.unreadable)
     onChange(now => [...now, ...added].slice(0, MAX_PHOTOS))
     setReading(false)
   }
@@ -44,8 +54,8 @@ export function PhotoPicker({ photos, onChange, disabled }: {
       <span className="text-[0.8125rem] leading-none font-medium">{t.title}</span>
       <ul className="grid grid-cols-3 gap-2">
         {photos.map((photo, i) => (
-          <li key={photo.url} className="relative aspect-square overflow-hidden rounded-lg ring-1 ring-foreground/10">
-            <img src={photo.url} alt={`${t.title} ${i + 1}`} className="size-full bg-muted object-cover" />
+          <li key={photo.url} className="relative aspect-4/3 overflow-hidden rounded-lg ring-1 ring-foreground/10">
+            <img src={photo.url} alt={`${t.title} ${i + 1}`} decoding="async" className="size-full bg-muted object-cover" />
             {i === 0 && <span className="absolute bottom-1 left-1 rounded-md bg-background/85 px-1.5 py-0.5 text-xs font-medium">{t.cover}</span>}
             {!disabled && (
               <>
@@ -62,7 +72,7 @@ export function PhotoPicker({ photos, onChange, disabled }: {
           </li>
         ))}
         {!disabled && photos.length < MAX_PHOTOS && (
-          <li className="aspect-square">
+          <li className="aspect-4/3">
             <button
               type="button"
               disabled={reading}

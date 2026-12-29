@@ -188,8 +188,8 @@ function PermissionsFields({ user, admin }: { user: User; admin: boolean }) {
   )
 }
 
-/** Un módulo con su nivel: Nada, Ver o Editar (Reportes solo se mira). Cambiarlo redibuja solo este renglón. */
-function PermissionRow({ module, initial }: { module: Module; initial: Level }) {
+/** Un módulo con su nivel: Nada, Ver o Editar (Reportes solo se mira). Cambiarlo redibuja solo este renglón. Sin `initial` (cargando), no se puede elegir. */
+function PermissionRow({ module, initial }: { module: Module; initial?: Level }) {
   const [level, setLevel] = useState(initial)
   const action = ACTION_ONLY.includes(module)
   const levels: Level[] = action ? ["none", "edit"] : VIEW_ONLY.includes(module) ? ["none", "view"] : ["none", "view", "edit"]
@@ -201,12 +201,13 @@ function PermissionRow({ module, initial }: { module: Module; initial: Level }) 
         <span id={name} className="block text-sm font-medium">{title}</span>
         <span className="block text-[0.8125rem] text-muted-foreground">{hint}</span>
       </span>
-      <input type="hidden" name={name} value={level} />
+      {level && <input type="hidden" name={name} value={level} />}
       <ToggleGroup
         variant="outline"
         spacing={0}
         aria-labelledby={name}
-        value={[level]}
+        value={level ? [level] : []}
+        disabled={!initial}
         onValueChange={v => { if (v[0]) setLevel(v[0] as Level) }}
         className="w-full shrink-0 sm:w-fit"
       >
@@ -238,14 +239,21 @@ function UserSkeleton() {
 
 function PermissionsSkeleton() {
   return (
-    <div className="-my-2.5 divide-y">
-      {MODULES.map(module => (
-        <div key={module} className={ROW}>
-          <TextSkeleton />
-          <Skeleton className="h-11 w-full shrink-0 sm:h-8 sm:w-40" />
+    <>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[0.8125rem] text-muted-foreground">{p.presetsLabel}</span>
+          {/* Los textos no dependen de la respuesta: con ellos puestos, los renglones cortan en el mismo lugar. */}
+          {PRESETS.map(({ id }) => <Button key={id} type="button" variant="outline" disabled className="h-11 sm:h-8">{p.presets[id]}</Button>)}
         </div>
-      ))}
-    </div>
+        <FormField id="user-seller" label={p.seller} hint={p.sellerHint}>
+          <Skeleton className="h-8 w-full" />
+        </FormField>
+      </div>
+      <ul className="-my-2.5 divide-y">
+        {MODULES.map(module => <PermissionRow key={module} module={module} />)}
+      </ul>
+    </>
   )
 }
 

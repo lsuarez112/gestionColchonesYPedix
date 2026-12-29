@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { Link, useLocation } from "react-router"
+import { Link } from "react-router"
 import { Ellipsis } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
@@ -9,8 +9,7 @@ import { useNavCounts } from "./use-nav-counts"
 
 
 /** Teléfono: las páginas de trabajo al pulgar, con Escanear al centro; el resto, en "Más" (abre el menú). */
-export function BottomNav() {
-  const { pathname } = useLocation()
+export function BottomNav({ pathname }: { pathname: string }) {
   const { setOpenMobile } = useSidebar()
   const active = navItemForPath(pathname)
   const inMore = !!active && !active.bottomNav

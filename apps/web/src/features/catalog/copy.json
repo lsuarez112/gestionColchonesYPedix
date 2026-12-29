@@ -75,11 +75,12 @@
   },
   "photos": {
     "title": "Fotos",
-    "hint": "Hasta 3. La primera es la portada.",
+    "hint": "Hasta 3. La primera es la portada. Quedan en 4:3: si la foto no lo es, se completa con blanco, sin recortarla.",
     "add": "Agregar foto",
     "cover": "Portada",
     "makeCover": "Usar la foto {n} de portada",
     "remove": "Quitar la foto {n}",
+    "tooBig": "Cada foto puede pesar hasta {max} MB: la más pesada no se agregó.",
     "unreadable": "No se pudo leer esa foto. Probá con un JPG o PNG.",
     "tooMany": "Entran hasta 3 fotos: las demás no se agregaron."
   },

@@ -183,6 +183,13 @@
       "when": 1798491034641,
       "tag": "0025_pedix_pagos_y_cambios",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798560994318,
+      "tag": "0026_miniaturas_de_fotos",
+      "breakpoints": true
     }
   ]
 }
